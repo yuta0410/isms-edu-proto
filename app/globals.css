@@ -27,6 +27,15 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-bright: var(--destructive-bright);
+  --color-primary-bright: var(--primary-bright);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-bright: var(--success-bright);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-bright: var(--warning-bright);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -49,38 +58,63 @@
 }
 
 :root {
+  /*
+   * デザイントークン（T17）
+   * - ブランド色は紺の1色だけ（--primary）。リンク・選択中・主要ボタン・グラフに使う
+   * - 状態色は3つだけで、状態の表示以外には使わない
+   *     完了 = --success / 未受講・注意 = --warning / 期限超過・エラー = --destructive
+   * - *-bright は暗い背景（受講画面のスライドなど）の上で使う明るい版
+   * - 角丸は --radius から計算する（rounded-sm〜4xl）。rounded-full はバッジとアバターだけ
+   */
+  --radius: 0.375rem;
+
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: oklch(0.2 0.01 256);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.2 0.01 256);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.2 0.01 256);
+
+  --primary: oklch(0.38 0.09 256);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
+  --primary-bright: oklch(0.74 0.09 250);
+
+  --secondary: oklch(0.965 0.004 256);
+  --secondary-foreground: oklch(0.25 0.02 256);
+  --muted: oklch(0.965 0.004 256);
+  --muted-foreground: oklch(0.5 0.015 256);
+  --accent: oklch(0.955 0.01 256);
+  --accent-foreground: oklch(0.25 0.04 256);
+
+  --success: oklch(0.5 0.1 160);
+  --success-foreground: oklch(0.985 0 0);
+  --success-bright: oklch(0.8 0.11 160);
+  --warning: oklch(0.56 0.12 65);
+  --warning-foreground: oklch(0.985 0 0);
+  --warning-bright: oklch(0.84 0.12 80);
+  --destructive: oklch(0.53 0.19 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-bright: oklch(0.76 0.13 22);
+
+  --border: oklch(0.88 0.006 256);
+  --input: oklch(0.85 0.006 256);
+  --ring: oklch(0.55 0.1 256);
+
+  /* グラフ：紺の濃淡 + 状態色とは別の補助色1つ */
+  --chart-1: oklch(0.38 0.09 256);
+  --chart-2: oklch(0.55 0.08 252);
+  --chart-3: oklch(0.7 0.06 248);
+  --chart-4: oklch(0.84 0.035 245);
+  --chart-5: oklch(0.6 0.04 200);
+
+  --sidebar: oklch(0.975 0.004 256);
+  --sidebar-foreground: oklch(0.2 0.01 256);
+  --sidebar-primary: oklch(0.38 0.09 256);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-accent: oklch(0.93 0.015 256);
+  --sidebar-accent-foreground: oklch(0.25 0.04 256);
+  --sidebar-border: oklch(0.88 0.006 256);
+  --sidebar-ring: oklch(0.55 0.1 256);
 }
 
 .dark {
@@ -99,6 +133,15 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-bright: oklch(0.76 0.13 22);
+  --primary-bright: oklch(0.74 0.09 250);
+  --success: oklch(0.7 0.12 160);
+  --success-foreground: oklch(0.2 0 0);
+  --success-bright: oklch(0.8 0.11 160);
+  --warning: oklch(0.78 0.13 75);
+  --warning-foreground: oklch(0.2 0 0);
+  --warning-bright: oklch(0.84 0.12 80);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);

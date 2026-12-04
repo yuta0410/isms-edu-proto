@@ -76,7 +76,7 @@ function TenantsView() {
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Building2 className="size-5" />
           </div>
           <div>
@@ -98,7 +98,7 @@ function TenantsView() {
       <div className="mx-auto max-w-6xl px-6 py-8">
         {notice && (
           <div className="mb-6 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm duration-200 animate-in fade-in">
-            <Plus className="size-4 text-violet-600" />
+            <Plus className="size-4 text-primary" />
             <span className="flex-1">
               テナント開設ウィザード（企業情報 → プラン →
               管理者招待）はプロトタイプでは未実装です。
@@ -132,7 +132,7 @@ function TenantsView() {
                 <CheckCircle2 className="size-3.5" />
                 稼働中
               </CardDescription>
-              <CardTitle className="text-2xl text-emerald-600">
+              <CardTitle className="text-2xl text-success">
                 {activeCount} 社
               </CardTitle>
             </CardHeader>

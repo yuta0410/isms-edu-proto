@@ -409,7 +409,7 @@ export default function MaterialsPage() {
                   </p>
                   {policyFile && (
                     <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">
-                      <FileText className="size-3.5 text-rose-500" />
+                      <FileText className="size-3.5 text-destructive" />
                       {policyFile.name}
                     </span>
                   )}
@@ -427,15 +427,15 @@ export default function MaterialsPage() {
                 </label>
 
                 {/* Trust statement: tenant isolation + zero data retention */}
-                <div className="flex items-start gap-3 rounded-lg border border-emerald-300/70 bg-emerald-50/70 px-3.5 py-3 dark:border-emerald-800/50 dark:bg-emerald-950/20">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <div className="flex items-start gap-3 rounded-lg border border-success/28 bg-success/4 px-3.5 py-3">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
                     <Lock className="size-3.5" />
                   </span>
                   <div className="text-sm leading-relaxed">
-                    <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                    <p className="font-semibold text-success">
                       規定データは安全に保護されます
                     </p>
-                    <p className="mt-0.5 text-emerald-900/80 dark:text-emerald-200/80">
+                    <p className="mt-0.5 text-success/80">
                       ※アップロードされた規定データはテナント専用領域に隔離され、外部のAI学習には一切利用されません（ゼロデータリテンション）
                     </p>
                   </div>
@@ -536,7 +536,7 @@ export default function MaterialsPage() {
                         )}
                         <TableCell>
                           <span className="flex items-center gap-2 text-muted-foreground">
-                            <FileText className="size-4 shrink-0 text-rose-500" />
+                            <FileText className="size-4 shrink-0 text-destructive" />
                             {p.file_name}
                           </span>
                         </TableCell>
@@ -636,9 +636,9 @@ export default function MaterialsPage() {
 
       <div className="mx-auto max-w-5xl px-6 py-8">
         {/* Consultant guide */}
-        <Card className="mb-6 border-amber-300/60 bg-amber-50/50 dark:border-amber-800/50 dark:bg-amber-950/20">
+        <Card className="mb-6 border-warning/24 bg-warning/3">
           <CardContent className="flex items-start gap-3 py-4">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
               <Lightbulb className="size-4" />
             </span>
             <p className="text-sm leading-relaxed text-foreground/90">
@@ -708,9 +708,9 @@ export default function MaterialsPage() {
             {detail?.rules.map((r) => (
               <div
                 key={r.label}
-                className="flex items-start gap-2 rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2 text-sm dark:border-amber-900/40 dark:bg-amber-950/20"
+                className="flex items-start gap-2 rounded-lg border border-warning/18 bg-warning/4 px-3 py-2 text-sm"
               >
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-warning" />
                 <span>
                   <span className="font-medium">{r.label}：</span>
                   <span className="text-muted-foreground">{r.value}</span>

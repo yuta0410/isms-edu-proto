@@ -29,27 +29,17 @@ import { COURSES } from "@/constants/courses";
 import { getTenant } from "@/constants/distribution";
 import type { Tenant } from "@/lib/types";
 
-// Per-tenant accent styling. Classes are written out in full so Tailwind keeps
-// them in the production build.
-const ACCENT: Record<
-  Tenant["accent"],
-  { icon: string; badge: string; ring: string }
-> = {
-  sky: {
-    icon: "bg-sky-500/10 text-sky-600",
-    badge: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
-    ring: "hover:ring-sky-500/30",
-  },
-  violet: {
-    icon: "bg-violet-500/10 text-violet-600",
-    badge: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
-    ring: "hover:ring-violet-500/30",
-  },
-  emerald: {
-    icon: "bg-emerald-500/10 text-emerald-600",
-    badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-    ring: "hover:ring-emerald-500/30",
-  },
+// Per-tenant accent styling. 色はブランド色（--primary）に統一した（T17）。
+// テナントごとの色の違いは使わない（ブランドはパートナーが決める：設計書 §4.11）。
+const TENANT_ACCENT = {
+  icon: "bg-primary/10 text-primary",
+  badge: "bg-primary/10 text-primary",
+  ring: "hover:ring-primary/30",
+};
+const ACCENT: Record<Tenant["accent"], typeof TENANT_ACCENT> = {
+  sky: TENANT_ACCENT,
+  violet: TENANT_ACCENT,
+  emerald: TENANT_ACCENT,
 };
 
 export default function CourseSelectionPage() {

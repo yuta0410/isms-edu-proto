@@ -116,7 +116,7 @@ function ScheduleView() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center gap-3 border-b bg-card px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600">
+        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <CalendarRange className="size-5" />
         </div>
         <div>
@@ -133,8 +133,8 @@ function ScheduleView() {
       <div className="mx-auto max-w-6xl px-6 py-8">
         {/* Alert: tenants in the proposal window right now */}
         {inProposalWindow.length > 0 && (
-          <div className="mb-6 flex flex-col gap-2 rounded-xl border border-violet-300/60 bg-violet-50/60 p-4 sm:flex-row sm:items-center dark:border-violet-900/50 dark:bg-violet-950/20">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-600 dark:bg-violet-950/50 dark:text-violet-300">
+          <div className="mb-6 flex flex-col gap-2 rounded-xl border border-primary/24 bg-primary/4 p-4 sm:flex-row sm:items-center">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Lightbulb className="size-4" />
             </span>
             <p className="flex-1 text-sm">
@@ -218,11 +218,11 @@ function ScheduleView() {
 
                         {/* 直前対策期間 bar */}
                         <div
-                          className="absolute top-1/2 h-5 -translate-y-1/2 rounded-md bg-violet-500/15 ring-1 ring-violet-500/30"
+                          className="absolute top-1/2 h-5 -translate-y-1/2 rounded-md bg-primary/15 ring-1 ring-primary/30"
                           style={{ left: `${barLeft}%`, width: `${barWidth}%` }}
                           title={`直前対策期間：${formatMonthDay(r.proposal)} 〜 ${formatMonthDay(r.audit)}`}
                         >
-                          <span className="absolute inset-0 hidden items-center justify-center truncate px-6 text-[0.7rem] font-medium text-violet-700 sm:flex dark:text-violet-300">
+                          <span className="absolute inset-0 hidden items-center justify-center truncate px-6 text-[0.7rem] font-medium text-primary sm:flex">
                             直前対策期間
                           </span>
                         </div>
@@ -231,7 +231,7 @@ function ScheduleView() {
                         <Marker
                           left={barLeft}
                           label={`提案 ${formatMonthDay(r.proposal)}`}
-                          className="bg-violet-600 text-white"
+                          className="bg-primary text-white"
                         >
                           <Flag className="size-3" />
                         </Marker>
@@ -252,7 +252,7 @@ function ScheduleView() {
                         <Marker
                           left={pct(r.renewal)}
                           label={`更新 ${formatMonthDay(r.renewal)}`}
-                          className="bg-emerald-600 text-white"
+                          className="bg-success text-white"
                         >
                           <RefreshCw className="size-3" />
                         </Marker>
@@ -370,7 +370,7 @@ function Legend() {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
       <span className="flex items-center gap-1.5">
-        <span className="flex size-4 items-center justify-center rounded-full bg-violet-600 text-white">
+        <span className="flex size-4 items-center justify-center rounded-full bg-primary text-white">
           <Flag className="size-2.5" />
         </span>
         提案タイミング（審査{PROPOSAL_LEAD_MONTHS}ヶ月前）
@@ -380,7 +380,7 @@ function Legend() {
         審査予定日
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="flex size-4 items-center justify-center rounded-full bg-emerald-600 text-white">
+        <span className="flex size-4 items-center justify-center rounded-full bg-success text-white">
           <RefreshCw className="size-2.5" />
         </span>
         システム契約更新日

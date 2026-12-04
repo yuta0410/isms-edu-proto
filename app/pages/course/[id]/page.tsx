@@ -69,7 +69,7 @@ export default function CoursePage({
   if (!course) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-6 text-center text-slate-200">
-        <div className="flex size-16 items-center justify-center rounded-full bg-amber-500/15 text-amber-400">
+        <div className="flex size-16 items-center justify-center rounded-full bg-warning/15 text-warning-bright">
           <AlertTriangle className="size-8" />
         </div>
         <h1 className="font-heading text-2xl font-bold">教材が見つかりません</h1>
@@ -139,19 +139,19 @@ export default function CoursePage({
       {/* 学習ログ保存インジケーター（テスト遷移直前に一瞬表示） */}
       {logSaved && (
         <div className="fixed inset-x-0 top-4 z-50 flex justify-center px-4 duration-300 animate-in fade-in slide-in-from-top-2">
-          <div className="flex items-center gap-2.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-sm text-emerald-200 shadow-lg backdrop-blur">
-            <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500/30">
+          <div className="flex items-center gap-2.5 rounded-full border border-success/40 bg-success/15 px-4 py-2 text-sm text-success-bright shadow-lg backdrop-blur">
+            <span className="flex size-6 items-center justify-center rounded-full bg-success/30">
               <Lock className="size-3.5" />
             </span>
             <span>
               学習ログ（各スライドの滞在秒数・総学習時間）を暗号化ログとして保存しました
               {savedSummary && (
-                <span className="ml-1 text-emerald-300/80">
+                <span className="ml-1 text-success-bright/80">
                   （{savedSummary}）
                 </span>
               )}
             </span>
-            <CheckCircle2 className="size-4 text-emerald-300" />
+            <CheckCircle2 className="size-4 text-success-bright" />
           </div>
         </div>
       )}
@@ -159,7 +159,7 @@ export default function CoursePage({
       {/* progress bar */}
       <div className="h-1 w-full bg-slate-800">
         <div
-          className="h-full bg-sky-400 transition-all"
+          className="h-full bg-primary-bright transition-all"
           style={{
             width: `${((current + 1) / course.slides.length) * 100}%`,
           }}
@@ -174,7 +174,7 @@ export default function CoursePage({
           <div className="flex items-center gap-3">
             {/* 裏で回っている学習タイマー */}
             <span className="flex items-center gap-1 rounded-full bg-slate-800/80 px-2 py-0.5 tabular-nums text-slate-300">
-              <Clock className="size-3 text-sky-400" />
+              <Clock className="size-3 text-primary-bright" />
               学習計測中 {formatClock(sessionSec)}
             </span>
             <span>
@@ -191,7 +191,7 @@ export default function CoursePage({
           <ul className="flex flex-col gap-4">
             {slide.bullets.map((b, i) => (
               <li key={i} className="flex items-start gap-3 text-lg">
-                <span className="mt-2.5 size-2 shrink-0 rounded-full bg-sky-400" />
+                <span className="mt-2.5 size-2 shrink-0 rounded-full bg-primary-bright" />
                 <span className="text-slate-200">{b}</span>
               </li>
             ))}
@@ -199,7 +199,7 @@ export default function CoursePage({
 
           <div className="mt-auto pt-8">
             <div className="rounded-xl border border-slate-700 bg-slate-800/50 p-4">
-              <div className="mb-1.5 text-xs font-medium text-sky-400">
+              <div className="mb-1.5 text-xs font-medium text-primary-bright">
                 🎙 講師ナレーション
               </div>
               <p className="text-sm leading-relaxed text-slate-300">
@@ -230,7 +230,7 @@ export default function CoursePage({
             <Button
               onClick={proceedToQuiz}
               disabled={savingLog}
-              className="gap-2 bg-emerald-600 text-white hover:bg-emerald-600/90"
+              className="gap-2 bg-success text-white hover:bg-success/90"
             >
               {savingLog ? (
                 <>
@@ -298,7 +298,7 @@ function QuizView({
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
       <div className="mx-auto w-full max-w-2xl flex-1 px-6 py-10">
         <div className="mb-6 flex items-center gap-2">
-          <ListChecks className="size-5 text-sky-400" />
+          <ListChecks className="size-5 text-primary-bright" />
           <h1 className="font-heading text-xl font-bold">確認テスト</h1>
           <span className="ml-auto text-xs text-slate-400">全問正解で合格</span>
         </div>
@@ -314,12 +314,12 @@ function QuizView({
                   const selected = answers[qi] === oi;
                   const isAnswer = q.answer_index === oi;
                   let cls =
-                    "border-slate-700 bg-slate-900 hover:border-sky-500/60";
+                    "border-slate-700 bg-slate-900 hover:border-primary/60";
                   if (submitted && isAnswer)
-                    cls = "border-emerald-500 bg-emerald-500/10";
+                    cls = "border-success bg-success/10";
                   else if (submitted && selected && !isAnswer)
-                    cls = "border-rose-500 bg-rose-500/10";
-                  else if (selected) cls = "border-sky-500 bg-sky-500/10";
+                    cls = "border-destructive bg-destructive/10";
+                  else if (selected) cls = "border-primary bg-primary/10";
 
                   return (
                     <button
@@ -332,7 +332,7 @@ function QuizView({
                       <span
                         className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${
                           selected
-                            ? "border-sky-400 bg-sky-400 text-slate-900"
+                            ? "border-primary/60 bg-primary-bright text-slate-900"
                             : "border-slate-600 text-slate-400"
                         }`}
                       >
@@ -352,8 +352,8 @@ function QuizView({
 
         {/* result banner */}
         {failed && (
-          <div className="mt-8 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-center">
-            <p className="font-medium text-rose-300">
+          <div className="mt-8 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-center">
+            <p className="font-medium text-destructive-bright">
               不合格：正答率{" "}
               {Math.round((correctCount / course.quiz.length) * 100)}%
             </p>
@@ -386,7 +386,7 @@ function QuizView({
           ) : passed ? (
             <Button
               onClick={onPass}
-              className="gap-2 bg-emerald-600 text-white hover:bg-emerald-600/90"
+              className="gap-2 bg-success text-white hover:bg-success/90"
             >
               受講完了へ
               <ChevronRight className="size-4" />
@@ -394,7 +394,7 @@ function QuizView({
           ) : (
             <Button
               onClick={retry}
-              className="gap-2 bg-rose-600 text-white hover:bg-rose-600/90"
+              className="gap-2 bg-destructive text-white hover:bg-destructive/90"
             >
               <RotateCcw className="size-4" />
               不合格：もう一度挑戦する
@@ -417,24 +417,24 @@ function CompletionView({ course }: { course: Course }) {
   return (
     <>
       <div
-        className={`flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-emerald-950 to-slate-950 px-6 text-center text-slate-100 ${
+        className={`flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-success/15 to-slate-950 px-6 text-center text-slate-100 ${
           showCert ? "print:hidden" : ""
         }`}
       >
-        <div className="flex size-24 items-center justify-center rounded-full bg-emerald-500/20 ring-4 ring-emerald-500/30">
-          <PartyPopper className="size-12 text-emerald-400" />
+        <div className="flex size-24 items-center justify-center rounded-full bg-success/20 ring-4 ring-success/30">
+          <PartyPopper className="size-12 text-success-bright" />
         </div>
         <h1 className="mt-8 font-heading text-4xl font-bold">受講完了！</h1>
         <p className="mt-3 max-w-md text-lg text-slate-300">
           「{course.title}」の教育コースを全問正解で修了しました。
           お疲れさまでした。
         </p>
-        <p className="mt-2 text-sm text-emerald-400">テスト正解率：100%</p>
+        <p className="mt-2 text-sm text-success-bright">テスト正解率：100%</p>
 
         <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row">
           <Button
             onClick={() => setShowCert(true)}
-            className="gap-2 bg-amber-400 text-amber-950 hover:bg-amber-300"
+            className="gap-2 bg-warning-bright text-warning hover:bg-warning/30"
           >
             <Award className="size-4" />
             受講修了証を表示
@@ -492,7 +492,7 @@ function CertificateModal({
       <div className="flex items-center justify-end gap-2 p-4 print:hidden">
         <Button
           onClick={() => window.print()}
-          className="gap-2 bg-amber-400 text-amber-950 hover:bg-amber-300"
+          className="gap-2 bg-warning-bright text-warning hover:bg-warning/30"
         >
           <Printer className="size-4" />
           PDF保存 / 印刷
@@ -510,9 +510,9 @@ function CertificateModal({
       {/* Certificate sheet */}
       <div className="flex justify-center px-4 pb-12 print:p-0">
         <div className="relative w-full max-w-2xl bg-white p-3 shadow-2xl print:max-w-none print:shadow-none">
-          <div className="rounded-sm border-[6px] border-double border-amber-600/70 px-8 py-10 text-center text-slate-800 sm:px-12 sm:py-14">
+          <div className="rounded-sm border-[6px] border-double border-warning/70 px-8 py-10 text-center text-slate-800 sm:px-12 sm:py-14">
             {/* Header */}
-            <div className="flex items-center justify-center gap-2 text-amber-700">
+            <div className="flex items-center justify-center gap-2 text-warning">
               <ShieldCheck className="size-5" />
               <span className="text-xs font-medium tracking-[0.2em] uppercase">
                 Certificate of Completion
@@ -521,7 +521,7 @@ function CertificateModal({
             <h1 className="mt-4 font-heading text-4xl font-bold tracking-[0.15em] text-slate-900">
               受講修了証
             </h1>
-            <div className="mx-auto mt-3 h-0.5 w-20 bg-amber-600/70" />
+            <div className="mx-auto mt-3 h-0.5 w-20 bg-warning/70" />
 
             {/* Recipient */}
             <p className="mt-8 text-sm text-slate-500">
@@ -544,7 +544,7 @@ function CertificateModal({
             </p>
 
             {/* Score */}
-            <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-1.5 text-sm font-medium text-emerald-700">
+            <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-success/6 px-4 py-1.5 text-sm font-medium text-success">
               <Award className="size-4" />
               理解度テスト正解率：100%
             </div>
@@ -558,7 +558,7 @@ function CertificateModal({
                 <p className="mt-1">証明番号：CERT-{course.id}-0001</p>
               </div>
               <div className="flex flex-col items-center">
-                <div className="flex size-16 rotate-[-8deg] items-center justify-center rounded-full border-2 border-amber-600/70 text-amber-700">
+                <div className="flex size-16 rotate-[-8deg] items-center justify-center rounded-full border-2 border-warning/70 text-warning">
                   <Award className="size-7" />
                 </div>
                 <p className="mt-2 text-xs font-medium text-slate-700">

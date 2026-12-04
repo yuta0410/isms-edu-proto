@@ -150,7 +150,7 @@ export default function DistributionPage() {
           <Card>
             <CardHeader>
               <CardDescription>全体受講完了率</CardDescription>
-              <CardTitle className="text-2xl text-emerald-600">
+              <CardTitle className="text-2xl">
                 {overallRate}%
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {totalDone}/{totalLearners} 名
@@ -212,10 +212,10 @@ export default function DistributionPage() {
                       <TableCell>
                         <span className="flex items-center gap-1.5">
                           {r.channels.includes("line") && (
-                            <MessageCircle className="size-4 text-green-600" />
+                            <MessageCircle className="size-4 text-muted-foreground" />
                           )}
                           {r.channels.includes("slack") && (
-                            <Hash className="size-4 text-violet-600" />
+                            <Hash className="size-4 text-primary" />
                           )}
                         </span>
                       </TableCell>
@@ -224,14 +224,14 @@ export default function DistributionPage() {
                           <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
                             <div
                               className={`h-full rounded-full transition-all ${
-                                rate === 100 ? "bg-emerald-500" : "bg-primary"
+                                rate === 100 ? "bg-success" : "bg-primary"
                               }`}
                               style={{ width: `${rate}%` }}
                             />
                           </div>
                           <span
                             className={`text-sm font-medium ${
-                              rate === 100 ? "text-emerald-600" : ""
+                              rate === 100 ? "text-success" : ""
                             }`}
                           >
                             {rate}%
@@ -257,7 +257,7 @@ export default function DistributionPage() {
                           >
                             {reminded[r.id] ? (
                               <>
-                                <CheckCircle2 className="size-3.5 text-emerald-600" />
+                                <CheckCircle2 className="size-3.5 text-success" />
                                 送信済み
                               </>
                             ) : (
@@ -286,7 +286,7 @@ export default function DistributionPage() {
             key={t.id}
             className="pointer-events-auto flex items-start gap-3 rounded-xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 animate-in slide-in-from-right-4 fade-in"
           >
-            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
               <Bell className="size-3.5" />
             </span>
             <p className="flex-1 leading-relaxed">{t.message}</p>

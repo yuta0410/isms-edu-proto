@@ -232,7 +232,7 @@ function EvidenceReportView() {
                   {report.total_study}
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/60 px-2.5 py-0.5 font-medium text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-success/60 px-2.5 py-0.5 font-medium text-success">
                 <Timer className="size-3.5" />
                 {report.study_verdict}
               </span>
@@ -253,7 +253,7 @@ function EvidenceReportView() {
             <div className="flex w-36 flex-col items-center justify-center rounded-lg border border-slate-300 bg-slate-50 px-3 py-2">
               <span className="text-[11px] text-slate-500">修了判定</span>
               <div className="relative mt-1 flex size-20 items-center justify-center">
-                <span className="flex size-20 rotate-[-12deg] flex-col items-center justify-center rounded-full border-[3px] border-rose-600 text-rose-600">
+                <span className="flex size-20 rotate-[-12deg] flex-col items-center justify-center rounded-full border-[3px] border-destructive text-destructive">
                   <Stamp className="size-4" />
                   <span className="font-heading text-xl font-bold leading-none">
                     適合
@@ -308,7 +308,7 @@ function EvidenceReportView() {
                   <td className="border border-slate-300 px-2 py-1.5 text-right tabular-nums">
                     {l.score} 点
                   </td>
-                  <td className="border border-slate-300 px-2 py-1.5 text-center font-medium text-emerald-700">
+                  <td className="border border-slate-300 px-2 py-1.5 text-center font-medium text-success">
                     合格
                   </td>
                 </tr>
@@ -340,7 +340,7 @@ function EvidenceReportView() {
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
               <h3 className="flex items-center gap-1.5 text-[12px] font-bold text-slate-800">
-                <BadgeCheck className="size-3.5 text-emerald-700" />
+                <BadgeCheck className="size-3.5 text-success" />
                 真正性証明（改ざん検知）
               </h3>
               <dl className="mt-2 grid grid-cols-[7.5rem_1fr] gap-x-2 gap-y-1 text-[11px]">

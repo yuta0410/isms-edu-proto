@@ -110,8 +110,7 @@ function AdminShell({
         >
           <span
             className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-lg text-white",
-              isOem ? "bg-violet-600" : "bg-primary text-primary-foreground"
+              "flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
             )}
           >
             {isOem ? (
@@ -147,9 +146,7 @@ function AdminShell({
                   "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors md:px-3",
                   "justify-center md:justify-start",
                   active
-                    ? isOem
-                      ? "bg-violet-500/10 font-medium text-foreground ring-1 ring-violet-500/20"
-                      : "bg-primary/10 font-medium text-foreground ring-1 ring-primary/15"
+                    ? "bg-primary/10 font-medium text-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
                 title={item.label}
@@ -157,7 +154,7 @@ function AdminShell({
                 <Icon
                   className={cn(
                     "size-[1.15rem] shrink-0",
-                    active && (isOem ? "text-violet-600" : "text-primary")
+                    active && "text-primary"
                   )}
                 />
                 <span className="hidden md:inline">{item.label}</span>
@@ -171,8 +168,7 @@ function AdminShell({
           <div className="mb-1 hidden items-center gap-2.5 rounded-lg bg-muted/60 px-3 py-2 md:flex">
             <span
               className={cn(
-                "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white",
-                isOem ? "bg-violet-600" : "bg-primary"
+                "flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
               )}
             >
               {isOem ? "O" : "T"}

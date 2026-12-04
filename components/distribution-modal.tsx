@@ -319,14 +319,14 @@ export function DistributionModal({
                     onChange={(v) => setChannels((p) => ({ ...p, line: v }))}
                     label="LINE通知を送る"
                     icon={MessageCircle}
-                    tint="text-green-600"
+                    tint="text-success"
                   />
                   <Toggle
                     checked={channels.slack}
                     onChange={(v) => setChannels((p) => ({ ...p, slack: v }))}
                     label="Slack通知を送る"
                     icon={Hash}
-                    tint="text-violet-600"
+                    tint="text-primary"
                   />
                 </div>
               </div>
@@ -361,12 +361,12 @@ export function DistributionModal({
             {/* Channel icons "pinging" */}
             <div className="flex items-center gap-4">
               {channels.line && (
-                <span className="flex size-11 items-center justify-center rounded-full bg-green-500/15 text-green-600">
+                <span className="flex size-11 items-center justify-center rounded-full bg-success/15 text-success">
                   <MessageCircle className="size-5 animate-pulse" />
                 </span>
               )}
               {channels.slack && (
-                <span className="flex size-11 items-center justify-center rounded-full bg-violet-500/15 text-violet-600">
+                <span className="flex size-11 items-center justify-center rounded-full bg-primary/15 text-primary">
                   <Hash className="size-5 animate-pulse" />
                 </span>
               )}
@@ -398,12 +398,12 @@ export function DistributionModal({
                         active
                           ? "text-foreground"
                           : done
-                            ? "text-emerald-600"
+                            ? "text-success"
                             : "text-muted-foreground/40"
                       }`}
                     >
                       {done ? (
-                        <CheckCircle2 className="size-4 text-emerald-500" />
+                        <CheckCircle2 className="size-4 text-success" />
                       ) : active ? (
                         <Loader2 className="size-4 animate-spin text-primary" />
                       ) : (
@@ -422,7 +422,7 @@ export function DistributionModal({
         {phase === "done" && (
           <div className="flex flex-col gap-5">
             <div className="flex flex-col items-center gap-2 pt-2 text-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
+              <span className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
                 <CheckCircle2 className="size-7" />
               </span>
               <DialogTitle className="text-lg">配信完了！</DialogTitle>
@@ -483,7 +483,7 @@ export function DistributionModal({
                 >
                   {copied ? (
                     <>
-                      <Check className="size-3.5 text-emerald-600" />
+                      <Check className="size-3.5 text-success" />
                       コピー済み
                     </>
                   ) : (

@@ -142,7 +142,7 @@ export default function MembersPage() {
                 <UserCheck className="size-3.5" />
                 有効アカウント
               </CardDescription>
-              <CardTitle className="text-2xl text-emerald-600">
+              <CardTitle className="text-2xl">
                 {activeCount} 名
               </CardTitle>
             </CardHeader>
@@ -153,7 +153,7 @@ export default function MembersPage() {
                 <Clock className="size-3.5" />
                 招待中（未アクセス）
               </CardDescription>
-              <CardTitle className="text-2xl text-amber-600">
+              <CardTitle className="text-2xl text-warning">
                 {invitedCount} 名
               </CardTitle>
             </CardHeader>

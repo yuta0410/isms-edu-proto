@@ -360,8 +360,8 @@ export default function GeneratePage() {
 
           {/* 社内規定（ローカルルール）: テナントは自社規定を自動適用 */}
           {!isOem ? (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-300/60 bg-amber-50/50 p-4 dark:border-amber-800/50 dark:bg-amber-950/20">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300">
+            <div className="flex items-center gap-3 rounded-xl border border-warning/24 bg-warning/3 p-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
                 <ScrollText className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -386,7 +386,7 @@ export default function GeneratePage() {
           ) : (
           <div className="flex flex-col gap-3 rounded-xl border border-dashed border-input bg-card p-4">
             <div className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/6 text-warning">
                 <UploadCloud className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -420,12 +420,12 @@ export default function GeneratePage() {
 
               {selectedPolicy && (
                 <div className="flex min-w-0 items-center gap-2 text-sm">
-                  <FileText className="size-4 shrink-0 text-rose-500" />
+                  <FileText className="size-4 shrink-0 text-destructive" />
                   <span className="truncate text-muted-foreground">
                     {selectedPolicy.file_name}
                   </span>
                   {policyAnalyzing ? (
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-amber-600">
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-warning">
                       <Loader2 className="size-3.5 animate-spin" />
                       {POLICY_ANALYSIS_STEPS[policyStep]}
                     </span>
@@ -486,8 +486,8 @@ export default function GeneratePage() {
 
       {/* AIが抽出した独自ルール（優先適用）— 解析完了後にフワッと表示 */}
       {selectedPolicy && showExtractedRules && (
-        <div className="border-b bg-amber-50/50 px-6 py-4 duration-300 animate-in fade-in slide-in-from-top-2 dark:bg-amber-950/20">
-          <div className="rounded-xl border border-amber-300/70 bg-card p-4 dark:border-amber-800/50">
+        <div className="border-b bg-warning/3 px-6 py-4 duration-300 animate-in fade-in slide-in-from-top-2">
+          <div className="rounded-xl border border-warning/28 bg-card p-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1.5 font-heading text-sm font-semibold">
                 🔍 AIが抽出した独自ルール（優先適用）
@@ -496,7 +496,7 @@ export default function GeneratePage() {
                 {isOem ? selectedPolicy.company : "自社規定"} /{" "}
                 {selectedPolicy.file_name}
               </Badge>
-              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warning/6 px-2 py-0.5 text-xs font-medium text-warning">
                 💡 一般論（IPA）に優先して適用
               </span>
             </div>
@@ -504,9 +504,9 @@ export default function GeneratePage() {
               {selectedPolicy.rules.map((r) => (
                 <div
                   key={r.label}
-                  className="flex items-start gap-2 rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2 text-sm dark:border-amber-900/40 dark:bg-amber-950/20"
+                  className="flex items-start gap-2 rounded-lg border border-warning/18 bg-warning/4 px-3 py-2 text-sm"
                 >
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-warning" />
                   <span>
                     <span className="font-medium">{r.label}：</span>
                     <span className="text-muted-foreground">{r.value}</span>
@@ -546,12 +546,12 @@ export default function GeneratePage() {
                           active
                             ? "text-foreground"
                             : done
-                              ? "text-emerald-600"
+                              ? "text-success"
                               : "text-muted-foreground/40"
                         }`}
                       >
                         {done ? (
-                          <CheckCircle2 className="size-4 text-emerald-500" />
+                          <CheckCircle2 className="size-4 text-success" />
                         ) : active ? (
                           <Loader2 className="size-4 animate-spin text-primary" />
                         ) : (
@@ -606,7 +606,7 @@ export default function GeneratePage() {
             {/* Slide canvas (dark) */}
             <div className="aspect-video w-full rounded-xl bg-slate-900 p-8 text-slate-100 shadow-lg ring-1 ring-black/20">
               <div className="flex h-full flex-col">
-                <div className="mb-1 text-xs font-medium tracking-wider text-sky-400/80 uppercase">
+                <div className="mb-1 text-xs font-medium tracking-wider text-primary-bright/80 uppercase">
                   {deck.keyword} · ISMS 教育
                 </div>
                 <h2 className="mb-5 font-heading text-2xl font-bold leading-tight">
@@ -615,7 +615,7 @@ export default function GeneratePage() {
                 <ul className="flex flex-col gap-3">
                   {slide.bullets.map((b, i) => (
                     <li key={i} className="flex items-start gap-2.5 text-[0.95rem]">
-                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-sky-400" />
+                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary-bright" />
                       <span className="text-slate-200">{b}</span>
                     </li>
                   ))}
@@ -629,11 +629,11 @@ export default function GeneratePage() {
                   const hl = getSlideHighlight(slideText, selectedPolicy);
                   if (!hl) return null;
                   return hl.applied ? (
-                    <div className="mt-4 rounded-lg border border-amber-400/50 bg-amber-400/10 p-3">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                    <div className="mt-4 rounded-lg border border-warning/30 bg-warning-bright/10 p-3">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning/6 px-2 py-0.5 text-xs font-medium text-warning">
                         💡 自社規定を適用済み
                       </span>
-                      <p className="mt-1.5 text-sm font-semibold leading-snug text-amber-100">
+                      <p className="mt-1.5 text-sm font-semibold leading-snug text-warning-bright">
                         {hl.text}
                       </p>
                     </div>
@@ -650,7 +650,7 @@ export default function GeneratePage() {
 
             {/* Narration */}
             <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-4 text-slate-200">
-              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-sky-400">
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-primary-bright">
                 <span>🎙 講師ナレーション</span>
               </div>
               <p className="text-sm leading-relaxed text-slate-300">
@@ -791,8 +791,8 @@ export default function GeneratePage() {
                             onClick={() => setCorrectAnswer(i)}
                             className={`flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors ${
                               isCorrect
-                                ? "border-emerald-500 bg-emerald-500 text-white"
-                                : "border-input text-transparent hover:border-emerald-400"
+                                ? "border-success bg-success text-white"
+                                : "border-input text-transparent hover:border-success/60"
                             }`}
                             aria-label={`選択肢${i + 1}を正解にする`}
                           >
@@ -851,7 +851,7 @@ export default function GeneratePage() {
                 <Button
                   onClick={handlePublish}
                   disabled={publishing}
-                  className="gap-2 bg-emerald-600 text-white hover:bg-emerald-600/90"
+                  className="gap-2 bg-success text-white hover:bg-success/90"
                 >
                   {publishing ? (
                     <Loader2 className="size-4 animate-spin" />

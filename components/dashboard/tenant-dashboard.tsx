@@ -81,7 +81,7 @@ export function TenantDashboard() {
                 <Users className="size-3.5" />
                 全体の受講完了率
               </CardDescription>
-              <CardTitle className="text-2xl text-emerald-600">
+              <CardTitle className="text-2xl">
                 {s.completionRate}%
                 <span className="ml-2 text-xs font-normal text-muted-foreground">
                   {s.completed}/{s.total} 件

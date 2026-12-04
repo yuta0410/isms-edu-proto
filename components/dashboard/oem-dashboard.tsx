@@ -88,7 +88,7 @@ export function OemDashboard() {
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Gauge className="size-5" />
           </div>
           <div>
@@ -136,7 +136,7 @@ export function OemDashboard() {
         <Card className="mb-8">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Building2 className="size-4 text-violet-600" />
+              <Building2 className="size-4 text-primary" />
               契約企業ポートフォリオ
             </CardTitle>
             <CardDescription>
@@ -173,7 +173,7 @@ export function OemDashboard() {
                       aria-selected={selected}
                       className={cn(
                         "cursor-pointer",
-                        selected && "bg-violet-500/5",
+                        selected && "bg-primary/5",
                       )}
                     >
                       <TableCell className="font-medium">
@@ -307,7 +307,7 @@ export function OemDashboard() {
                   >
                     {copied ? (
                       <>
-                        <Check className="size-3.5 text-emerald-600" />
+                        <Check className="size-3.5 text-success" />
                         コピーしました
                       </>
                     ) : (

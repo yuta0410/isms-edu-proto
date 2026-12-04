@@ -40,7 +40,7 @@ const DEMO_ACCOUNTS: {
     sub: PARTNER.name,
     session: { mode: "oem" },
     icon: Briefcase,
-    tint: "bg-violet-500/10 text-violet-600",
+    tint: "bg-primary/10 text-primary",
   },
   {
     key: "smart-flow",
@@ -56,7 +56,7 @@ const DEMO_ACCOUNTS: {
     sub: tenantName("chiyoda"),
     session: { mode: "tenant", tenantId: "chiyoda" },
     icon: Building2,
-    tint: "bg-emerald-500/10 text-emerald-600",
+    tint: "bg-success/10 text-success",
   },
 ];
 

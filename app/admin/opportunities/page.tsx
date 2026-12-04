@@ -46,12 +46,12 @@ import { cn } from "@/lib/utils";
 const STAGE_STYLE: Record<OpportunityStage, { dot: string; column: string }> = {
   not_proposed: { dot: "bg-muted-foreground/50", column: "bg-muted/40" },
   proposing: {
-    dot: "bg-amber-500",
-    column: "bg-amber-50/50 dark:bg-amber-950/10",
+    dot: "bg-warning",
+    column: "bg-warning/3",
   },
   won: {
-    dot: "bg-emerald-500",
-    column: "bg-emerald-50/50 dark:bg-emerald-950/10",
+    dot: "bg-success",
+    column: "bg-success/3",
   },
 };
 
@@ -104,7 +104,7 @@ function PipelineView() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center gap-3 border-b bg-card px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600">
+        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <SquareKanban className="size-5" />
         </div>
         <div>
@@ -147,7 +147,7 @@ function PipelineView() {
                 <Handshake className="size-3.5" />
                 受注金額
               </CardDescription>
-              <CardTitle className="text-2xl text-emerald-600">
+              <CardTitle className="text-2xl text-success">
                 {formatYen(total("won"))}
               </CardTitle>
             </CardHeader>
@@ -297,7 +297,7 @@ function PipelineView() {
             >
               {copied ? (
                 <>
-                  <Check className="size-3.5 text-emerald-600" />
+                  <Check className="size-3.5 text-success" />
                   コピーしました
                 </>
               ) : (

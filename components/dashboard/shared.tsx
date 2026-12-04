@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/card";
 import { COURSES } from "@/constants/courses";
 import { tenantName } from "@/constants/tenants";
+import { cn } from "@/lib/utils";
 import type { Enrollment } from "@/constants/enrollments";
 import type { CompanyWeakness } from "@/constants/evidence";
 import type { CourseStatus } from "@/lib/types";
@@ -45,14 +46,14 @@ export function severityOf(rate: number) {
     return {
       variant: "warning" as const,
       label: "注意",
-      bar: "bg-amber-500",
-      text: "text-amber-600",
+      bar: "bg-warning",
+      text: "text-warning",
     };
   return {
     variant: "success" as const,
     label: "安全",
-    bar: "bg-emerald-500",
-    text: "text-emerald-600",
+    bar: "bg-success",
+    text: "text-success",
   };
 }
 
@@ -104,7 +105,7 @@ export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
                   {course.title}
                 </CardDescription>
                 <CardTitle className="flex items-baseline gap-2">
-                  <span className="text-2xl text-emerald-600">
+                  <span className="text-2xl">
                     {s.completionRate}%
                   </span>
                   <span className="text-xs font-normal text-muted-foreground">
@@ -115,7 +116,10 @@ export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
               <CardContent className="flex flex-col gap-2">
                 <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    className={cn(
+                      "h-full rounded-full transition-all",
+                      s.completionRate === 100 ? "bg-success" : "bg-primary"
+                    )}
                     style={{ width: `${s.completionRate}%` }}
                   />
                 </div>
@@ -269,7 +273,7 @@ export function EnrollmentTable({
                         <span
                           className={
                             r.score_rate === 100
-                              ? "font-medium text-emerald-600"
+                              ? "font-medium text-success"
                               : "font-medium"
                           }
                         >
