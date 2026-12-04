@@ -1,0 +1,15 @@
+{
+  "format": "training",
+  "note": "研修動画（横16:9）。1本3〜8分。書き出しは render_chunk_frames コマずつ分けてつなぐ（pipeline/render.ts）",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "min_seconds": 180,
+  "max_seconds": 480,
+  "segment_gap_seconds": 0.35,
+  "scene_lead_seconds": 0.6,
+  "scene_tail_seconds": 0.9,
+  "credits_seconds": 5,
+  "chars_per_second_estimate": 6.2,
+  "render_chunk_frames": 1800
+}

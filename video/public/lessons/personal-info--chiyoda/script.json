@@ -1,0 +1,490 @@
+{
+  "version": 1,
+  "course_id": "personal-info",
+  "title": "個人情報の適切な取り扱い",
+  "keyword": "個人情報",
+  "policy_id": "chiyoda",
+  "policy_company": "千代田コンサルティング株式会社",
+  "format": "training",
+  "chapters": [
+    {
+      "index": 0,
+      "title": "はじめに"
+    },
+    {
+      "index": 1,
+      "title": "個人情報とは何か"
+    },
+    {
+      "index": 2,
+      "title": "個人情報に関する主なリスク"
+    },
+    {
+      "index": 3,
+      "title": "個人情報を守るための実務ルール"
+    },
+    {
+      "index": 4,
+      "title": "まとめ"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "opening",
+      "kind": "opening",
+      "chapter": 0,
+      "layout": "title",
+      "props": {
+        "kicker": "千代田コンサルティング株式会社 情報セキュリティ研修",
+        "title": "個人情報の適切な取り扱い",
+        "subtitle": "IPAガイドラインに基づき、個人情報の定義・リスク・実務ルールを学びます。日常業務での漏えい防止が目的です。"
+      },
+      "segments": [
+        {
+          "id": "opening-0",
+          "text": "これから「個人情報の適切な取り扱い」の研修を始めます。",
+          "speech": "これから「個人情報の適切な取り扱い」の研修を始めます。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "opening-1",
+          "text": "IPAガイドラインに基づき、個人情報の定義・リスク・実務ルールを学びます。",
+          "speech": "IPAガイドラインに基づき、個人情報の定義・リスク・実務ルールを学びます。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "opening-2",
+          "text": "日常業務での漏えい防止が目的です。",
+          "speech": "日常業務での漏えい防止が目的です。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "opening-z",
+          "text": "最後に2問の確認テストがあります。要点を意識しながらご覧ください。",
+          "speech": "最後に2問の確認テストがあります。要点を意識しながらご覧ください。",
+          "reveal": null,
+          "show_emphasis": false
+        }
+      ],
+      "emphasis": [],
+      "silent_seconds": null
+    },
+    {
+      "id": "agenda",
+      "kind": "agenda",
+      "chapter": 0,
+      "layout": "agenda",
+      "props": {
+        "heading": "この研修で学ぶこと",
+        "items": [
+          "個人情報とは何か",
+          "個人情報に関する主なリスク",
+          "個人情報を守るための実務ルール"
+        ]
+      },
+      "segments": [
+        {
+          "id": "agenda-0",
+          "text": "この研修では、次の三つのテーマを順に学びます。",
+          "speech": "この研修では、次の三つのテーマを順に学びます。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "agenda-1",
+          "text": "一つ目、個人情報とは何か。",
+          "speech": "一つ目、個人情報とは何か。",
+          "reveal": 0,
+          "show_emphasis": false
+        },
+        {
+          "id": "agenda-2",
+          "text": "二つ目、個人情報に関する主なリスク。",
+          "speech": "二つ目、個人情報に関する主なリスク。",
+          "reveal": 1,
+          "show_emphasis": false
+        },
+        {
+          "id": "agenda-3",
+          "text": "三つ目、個人情報を守るための実務ルール。",
+          "speech": "三つ目、個人情報を守るための実務ルール。",
+          "reveal": 2,
+          "show_emphasis": false
+        }
+      ],
+      "emphasis": [],
+      "silent_seconds": null
+    },
+    {
+      "id": "slide-0",
+      "kind": "lesson",
+      "chapter": 1,
+      "layout": "bullets",
+      "props": {
+        "heading": "個人情報とは何か",
+        "items": [
+          "個人情報の定義と、ISMS（ISO/IEC 27001）における位置づけ",
+          "なぜ個人情報を保護する必要があるのか（事業リスクの観点）",
+          "関連する法令・ガイドライン（個人情報保護法、IPAの手引き等）"
+        ],
+        "chapter_label": "1 / 3",
+        "visual": null
+      },
+      "segments": [
+        {
+          "id": "s0-intro",
+          "text": "一つ目のテーマは「個人情報とは何か」です。",
+          "speech": "一つ目のテーマは「個人情報とは何か」です。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s0-b0",
+          "text": "個人情報の定義と、ISMS（ISO/IEC 27001）における位置づけ",
+          "speech": "ポイントの一つ目、個人情報の定義と、ISMSにおける位置づけ。",
+          "reveal": 0,
+          "show_emphasis": false
+        },
+        {
+          "id": "s0-b1",
+          "text": "なぜ個人情報を保護する必要があるのか（事業リスクの観点）",
+          "speech": "二つ目、なぜ個人情報を保護する必要があるのか。事業リスクの観点。",
+          "reveal": 1,
+          "show_emphasis": false
+        },
+        {
+          "id": "s0-b2",
+          "text": "関連する法令・ガイドライン（個人情報保護法、IPAの手引き等）",
+          "speech": "三つ目、関連する法令、ガイドライン。個人情報保護法、IPAの手引き等。",
+          "reveal": 2,
+          "show_emphasis": false
+        },
+        {
+          "id": "s0-n0",
+          "text": "このスライドでは「個人情報」の基本を確認します。",
+          "speech": "このスライドでは「個人情報」の基本を確認します。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s0-n1",
+          "text": "個人情報は組織の情報資産の一つであり、漏えいや改ざんが起きると顧客の信頼や事業継続に直接影響します。",
+          "speech": "個人情報は組織の情報資産の一つであり、漏えいや改ざんが起きると顧客の信頼や事業継続に直接影響します。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s0-n2",
+          "text": "まずは全員が共通の定義を持つことが、適切な管理の第一歩です。",
+          "speech": "まずは全員が共通の定義を持つことが、適切な管理の第一歩です。",
+          "reveal": null,
+          "show_emphasis": false
+        }
+      ],
+      "emphasis": [],
+      "silent_seconds": null
+    },
+    {
+      "id": "slide-1",
+      "kind": "lesson",
+      "chapter": 2,
+      "layout": "bullets",
+      "props": {
+        "heading": "個人情報に関する主なリスク",
+        "items": [
+          "外部からの攻撃（不正アクセス・フィッシング・マルウェア）",
+          "内部要因（メール誤送信・端末の置き忘れ・権限管理の不備）",
+          "委託先・サプライチェーン経由での情報流出"
+        ],
+        "chapter_label": "2 / 3",
+        "visual": null
+      },
+      "segments": [
+        {
+          "id": "s1-intro",
+          "text": "二つ目のテーマは「個人情報に関する主なリスク」です。",
+          "speech": "二つ目のテーマは「個人情報に関する主なリスク」です。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-b0",
+          "text": "外部からの攻撃（不正アクセス・フィッシング・マルウェア）",
+          "speech": "ポイントの一つ目、外部からの攻撃。不正アクセス、フィッシング、マルウェア。",
+          "reveal": 0,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-b1",
+          "text": "内部要因（メール誤送信・端末の置き忘れ・権限管理の不備）",
+          "speech": "二つ目、内部要因。メール誤送信、端末の置き忘れ、権限管理の不備。",
+          "reveal": 1,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-b2",
+          "text": "委託先・サプライチェーン経由での情報流出",
+          "speech": "三つ目、委託先、サプライチェーン経由での情報流出。",
+          "reveal": 2,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-n0",
+          "text": "個人情報を脅かすリスクは外部攻撃だけではありません。",
+          "speech": "個人情報を脅かすリスクは外部攻撃だけではありません。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-n1",
+          "text": "実際のインシデントの多くは、メールの誤送信や端末の紛失といった内部のヒューマンエラーに起因します。",
+          "speech": "実際のインシデントの多くは、メールの誤送信や端末の紛失といった内部のヒューマンエラーに起因します。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-n2",
+          "text": "技術的対策と運用ルールの両面で備えることが重要です。",
+          "speech": "技術的対策と運用ルールの両面で備えることが重要です。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s1-r0",
+          "text": "千代田コンサルティング株式会社のルール：離席時は【書類・端末を必ず施錠】してください（クリアデスク）",
+          "speech": "ここで、千代田コンサルティング株式会社のルールを確認します。離席時は書類・端末を必ず施錠してください、クリアデスク。",
+          "reveal": null,
+          "show_emphasis": true
+        }
+      ],
+      "emphasis": [
+        {
+          "label": "クリアデスク",
+          "value": "離席時の書類・端末の施錠を徹底",
+          "article": null,
+          "text": "離席時は【書類・端末を必ず施錠】してください（クリアデスク）",
+          "source": "情報管理規程_2026年度版.pdf"
+        }
+      ],
+      "silent_seconds": null
+    },
+    {
+      "id": "slide-2",
+      "kind": "lesson",
+      "chapter": 3,
+      "layout": "bullets",
+      "props": {
+        "heading": "個人情報を守るための実務ルール",
+        "items": [
+          "アクセスは「必要最小限の原則」に基づき付与する",
+          "持ち出し・共有時は暗号化と承認フローを徹底する",
+          "インシデント発生時はただちに責任者へ報告（隠さない）"
+        ],
+        "chapter_label": "3 / 3",
+        "visual": null
+      },
+      "segments": [
+        {
+          "id": "s2-intro",
+          "text": "三つ目のテーマは「個人情報を守るための実務ルール」です。",
+          "speech": "三つ目のテーマは「個人情報を守るための実務ルール」です。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-b0",
+          "text": "アクセスは「必要最小限の原則」に基づき付与する",
+          "speech": "ポイントの一つ目、アクセスは「必要最小限の原則」に基づき付与する。",
+          "reveal": 0,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-b1",
+          "text": "持ち出し・共有時は暗号化と承認フローを徹底する",
+          "speech": "二つ目、持ち出し、共有時は暗号化と承認フローを徹底する。",
+          "reveal": 1,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-b2",
+          "text": "インシデント発生時はただちに責任者へ報告（隠さない）",
+          "speech": "三つ目、インシデント発生時はただちに責任者へ報告。隠さない。",
+          "reveal": 2,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-n0",
+          "text": "最後に、私たちが日々守るべきルールを確認します。",
+          "speech": "最後に、私たちが日々守るべきルールを確認します。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-n1",
+          "text": "アクセス権は必要な人だけに最小限で付与し、データの持ち出しには必ず暗号化と承認を行います。",
+          "speech": "アクセス権は必要な人だけに最小限で付与し、データの持ち出しには必ず暗号化と承認を行います。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-n2",
+          "text": "もし問題が起きたときは、隠さず即座に報告することが被害を最小化する最大のポイントです。",
+          "speech": "もし問題が起きたときは、隠さず即座に報告することが被害を最小化する最大のポイントです。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "s2-r0",
+          "text": "千代田コンサルティング株式会社のルール：情報の持ち出しは【部門長の事前承認】が必要です",
+          "speech": "ここで、千代田コンサルティング株式会社のルールを確認します。情報の持ち出しは部門長の事前承認が必要です。",
+          "reveal": null,
+          "show_emphasis": true
+        }
+      ],
+      "emphasis": [
+        {
+          "label": "情報の持ち出し",
+          "value": "事前承認制（部門長の承認が必要）",
+          "article": null,
+          "text": "情報の持ち出しは【部門長の事前承認】が必要です",
+          "source": "情報管理規程_2026年度版.pdf"
+        }
+      ],
+      "silent_seconds": null
+    },
+    {
+      "id": "summary",
+      "kind": "summary",
+      "chapter": 4,
+      "layout": "summary",
+      "props": {
+        "heading": "まとめ",
+        "items": [
+          "個人情報とは何か",
+          "個人情報に関する主なリスク",
+          "個人情報を守るための実務ルール"
+        ],
+        "rules": [
+          {
+            "label": "クリアデスク",
+            "value": "離席時の書類・端末の施錠を徹底",
+            "article": null
+          },
+          {
+            "label": "情報の持ち出し",
+            "value": "事前承認制（部門長の承認が必要）",
+            "article": null
+          }
+        ],
+        "company": "千代田コンサルティング株式会社"
+      },
+      "segments": [
+        {
+          "id": "summary-0",
+          "text": "最後に、この研修の要点を振り返ります。",
+          "speech": "最後に、この研修の要点を振り返ります。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "summary-1",
+          "text": "個人情報とは何か。このスライドでは「個人情報」の基本を確認します。",
+          "speech": "個人情報とは何か。このスライドでは「個人情報」の基本を確認します。",
+          "reveal": 0,
+          "show_emphasis": false
+        },
+        {
+          "id": "summary-2",
+          "text": "個人情報に関する主なリスク。個人情報を脅かすリスクは外部攻撃だけではありません。",
+          "speech": "個人情報に関する主なリスク。個人情報を脅かすリスクは外部攻撃だけではありません。",
+          "reveal": 1,
+          "show_emphasis": false
+        },
+        {
+          "id": "summary-3",
+          "text": "個人情報を守るための実務ルール。アクセス権は必要な人だけに最小限で付与し、データの持ち出しには必ず暗号化と承認を行います。",
+          "speech": "個人情報を守るための実務ルール。アクセス権は必要な人だけに最小限で付与し、データの持ち出しには必ず暗号化と承認を行います。",
+          "reveal": 2,
+          "show_emphasis": false
+        },
+        {
+          "id": "summary-r",
+          "text": "あわせて、千代田コンサルティング株式会社のルールも必ず守ってください。",
+          "speech": "あわせて、千代田コンサルティング株式会社のルールも必ず守ってください。",
+          "reveal": null,
+          "show_emphasis": true
+        }
+      ],
+      "emphasis": [
+        {
+          "label": "クリアデスク",
+          "value": "離席時の書類・端末の施錠を徹底",
+          "article": null,
+          "text": "離席時は【書類・端末を必ず施錠】してください（クリアデスク）",
+          "source": "情報管理規程_2026年度版.pdf"
+        },
+        {
+          "label": "情報の持ち出し",
+          "value": "事前承認制（部門長の承認が必要）",
+          "article": null,
+          "text": "情報の持ち出しは【部門長の事前承認】が必要です",
+          "source": "情報管理規程_2026年度版.pdf"
+        }
+      ],
+      "silent_seconds": null
+    },
+    {
+      "id": "quiz",
+      "kind": "quiz_intro",
+      "chapter": 4,
+      "layout": "cta",
+      "props": {
+        "heading": "確認テストに進みましょう",
+        "label": "確認テスト 全2問",
+        "note": "動画で学んだ要点を思い出しながら回答してください"
+      },
+      "segments": [
+        {
+          "id": "quiz-0",
+          "text": "以上で動画は終わりです。",
+          "speech": "以上で動画は終わりです。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "quiz-1",
+          "text": "このあと、全2問の確認テストに進んでください。",
+          "speech": "このあと、全2問の確認テストに進んでください。",
+          "reveal": null,
+          "show_emphasis": false
+        },
+        {
+          "id": "quiz-2",
+          "text": "動画で学んだ要点を思い出しながら回答しましょう。",
+          "speech": "動画で学んだ要点を思い出しながら回答しましょう。",
+          "reveal": null,
+          "show_emphasis": false
+        }
+      ],
+      "emphasis": [],
+      "silent_seconds": null
+    },
+    {
+      "id": "credits",
+      "kind": "credits",
+      "chapter": 4,
+      "layout": "credits",
+      "props": {
+        "title": "個人情報の適切な取り扱い"
+      },
+      "segments": [],
+      "emphasis": [],
+      "silent_seconds": 5
+    }
+  ],
+  "quiz_count": 2,
+  "estimated_seconds": 207
+}

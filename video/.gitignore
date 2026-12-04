@@ -1,0 +1,7 @@
+node_modules/
+build/
+# 生成物（ナレーション音声・書き出し途中のファイル）
+public/lessons/*/audio/
+work/
+out/*.mp4
+out/**/*.mp4

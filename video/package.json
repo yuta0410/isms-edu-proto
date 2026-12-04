@@ -1,0 +1,35 @@
+{
+  "name": "isms-edu-video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "情報セキュリティ教材の研修動画（Remotion）。本線の Next.js アプリとは独立したプロジェクト",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "studio": "remotion studio --port=3001",
+    "script": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON pipeline/script.ts",
+    "narrate": "node pipeline/narrate.ts",
+    "render": "node pipeline/render.ts",
+    "lesson": "node pipeline/lesson.ts",
+    "lint": "tsc"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.546",
+    "@remotion/google-fonts": "4.0.546",
+    "@remotion/media": "4.0.546",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.546"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "19.3.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

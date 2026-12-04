@@ -1,0 +1,1053 @@
+{
+  "version": 1,
+  "draft": true,
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "total_seconds": 182.452,
+  "script": {
+    "version": 1,
+    "course_id": "password-mfa",
+    "title": "パスワード管理と多要素認証",
+    "keyword": "パスワード管理",
+    "policy_id": "d",
+    "policy_company": "D社",
+    "format": "training",
+    "chapters": [
+      {
+        "index": 0,
+        "title": "はじめに"
+      },
+      {
+        "index": 1,
+        "title": "なぜパスワード管理が重要か"
+      },
+      {
+        "index": 2,
+        "title": "強固なパスワードの条件"
+      },
+      {
+        "index": 3,
+        "title": "多要素認証（MFA）で守りを固める"
+      },
+      {
+        "index": 4,
+        "title": "まとめ"
+      }
+    ],
+    "scenes": [
+      {
+        "id": "opening",
+        "kind": "opening",
+        "chapter": 0,
+        "layout": "title",
+        "props": {
+          "kicker": "D社 情報セキュリティ研修",
+          "title": "パスワード管理と多要素認証",
+          "subtitle": "強固なパスワードの作り方、使い回しの危険性、多要素認証（MFA）の仕組みと有効化のポイントを学びます。"
+        },
+        "segments": [
+          {
+            "id": "opening-0",
+            "text": "これから「パスワード管理と多要素認証」の研修を始めます。",
+            "speech": "これから「パスワード管理と多要素認証」の研修を始めます。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "opening-1",
+            "text": "強固なパスワードの作り方、使い回しの危険性、多要素認証（MFA）の仕組みと有効化のポイントを学びます。",
+            "speech": "強固なパスワードの作り方、使い回しの危険性、多要素認証の仕組みと有効化のポイントを学びます。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "opening-z",
+            "text": "最後に2問の確認テストがあります。要点を意識しながらご覧ください。",
+            "speech": "最後に2問の確認テストがあります。要点を意識しながらご覧ください。",
+            "reveal": null,
+            "show_emphasis": false
+          }
+        ],
+        "emphasis": [],
+        "silent_seconds": null
+      },
+      {
+        "id": "agenda",
+        "kind": "agenda",
+        "chapter": 0,
+        "layout": "agenda",
+        "props": {
+          "heading": "この研修で学ぶこと",
+          "items": [
+            "なぜパスワード管理が重要か",
+            "強固なパスワードの条件",
+            "多要素認証（MFA）で守りを固める"
+          ]
+        },
+        "segments": [
+          {
+            "id": "agenda-0",
+            "text": "この研修では、次の三つのテーマを順に学びます。",
+            "speech": "この研修では、次の三つのテーマを順に学びます。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "agenda-1",
+            "text": "一つ目、なぜパスワード管理が重要か。",
+            "speech": "一つ目、なぜパスワード管理が重要か。",
+            "reveal": 0,
+            "show_emphasis": false
+          },
+          {
+            "id": "agenda-2",
+            "text": "二つ目、強固なパスワードの条件。",
+            "speech": "二つ目、強固なパスワードの条件。",
+            "reveal": 1,
+            "show_emphasis": false
+          },
+          {
+            "id": "agenda-3",
+            "text": "三つ目、多要素認証（MFA）で守りを固める。",
+            "speech": "三つ目、多要素認証で守りを固める。",
+            "reveal": 2,
+            "show_emphasis": false
+          }
+        ],
+        "emphasis": [],
+        "silent_seconds": null
+      },
+      {
+        "id": "slide-0",
+        "kind": "lesson",
+        "chapter": 1,
+        "layout": "bullets",
+        "props": {
+          "heading": "なぜパスワード管理が重要か",
+          "items": [
+            "認証情報の漏えいはなりすまし・不正アクセスの起点になる",
+            "弱いパスワードは総当たり・辞書攻撃で容易に破られる",
+            "一度の漏えいが複数サービスへ波及する「使い回しリスク」"
+          ],
+          "chapter_label": "1 / 3",
+          "visual": null
+        },
+        "segments": [
+          {
+            "id": "s0-intro",
+            "text": "一つ目のテーマは「なぜパスワード管理が重要か」です。",
+            "speech": "一つ目のテーマは「なぜパスワード管理が重要か」です。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s0-b0",
+            "text": "認証情報の漏えいはなりすまし・不正アクセスの起点になる",
+            "speech": "ポイントの一つ目、認証情報の漏えいはなりすまし、不正アクセスの起点になる。",
+            "reveal": 0,
+            "show_emphasis": false
+          },
+          {
+            "id": "s0-b1",
+            "text": "弱いパスワードは総当たり・辞書攻撃で容易に破られる",
+            "speech": "二つ目、弱いパスワードは総当たり、辞書攻撃で容易に破られる。",
+            "reveal": 1,
+            "show_emphasis": false
+          },
+          {
+            "id": "s0-b2",
+            "text": "一度の漏えいが複数サービスへ波及する「使い回しリスク」",
+            "speech": "三つ目、一度の漏えいが複数サービスへ波及する「使い回しリスク」。",
+            "reveal": 2,
+            "show_emphasis": false
+          },
+          {
+            "id": "s0-n0",
+            "text": "パスワードは情報資産を守る最初の扉です。",
+            "speech": "パスワードは情報資産を守る最初の扉です。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s0-n1",
+            "text": "短く単純なパスワードや、複数サービスでの使い回しは、攻撃者にとって格好の標的になります。",
+            "speech": "短く単純なパスワードや、複数サービスでの使い回しは、攻撃者にとって格好の標的になります。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s0-n2",
+            "text": "まずはなぜ管理が重要なのかを理解しましょう。",
+            "speech": "まずはなぜ管理が重要なのかを理解しましょう。",
+            "reveal": null,
+            "show_emphasis": false
+          }
+        ],
+        "emphasis": [],
+        "silent_seconds": null
+      },
+      {
+        "id": "slide-1",
+        "kind": "lesson",
+        "chapter": 2,
+        "layout": "bullets",
+        "props": {
+          "heading": "強固なパスワードの条件",
+          "items": [
+            "長さを最優先（12文字以上、できればパスフレーズ）",
+            "サービスごとに異なるパスワードを使う",
+            "パスワードマネージャーで安全に生成・保管する"
+          ],
+          "chapter_label": "2 / 3",
+          "visual": null
+        },
+        "segments": [
+          {
+            "id": "s1-intro",
+            "text": "二つ目のテーマは「強固なパスワードの条件」です。",
+            "speech": "二つ目のテーマは「強固なパスワードの条件」です。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-b0",
+            "text": "長さを最優先（12文字以上、できればパスフレーズ）",
+            "speech": "ポイントの一つ目、長さを最優先。12文字以上、できればパスフレーズ。",
+            "reveal": 0,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-b1",
+            "text": "サービスごとに異なるパスワードを使う",
+            "speech": "二つ目、サービスごとに異なるパスワードを使う。",
+            "reveal": 1,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-b2",
+            "text": "パスワードマネージャーで安全に生成・保管する",
+            "speech": "三つ目、パスワードマネージャーで安全に生成、保管する。",
+            "reveal": 2,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-n0",
+            "text": "強いパスワードの最大の要素は「長さ」です。",
+            "speech": "強いパスワードの最大の要素は「長さ」です。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-n1",
+            "text": "覚えやすい単語を複数つなげたパスフレーズは、長くて強く、記憶もしやすい方法です。",
+            "speech": "覚えやすい単語を複数つなげたパスフレーズは、長くて強く、記憶もしやすい方法です。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-n2",
+            "text": "サービスごとに変える管理はパスワードマネージャーに任せましょう。",
+            "speech": "サービスごとに変える管理はパスワードマネージャーに任せましょう。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s1-r0",
+            "text": "D社のルール：パスワードは【12文字以上】が必須です（第4条）",
+            "speech": "ここで、D社のルールを確認します。パスワードは12文字以上が必須です。社内規定の第4条に定められています。",
+            "reveal": null,
+            "show_emphasis": true
+          }
+        ],
+        "emphasis": [
+          {
+            "label": "パスワード",
+            "value": "12文字以上を必須",
+            "article": "第4条",
+            "text": "パスワードは【12文字以上】が必須です",
+            "source": "D社：厳格セキュリティ規定.pdf"
+          }
+        ],
+        "silent_seconds": null
+      },
+      {
+        "id": "slide-2",
+        "kind": "lesson",
+        "chapter": 3,
+        "layout": "bullets",
+        "props": {
+          "heading": "多要素認証（MFA）で守りを固める",
+          "items": [
+            "「知識（パスワード）」に「所持（スマホ等）」を加える",
+            "パスワードが漏れても単独ではログインされにくくなる",
+            "重要なアカウントから優先的にMFAを有効化する"
+          ],
+          "chapter_label": "3 / 3",
+          "visual": null
+        },
+        "segments": [
+          {
+            "id": "s2-intro",
+            "text": "三つ目のテーマは「多要素認証（MFA）で守りを固める」です。",
+            "speech": "三つ目のテーマは「多要素認証で守りを固める」です。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s2-b0",
+            "text": "「知識（パスワード）」に「所持（スマホ等）」を加える",
+            "speech": "ポイントの一つ目、「知識」に「所持」を加える。",
+            "reveal": 0,
+            "show_emphasis": false
+          },
+          {
+            "id": "s2-b1",
+            "text": "パスワードが漏れても単独ではログインされにくくなる",
+            "speech": "二つ目、パスワードが漏れても単独ではログインされにくくなる。",
+            "reveal": 1,
+            "show_emphasis": false
+          },
+          {
+            "id": "s2-b2",
+            "text": "重要なアカウントから優先的にMFAを有効化する",
+            "speech": "三つ目、重要なアカウントから優先的にMFAを有効化する。",
+            "reveal": 2,
+            "show_emphasis": false
+          },
+          {
+            "id": "s2-n0",
+            "text": "多要素認証は、パスワードに加えてスマートフォンのアプリやワンタイムコードなど、別の要素を求める仕組みです。",
+            "speech": "多要素認証は、パスワードに加えてスマートフォンのアプリやワンタイムコードなど、別の要素を求める仕組みです。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s2-n1",
+            "text": "万が一パスワードが漏れても、第二の鍵がなければ侵入されにくくなります。",
+            "speech": "万が一パスワードが漏れても、第二の鍵がなければ侵入されにくくなります。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "s2-n2",
+            "text": "重要なアカウントから必ず有効にしましょう。",
+            "speech": "重要なアカウントから必ず有効にしましょう。",
+            "reveal": null,
+            "show_emphasis": false
+          }
+        ],
+        "emphasis": [],
+        "silent_seconds": null
+      },
+      {
+        "id": "summary",
+        "kind": "summary",
+        "chapter": 4,
+        "layout": "summary",
+        "props": {
+          "heading": "まとめ",
+          "items": [
+            "なぜパスワード管理が重要か",
+            "強固なパスワードの条件",
+            "多要素認証（MFA）で守りを固める"
+          ],
+          "rules": [
+            {
+              "label": "パスワード",
+              "value": "12文字以上を必須",
+              "article": "第4条"
+            }
+          ],
+          "company": "D社"
+        },
+        "segments": [
+          {
+            "id": "summary-0",
+            "text": "最後に、この研修の要点を振り返ります。",
+            "speech": "最後に、この研修の要点を振り返ります。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "summary-1",
+            "text": "なぜパスワード管理が重要か。パスワードは情報資産を守る最初の扉です。",
+            "speech": "なぜパスワード管理が重要か。パスワードは情報資産を守る最初の扉です。",
+            "reveal": 0,
+            "show_emphasis": false
+          },
+          {
+            "id": "summary-2",
+            "text": "強固なパスワードの条件。強いパスワードの最大の要素は「長さ」です。",
+            "speech": "強固なパスワードの条件。強いパスワードの最大の要素は「長さ」です。",
+            "reveal": 1,
+            "show_emphasis": false
+          },
+          {
+            "id": "summary-3",
+            "text": "多要素認証（MFA）で守りを固める。重要なアカウントから必ず有効にしましょう。",
+            "speech": "多要素認証で守りを固める。重要なアカウントから必ず有効にしましょう。",
+            "reveal": 2,
+            "show_emphasis": false
+          },
+          {
+            "id": "summary-r",
+            "text": "あわせて、D社のルールも必ず守ってください。",
+            "speech": "あわせて、D社のルールも必ず守ってください。",
+            "reveal": null,
+            "show_emphasis": true
+          }
+        ],
+        "emphasis": [
+          {
+            "label": "パスワード",
+            "value": "12文字以上を必須",
+            "article": "第4条",
+            "text": "パスワードは【12文字以上】が必須です",
+            "source": "D社：厳格セキュリティ規定.pdf"
+          }
+        ],
+        "silent_seconds": null
+      },
+      {
+        "id": "quiz",
+        "kind": "quiz_intro",
+        "chapter": 4,
+        "layout": "cta",
+        "props": {
+          "heading": "確認テストに進みましょう",
+          "label": "確認テスト 全2問",
+          "note": "動画で学んだ要点を思い出しながら回答してください"
+        },
+        "segments": [
+          {
+            "id": "quiz-0",
+            "text": "以上で動画は終わりです。",
+            "speech": "以上で動画は終わりです。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "quiz-1",
+            "text": "このあと、全2問の確認テストに進んでください。",
+            "speech": "このあと、全2問の確認テストに進んでください。",
+            "reveal": null,
+            "show_emphasis": false
+          },
+          {
+            "id": "quiz-2",
+            "text": "動画で学んだ要点を思い出しながら回答しましょう。",
+            "speech": "動画で学んだ要点を思い出しながら回答しましょう。",
+            "reveal": null,
+            "show_emphasis": false
+          }
+        ],
+        "emphasis": [],
+        "silent_seconds": null
+      },
+      {
+        "id": "credits",
+        "kind": "credits",
+        "chapter": 4,
+        "layout": "credits",
+        "props": {
+          "title": "パスワード管理と多要素認証"
+        },
+        "segments": [],
+        "emphasis": [],
+        "silent_seconds": 5
+      }
+    ],
+    "quiz_count": 2,
+    "estimated_seconds": 182
+  },
+  "scenes": [
+    {
+      "id": "opening",
+      "start": 0,
+      "duration": 18.168,
+      "segments": [
+        {
+          "id": "opening-0",
+          "audio": null,
+          "start": 0.6,
+          "duration": 4.032
+        },
+        {
+          "id": "opening-1",
+          "audio": null,
+          "start": 4.982,
+          "duration": 6.935
+        },
+        {
+          "id": "opening-z",
+          "audio": null,
+          "start": 12.268,
+          "duration": 5
+        }
+      ]
+    },
+    {
+      "id": "agenda",
+      "start": 18.168,
+      "duration": 13.195,
+      "segments": [
+        {
+          "id": "agenda-0",
+          "audio": null,
+          "start": 0.6,
+          "duration": 3.387
+        },
+        {
+          "id": "agenda-1",
+          "audio": null,
+          "start": 4.337,
+          "duration": 2.581
+        },
+        {
+          "id": "agenda-2",
+          "audio": null,
+          "start": 7.268,
+          "duration": 2.258
+        },
+        {
+          "id": "agenda-3",
+          "audio": null,
+          "start": 9.876,
+          "duration": 2.419
+        }
+      ]
+    },
+    {
+      "id": "slide-0",
+      "start": 31.363,
+      "duration": 34.729,
+      "segments": [
+        {
+          "id": "s0-intro",
+          "audio": null,
+          "start": 0.6,
+          "duration": 3.71
+        },
+        {
+          "id": "s0-b0",
+          "audio": null,
+          "start": 4.66,
+          "duration": 5.484
+        },
+        {
+          "id": "s0-b1",
+          "audio": null,
+          "start": 10.494,
+          "duration": 4.355
+        },
+        {
+          "id": "s0-b2",
+          "audio": null,
+          "start": 15.198,
+          "duration": 4.516
+        },
+        {
+          "id": "s0-n0",
+          "audio": null,
+          "start": 20.065,
+          "duration": 3.065
+        },
+        {
+          "id": "s0-n1",
+          "audio": null,
+          "start": 23.479,
+          "duration": 6.613
+        },
+        {
+          "id": "s0-n2",
+          "audio": null,
+          "start": 30.442,
+          "duration": 3.387
+        }
+      ]
+    },
+    {
+      "id": "slide-1",
+      "start": 66.092,
+      "duration": 41.208,
+      "segments": [
+        {
+          "id": "s1-intro",
+          "audio": null,
+          "start": 0.6,
+          "duration": 3.387
+        },
+        {
+          "id": "s1-b0",
+          "audio": null,
+          "start": 4.337,
+          "duration": 4.839
+        },
+        {
+          "id": "s1-b1",
+          "audio": null,
+          "start": 9.526,
+          "duration": 3.387
+        },
+        {
+          "id": "s1-b2",
+          "audio": null,
+          "start": 13.263,
+          "duration": 3.871
+        },
+        {
+          "id": "s1-n0",
+          "audio": null,
+          "start": 17.484,
+          "duration": 2.903
+        },
+        {
+          "id": "s1-n1",
+          "audio": null,
+          "start": 20.737,
+          "duration": 5.968
+        },
+        {
+          "id": "s1-n2",
+          "audio": null,
+          "start": 27.055,
+          "duration": 5
+        },
+        {
+          "id": "s1-r0",
+          "audio": null,
+          "start": 32.405,
+          "duration": 7.903
+        }
+      ]
+    },
+    {
+      "id": "slide-2",
+      "start": 107.3,
+      "duration": 35.213,
+      "segments": [
+        {
+          "id": "s2-intro",
+          "audio": null,
+          "start": 0.6,
+          "duration": 3.548
+        },
+        {
+          "id": "s2-b0",
+          "audio": null,
+          "start": 4.498,
+          "duration": 2.742
+        },
+        {
+          "id": "s2-b1",
+          "audio": null,
+          "start": 7.59,
+          "duration": 4.516
+        },
+        {
+          "id": "s2-b2",
+          "audio": null,
+          "start": 12.456,
+          "duration": 4.194
+        },
+        {
+          "id": "s2-n0",
+          "audio": null,
+          "start": 17,
+          "duration": 8.065
+        },
+        {
+          "id": "s2-n1",
+          "audio": null,
+          "start": 25.415,
+          "duration": 5.323
+        },
+        {
+          "id": "s2-n2",
+          "audio": null,
+          "start": 31.087,
+          "duration": 3.226
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "start": 142.513,
+      "duration": 23.868,
+      "segments": [
+        {
+          "id": "summary-0",
+          "audio": null,
+          "start": 0.6,
+          "duration": 2.742
+        },
+        {
+          "id": "summary-1",
+          "audio": null,
+          "start": 3.692,
+          "duration": 5.161
+        },
+        {
+          "id": "summary-2",
+          "audio": null,
+          "start": 9.203,
+          "duration": 4.677
+        },
+        {
+          "id": "summary-3",
+          "audio": null,
+          "start": 14.231,
+          "duration": 5.161
+        },
+        {
+          "id": "summary-r",
+          "audio": null,
+          "start": 19.742,
+          "duration": 3.226
+        }
+      ]
+    },
+    {
+      "id": "quiz",
+      "start": 166.381,
+      "duration": 11.071,
+      "segments": [
+        {
+          "id": "quiz-0",
+          "audio": null,
+          "start": 0.6,
+          "duration": 1.774
+        },
+        {
+          "id": "quiz-1",
+          "audio": null,
+          "start": 2.724,
+          "duration": 3.387
+        },
+        {
+          "id": "quiz-2",
+          "audio": null,
+          "start": 6.461,
+          "duration": 3.71
+        }
+      ]
+    },
+    {
+      "id": "credits",
+      "start": 177.452,
+      "duration": 5,
+      "segments": []
+    }
+  ],
+  "captions": [
+    {
+      "scene": 0,
+      "text": "これから「パスワード管理と多要素認証」\nの研修を始めます。",
+      "start": 0.6,
+      "end": 4.632,
+      "emphasis": []
+    },
+    {
+      "scene": 0,
+      "text": "強固なパスワードの作り方、使い回しの危険性、",
+      "start": 4.982,
+      "end": 7.998,
+      "emphasis": []
+    },
+    {
+      "scene": 0,
+      "text": "多要素認証（MFA）\nの仕組みと有効化のポイントを学びます。",
+      "start": 7.998,
+      "end": 11.918,
+      "emphasis": []
+    },
+    {
+      "scene": 0,
+      "text": "最後に2問の確認テストがあります。\n要点を意識しながらご覧ください。",
+      "start": 12.268,
+      "end": 17.268,
+      "emphasis": []
+    },
+    {
+      "scene": 1,
+      "text": "この研修では、次の三つのテーマを順に学びます。",
+      "start": 18.768,
+      "end": 22.155,
+      "emphasis": []
+    },
+    {
+      "scene": 1,
+      "text": "一つ目、なぜパスワード管理が重要か。",
+      "start": 22.505,
+      "end": 25.086,
+      "emphasis": []
+    },
+    {
+      "scene": 1,
+      "text": "二つ目、強固なパスワードの条件。",
+      "start": 25.436,
+      "end": 27.694,
+      "emphasis": []
+    },
+    {
+      "scene": 1,
+      "text": "三つ目、多要素認証（MFA）で守りを固める。",
+      "start": 28.044,
+      "end": 30.463,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "一つ目のテーマは「なぜパスワード管理が重要か」です。",
+      "start": 31.963,
+      "end": 35.673,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "認証情報の漏えいはなりすまし・\n不正アクセスの起点になる",
+      "start": 36.023,
+      "end": 41.507,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "弱いパスワードは総当たり・辞書攻撃で容易に破られる",
+      "start": 41.857,
+      "end": 46.211,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "一度の漏えいが複数サービスへ\n波及する「使い回しリスク」",
+      "start": 46.561,
+      "end": 51.078,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "パスワードは情報資産を守る最初の扉です。",
+      "start": 51.428,
+      "end": 54.492,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "短く単純なパスワードや、複数サービスでの使い回しは、\n攻撃者にとって格好の標的になります。",
+      "start": 54.842,
+      "end": 61.455,
+      "emphasis": []
+    },
+    {
+      "scene": 2,
+      "text": "まずはなぜ管理が重要なのかを理解しましょう。",
+      "start": 61.805,
+      "end": 65.192,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "二つ目のテーマは「強固なパスワードの条件」です。",
+      "start": 66.692,
+      "end": 70.079,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "長さを最優先（12文字以上、できればパスフレーズ）",
+      "start": 70.429,
+      "end": 75.268,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "サービスごとに異なるパスワードを使う",
+      "start": 75.618,
+      "end": 79.005,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "パスワードマネージャーで安全に生成・保管する",
+      "start": 79.355,
+      "end": 83.226,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "強いパスワードの最大の要素は「長さ」です。",
+      "start": 83.576,
+      "end": 86.479,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "覚えやすい単語を複数つなげたパスフレーズは、\n長くて強く、記憶もしやすい方法です。",
+      "start": 86.829,
+      "end": 92.797,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "サービスごとに変える管理はパスワ\nードマネージャーに任せましょう。",
+      "start": 93.147,
+      "end": 98.147,
+      "emphasis": []
+    },
+    {
+      "scene": 3,
+      "text": "D社のルール：\nパスワードは12文字以上が必須です（第4条）",
+      "start": 98.497,
+      "end": 106.4,
+      "emphasis": [
+        "12文字以上"
+      ]
+    },
+    {
+      "scene": 4,
+      "text": "三つ目のテーマは「多要素認証（MFA）\nで守りを固める」です。",
+      "start": 107.9,
+      "end": 111.448,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "「知識（パスワード）」に「所持（スマホ等）」を加える",
+      "start": 111.798,
+      "end": 114.54,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "パスワードが漏れても単独ではログインされにくくなる",
+      "start": 114.89,
+      "end": 119.406,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "重要なアカウントから優先的にMFAを有効化する",
+      "start": 119.756,
+      "end": 123.95,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "多要素認証は、パスワードに加えてスマート\nフォンのアプリやワンタイムコードなど、",
+      "start": 124.3,
+      "end": 130.268,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "別の要素を求める仕組みです。",
+      "start": 130.268,
+      "end": 132.365,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "万が一パスワードが漏れても、\n第二の鍵がなければ侵入されにくくなります。",
+      "start": 132.715,
+      "end": 138.037,
+      "emphasis": []
+    },
+    {
+      "scene": 4,
+      "text": "重要なアカウントから必ず有効にしましょう。",
+      "start": 138.387,
+      "end": 141.613,
+      "emphasis": []
+    },
+    {
+      "scene": 5,
+      "text": "最後に、この研修の要点を振り返ります。",
+      "start": 143.113,
+      "end": 145.855,
+      "emphasis": []
+    },
+    {
+      "scene": 5,
+      "text": "なぜパスワード管理が重要か。\nパスワードは情報資産を守る最初の扉です。",
+      "start": 146.205,
+      "end": 151.366,
+      "emphasis": []
+    },
+    {
+      "scene": 5,
+      "text": "強固なパスワードの条件。\n強いパスワードの最大の要素は「長さ」です。",
+      "start": 151.716,
+      "end": 156.394,
+      "emphasis": []
+    },
+    {
+      "scene": 5,
+      "text": "多要素認証（MFA）で守りを固める。\n重要なアカウントから必ず有効にしましょう。",
+      "start": 156.744,
+      "end": 161.905,
+      "emphasis": []
+    },
+    {
+      "scene": 5,
+      "text": "あわせて、D社のルールも必ず守ってください。",
+      "start": 162.255,
+      "end": 165.481,
+      "emphasis": []
+    },
+    {
+      "scene": 6,
+      "text": "以上で動画は終わりです。",
+      "start": 166.981,
+      "end": 168.755,
+      "emphasis": []
+    },
+    {
+      "scene": 6,
+      "text": "このあと、全2問の確認テストに進んでください。",
+      "start": 169.105,
+      "end": 172.492,
+      "emphasis": []
+    },
+    {
+      "scene": 6,
+      "text": "動画で学んだ要点を思い出しながら回答しましょう。",
+      "start": 172.842,
+      "end": 176.552,
+      "emphasis": []
+    }
+  ],
+  "chapters": [
+    {
+      "index": 0,
+      "title": "はじめに",
+      "start": 0,
+      "end": 31.363
+    },
+    {
+      "index": 1,
+      "title": "なぜパスワード管理が重要か",
+      "start": 31.363,
+      "end": 66.092
+    },
+    {
+      "index": 2,
+      "title": "強固なパスワードの条件",
+      "start": 66.092,
+      "end": 107.3
+    },
+    {
+      "index": 3,
+      "title": "多要素認証（MFA）で守りを固める",
+      "start": 107.3,
+      "end": 142.513
+    },
+    {
+      "index": 4,
+      "title": "まとめ",
+      "start": 142.513,
+      "end": 182.452
+    }
+  ],
+  "voice": null
+}
