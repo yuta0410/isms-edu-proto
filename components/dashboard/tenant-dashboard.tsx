@@ -45,7 +45,7 @@ export function TenantDashboard() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <LayoutDashboard className="size-5" />
           </div>
@@ -58,13 +58,13 @@ export function TenantDashboard() {
         </div>
         <div className="flex items-center gap-2">
           <Link href="/admin/generate" className="hidden sm:block">
-            <Button variant="outline" size="sm" className="gap-1.5">
+            <Button variant="outline" size="sm" className="gap-2">
               <Sparkles className="size-3.5" />
               教材をつくる
             </Button>
           </Link>
           <Link href="/admin/evidence" target="_blank">
-            <Button size="sm" className="gap-1.5">
+            <Button size="sm" className="gap-2">
               <FileCheck2 className="size-3.5" />
               審査用 証跡PDF出力
             </Button>
@@ -72,12 +72,12 @@ export function TenantDashboard() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         {/* 今月やること */}
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Users className="size-3.5" />
                 全体の受講完了率
               </CardDescription>
@@ -91,7 +91,7 @@ export function TenantDashboard() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Bell className="size-3.5" />
                 未完了の受講
               </CardDescription>
@@ -99,7 +99,7 @@ export function TenantDashboard() {
                 <span>{pending} 件</span>
                 {pending > 0 && (
                   <Link href="/admin/distribution">
-                    <Button variant="outline" size="sm" className="gap-1.5">
+                    <Button variant="outline" size="sm" className="gap-2">
                       <Send className="size-3.5" />
                       リマインド
                     </Button>
@@ -110,7 +110,7 @@ export function TenantDashboard() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <CheckCircle2 className="size-3.5" />
                 平均点
               </CardDescription>
@@ -124,7 +124,7 @@ export function TenantDashboard() {
         <CourseSummaryCards rows={rows} />
 
         {/* 自社の理解度レポート（提案導線なし、自己解決型の導線のみ） */}
-        <Card className="mb-8">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ChartNoAxesColumn className="size-4 text-primary" />
@@ -139,7 +139,7 @@ export function TenantDashboard() {
               weakness={weakness}
               renderAction={() => (
                 <Link href="/admin/courses">
-                  <Button variant="outline" size="sm" className="gap-1.5">
+                  <Button variant="outline" size="sm" className="gap-2">
                     <Send className="size-3.5" />
                     おすすめ教材を配信
                   </Button>

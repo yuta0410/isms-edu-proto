@@ -87,7 +87,7 @@ export function OemDashboard() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Gauge className="size-5" />
           </div>
@@ -102,7 +102,7 @@ export function OemDashboard() {
         </div>
         <div className="flex items-center gap-2">
           <Link href="/admin/generate" className="hidden sm:block">
-            <Button variant="outline" size="sm" className="gap-1.5">
+            <Button variant="outline" size="sm" className="gap-2">
               <Sparkles className="size-3.5" />
               新しい教材を生成
             </Button>
@@ -114,7 +114,7 @@ export function OemDashboard() {
             id="oem-corp"
             value={corp}
             onChange={(e) => setCorp(e.target.value)}
-            className="hidden h-8 rounded-lg border border-input bg-transparent px-2.5 text-[0.8rem] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:block dark:bg-input/30"
+            className="hidden h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:block dark:bg-input/30"
           >
             {tenants.map((t) => (
               <option key={t.id} value={t.id}>
@@ -123,7 +123,7 @@ export function OemDashboard() {
             ))}
           </select>
           <Link href={`/admin/evidence?corp=${corp}`} target="_blank">
-            <Button size="sm" className="gap-1.5">
+            <Button size="sm" className="gap-2">
               <FileCheck2 className="size-3.5" />
               審査用 証跡PDF出力
             </Button>
@@ -131,9 +131,9 @@ export function OemDashboard() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         {/* ポートフォリオ：全テナントのヘルス */}
-        <Card className="mb-8">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Building2 className="size-4 text-primary" />
@@ -220,7 +220,7 @@ export function OemDashboard() {
         <CourseSummaryCards rows={tenantRows} />
 
         {/* セキュリティ弱点・リスク分析（企業選択に連動） */}
-        <Card className="mb-8">
+        <Card className="mb-6">
           <CardHeader>
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -251,7 +251,7 @@ export function OemDashboard() {
                 <Button
                   size="sm"
                   onClick={() => setShowUpsell(true)}
-                  className="gap-1.5"
+                  className="gap-2"
                 >
                   <Lightbulb className="size-3.5" />
                   追加対策を提案
@@ -261,8 +261,8 @@ export function OemDashboard() {
 
             {/* アップセル提案メール（フワッと表示） */}
             {showUpsell && (
-              <div className="flex flex-col gap-3 rounded-md border border-l-2 border-l-primary p-4 duration-300 animate-in fade-in slide-in-from-bottom-2">
-                <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-4 rounded-md border border-l-2 border-l-primary p-4 duration-300 animate-in fade-in slide-in-from-bottom-2">
+                <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                       <Mail className="size-4" />
@@ -285,7 +285,7 @@ export function OemDashboard() {
                     <X className="size-4" />
                   </Button>
                 </div>
-                <div className="max-h-64 overflow-y-auto rounded-lg border bg-card p-3 text-[13px] leading-relaxed whitespace-pre-wrap text-foreground">
+                <div className="max-h-64 overflow-y-auto rounded-lg border bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
                   {weakness.upsell.email}
                 </div>
                 <div className="flex items-center justify-end gap-2">
@@ -294,7 +294,7 @@ export function OemDashboard() {
                     プロトタイプ：本文はコピーして任意のメールソフトに貼り付けできます。
                   </span>
                   <Link href="/admin/opportunities">
-                    <Button variant="ghost" size="sm" className="gap-1.5">
+                    <Button variant="ghost" size="sm" className="gap-2">
                       <SquareKanban className="size-3.5" />
                       提案パイプラインで管理
                     </Button>
@@ -303,7 +303,7 @@ export function OemDashboard() {
                     variant="outline"
                     size="sm"
                     onClick={copyUpsellEmail}
-                    className="gap-1.5"
+                    className="gap-2"
                   >
                     {copied ? (
                       <>

@@ -75,7 +75,7 @@ function TenantsView() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Building2 className="size-5" />
           </div>
@@ -89,15 +89,15 @@ function TenantsView() {
           </div>
         </div>
         {/* ダミー：テナント開設ウィザードは未実装 */}
-        <Button size="sm" className="gap-1.5" onClick={() => setNotice(true)}>
+        <Button size="sm" className="gap-2" onClick={() => setNotice(true)}>
           <Plus className="size-3.5" />
           新規テナント開設
         </Button>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         {notice && (
-          <div className="mb-6 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm duration-200 animate-in fade-in">
+          <div className="mb-6 flex items-center gap-4 rounded-lg border bg-card px-4 py-4 text-sm duration-200 animate-in fade-in">
             <Plus className="size-4 text-primary" />
             <span className="flex-1">
               テナント開設ウィザード（企業情報 → プラン →
@@ -114,10 +114,10 @@ function TenantsView() {
           </div>
         )}
 
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Building2 className="size-3.5" />
                 契約企業数
               </CardDescription>
@@ -128,7 +128,7 @@ function TenantsView() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <CheckCircle2 className="size-3.5" />
                 稼働中
               </CardDescription>
@@ -139,7 +139,7 @@ function TenantsView() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Users className="size-3.5" />
                 総登録社員数
               </CardDescription>
@@ -197,7 +197,7 @@ function TenantsView() {
                         {t.admin_name}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex items-center gap-2">
                           <RefreshCw className="size-3.5" />
                           {formatFullDate(parseDate(t.contract_renewal_on))}
                         </span>

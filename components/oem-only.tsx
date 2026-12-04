@@ -20,7 +20,7 @@ export function OemOnly({ children }: { children: React.ReactNode }) {
         <Lock className="size-5" />
       </span>
       <div>
-        <p className="font-heading text-base font-semibold">
+        <p className="font-heading text-sm font-semibold">
           この画面を表示する権限がありません
         </p>
         <p className="mt-1 text-sm text-muted-foreground">

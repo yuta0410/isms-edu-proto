@@ -72,10 +72,10 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-1 flex-col items-center justify-center bg-muted/30 px-4 py-10">
+    <main className="flex min-h-screen flex-1 flex-col items-center justify-center bg-muted/30 px-4 py-6">
       <div className="flex w-full max-w-md flex-col gap-6">
         {/* Logo + heading */}
-        <div className="flex flex-col items-center gap-3 text-center">
+        <div className="flex flex-col items-center gap-4 text-center">
           <span className="flex size-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <ShieldCheck className="size-7" />
           </span>
@@ -102,10 +102,10 @@ export default function LoginPage() {
               onSubmit={(e) => e.preventDefault()}
               className="flex flex-col gap-4"
             >
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <label
                   htmlFor="login-id"
-                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                  className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
                 >
                   <User className="size-3.5" />
                   ログインID
@@ -117,10 +117,10 @@ export default function LoginPage() {
                   placeholder="admin@example.co.jp"
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 <label
                   htmlFor="login-password"
-                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                  className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
                 >
                   <KeyRound className="size-3.5" />
                   パスワード
@@ -141,7 +141,7 @@ export default function LoginPage() {
           </CardContent>
 
           {/* Demo quick login */}
-          <CardFooter className="flex-col items-stretch gap-3 border-t">
+          <CardFooter className="flex-col items-stretch gap-4 border-t">
             <p className="text-sm font-medium">
               💡 デモ用：テストアカウントでログイン
             </p>
@@ -153,7 +153,7 @@ export default function LoginPage() {
                     key={a.key}
                     type="button"
                     onClick={() => quickLogin(a.session)}
-                    className="group flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="group flex items-center gap-4 rounded-lg border bg-card px-4 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
                     <span
                       className={cn(

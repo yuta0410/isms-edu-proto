@@ -103,7 +103,7 @@ function PipelineView() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex h-16 items-center gap-3 border-b bg-card px-6">
+      <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <SquareKanban className="size-5" />
         </div>
@@ -117,11 +117,11 @@ function PipelineView() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mx-auto max-w-6xl px-6 py-6">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <SquareKanban className="size-3.5" />
                 進行中の提案
               </CardDescription>
@@ -132,7 +132,7 @@ function PipelineView() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <CircleDollarSign className="size-3.5" />
                 見込み金額（未提案＋提案中）
               </CardDescription>
@@ -143,7 +143,7 @@ function PipelineView() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Handshake className="size-3.5" />
                 受注金額
               </CardDescription>
@@ -164,7 +164,7 @@ function PipelineView() {
                 key={stage.id}
                 aria-label={stage.label}
                 className={cn(
-                  "flex flex-col gap-3 rounded-md p-3",
+                  "flex flex-col gap-4 rounded-md p-4",
                   style.column,
                 )}
               >
@@ -182,7 +182,7 @@ function PipelineView() {
                 {cards.map((o) => (
                   <article
                     key={o.id}
-                    className="flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-xs"
+                    className="flex flex-col gap-2 rounded-lg border bg-card p-4 shadow-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-medium text-muted-foreground">
@@ -219,7 +219,7 @@ function PipelineView() {
                     <p className="rounded-md bg-muted/60 px-2 py-1 text-xs">
                       次のアクション：{o.next_action}
                     </p>
-                    <div className="flex items-center gap-1.5 border-t pt-2.5">
+                    <div className="flex items-center gap-2 border-t pt-2">
                       {o.source === "weakness" && (
                         <Button
                           variant="ghost"
@@ -262,7 +262,7 @@ function PipelineView() {
                 ))}
 
                 {cards.length === 0 && (
-                  <p className="rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
+                  <p className="rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground">
                     該当する提案はありません
                   </p>
                 )}
@@ -285,14 +285,14 @@ function PipelineView() {
                 `${tenantName(emailFor.tenant_id)}｜${emailFor.title}`}
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-3 text-[13px] leading-relaxed whitespace-pre-wrap">
+          <div className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-4 text-sm leading-relaxed whitespace-pre-wrap">
             {emailText}
           </div>
           <div className="flex justify-end">
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5"
+              className="gap-2"
               onClick={() => copyEmail(emailText)}
             >
               {copied ? (

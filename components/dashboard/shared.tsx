@@ -95,7 +95,7 @@ export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
         <BookOpen className="size-4 text-muted-foreground" />
         教材ごとの受講状況サマリー
       </div>
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {COURSES.map((course) => {
           const s = summarize(rows.filter((r) => r.course_id === course.id));
           return (
@@ -154,12 +154,12 @@ export function WeaknessMeters({
     ...weakness.categories.map((c) => c.incorrect_rate),
   );
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-4">
       {weakness.categories.map((c) => {
         const sev = severityOf(c.incorrect_rate);
         const isWeakest = c.incorrect_rate === weakestRate;
         return (
-          <div key={c.category} className="flex flex-col gap-1.5">
+          <div key={c.category} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-2 font-medium">
                 {c.category}
@@ -172,7 +172,7 @@ export function WeaknessMeters({
                     : sev.label}
                 </Badge>
               </span>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4">
                 <span
                   className={`text-sm font-semibold tabular-nums ${sev.text}`}
                 >
@@ -290,7 +290,7 @@ export function EnrollmentTable({
                 <TableRow>
                   <TableCell
                     colSpan={colSpan}
-                    className="py-8 text-center text-muted-foreground"
+                    className="py-6 text-center text-muted-foreground"
                   >
                     該当する受講者がいません。
                   </TableCell>

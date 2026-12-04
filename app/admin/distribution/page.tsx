@@ -99,7 +99,7 @@ export default function DistributionPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex h-16 items-center gap-3 border-b bg-card px-6">
+      <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Send className="size-5" />
         </div>
@@ -115,9 +115,9 @@ export default function DistributionPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         {/* Summary cards */}
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
               <CardDescription>配信中の教材（延べ）</CardDescription>
@@ -210,7 +210,7 @@ export default function DistributionPage() {
                         <DueCell r={r} today={today} done={done} />
                       </TableCell>
                       <TableCell>
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex items-center gap-2">
                           {r.channels.includes("line") && (
                             <MessageCircle className="size-4 text-muted-foreground" />
                           )}
@@ -253,7 +253,7 @@ export default function DistributionPage() {
                             size="sm"
                             onClick={() => handleRemind(r)}
                             disabled={reminded[r.id]}
-                            className="gap-1.5"
+                            className="gap-2"
                           >
                             {reminded[r.id] ? (
                               <>
@@ -284,7 +284,7 @@ export default function DistributionPage() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-start gap-3 rounded-md border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 animate-in slide-in-from-right-4 fade-in"
+            className="pointer-events-auto flex items-start gap-4 rounded-md border bg-popover px-4 py-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 animate-in slide-in-from-right-4 fade-in"
           >
             <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
               <Bell className="size-3.5" />
@@ -319,7 +319,7 @@ function DueCell({
   const left = daysBetween(today, due);
   return (
     <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-1.5 text-sm whitespace-nowrap">
+      <span className="flex items-center gap-2 text-sm whitespace-nowrap">
         <CalendarClock className="size-3.5 text-muted-foreground" />
         {formatFullDate(due)}
       </span>

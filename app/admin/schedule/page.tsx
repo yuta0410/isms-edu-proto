@@ -115,7 +115,7 @@ function ScheduleView() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex h-16 items-center gap-3 border-b bg-card px-6">
+      <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <CalendarRange className="size-5" />
         </div>
@@ -130,7 +130,7 @@ function ScheduleView() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         {/* Alert: tenants in the proposal window right now */}
         {inProposalWindow.length > 0 && (
           <div className="mb-6 flex flex-col gap-2 rounded-md border border-l-2 border-l-primary p-4 sm:flex-row sm:items-center">
@@ -157,7 +157,7 @@ function ScheduleView() {
         )}
 
         {/* Gantt chart */}
-        <Card className="mb-8">
+        <Card className="mb-6">
           <CardHeader>
             <CardTitle>年間タイムライン</CardTitle>
             <CardDescription>
@@ -168,11 +168,11 @@ function ScheduleView() {
             <Legend />
           </CardHeader>
           <CardContent className="overflow-x-auto">
-            <div className="min-w-[760px] pr-10">
+            <div className="min-w-[760px] pr-6">
               {/* Month header */}
               <div className="flex">
                 <div className="w-44 shrink-0" />
-                <div className="relative flex flex-1 border-b pb-1.5">
+                <div className="relative flex flex-1 border-b pb-2">
                   {months.map((m) => (
                     <div
                       key={m.toISOString()}
@@ -199,7 +199,7 @@ function ScheduleView() {
                       key={r.tenantId}
                       className="flex items-center border-b last:border-b-0"
                     >
-                      <div className="w-44 shrink-0 py-3 pr-3">
+                      <div className="w-44 shrink-0 py-4 pr-4">
                         <p className="truncate text-sm font-medium">{r.name}</p>
                         <p className="text-xs text-muted-foreground">
                           {r.auditType}
@@ -222,7 +222,7 @@ function ScheduleView() {
                           style={{ left: `${barLeft}%`, width: `${barWidth}%` }}
                           title={`直前対策期間：${formatMonthDay(r.proposal)} 〜 ${formatMonthDay(r.audit)}`}
                         >
-                          <span className="absolute inset-0 hidden items-center justify-center truncate px-6 text-[0.7rem] font-medium text-primary sm:flex">
+                          <span className="absolute inset-0 hidden items-center justify-center truncate px-6 text-xs font-medium text-primary sm:flex">
                             直前対策期間
                           </span>
                         </div>
@@ -243,7 +243,7 @@ function ScheduleView() {
                           title={`審査 ${formatMonthDay(r.audit)}`}
                         >
                           <span className="block size-4 rotate-45 rounded-[3px] bg-destructive shadow ring-2 ring-card" />
-                          <span className="absolute top-5 left-1/2 -translate-x-1/2 text-[0.7rem] font-semibold whitespace-nowrap text-destructive">
+                          <span className="absolute top-5 left-1/2 -translate-x-1/2 text-xs font-semibold whitespace-nowrap text-destructive">
                             審査 {formatMonthDay(r.audit)}
                           </span>
                         </div>
@@ -270,7 +270,7 @@ function ScheduleView() {
                     className="absolute inset-y-0 w-px bg-primary"
                     style={{ left: `${todayPct}%` }}
                   >
-                    <span className="absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full rounded bg-primary px-1.5 py-0.5 text-[0.65rem] font-medium whitespace-nowrap text-primary-foreground">
+                    <span className="absolute -top-1 left-1/2 -translate-x-1/2 -translate-y-full rounded bg-primary px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground">
                       今日
                     </span>
                   </div>
@@ -299,7 +299,7 @@ function ScheduleView() {
                 return (
                   <li
                     key={`${m.row.tenantId}-${m.kind}`}
-                    className="flex flex-wrap items-center gap-3 py-3"
+                    className="flex flex-wrap items-center gap-4 py-4"
                   >
                     <span className="w-24 shrink-0 text-sm font-medium tabular-nums">
                       {formatFullDate(m.date)}
@@ -359,7 +359,7 @@ function Marker({
       >
         {children}
       </span>
-      <span className="absolute bottom-6 left-1/2 -translate-x-1/2 text-[0.7rem] whitespace-nowrap text-muted-foreground">
+      <span className="absolute bottom-6 left-1/2 -translate-x-1/2 text-xs whitespace-nowrap text-muted-foreground">
         {label}
       </span>
     </div>
@@ -368,24 +368,24 @@ function Marker({
 
 function Legend() {
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5">
+    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+      <span className="flex items-center gap-2">
         <span className="flex size-4 items-center justify-center rounded-full bg-primary text-white">
           <Flag className="size-2.5" />
         </span>
         提案タイミング（審査{PROPOSAL_LEAD_MONTHS}ヶ月前）
       </span>
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-2">
         <span className="block size-3 rotate-45 rounded-[2px] bg-destructive" />
         審査予定日
       </span>
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-2">
         <span className="flex size-4 items-center justify-center rounded-full bg-success text-white">
           <RefreshCw className="size-2.5" />
         </span>
         システム契約更新日
       </span>
-      <span className="flex items-center gap-1.5">
+      <span className="flex items-center gap-2">
         <span className="block h-3 w-px bg-primary" />
         今日
       </span>

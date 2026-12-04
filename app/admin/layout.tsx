@@ -106,7 +106,7 @@ function AdminShell({
         {/* Brand: tenant mode shows the company under the partner's brand */}
         <Link
           href="/"
-          className="flex h-16 items-center gap-2.5 border-b px-4 md:px-5"
+          className="flex h-16 items-center gap-2 border-b px-4 md:px-4"
         >
           <span
             className={cn(
@@ -123,15 +123,15 @@ function AdminShell({
             <span className="truncate font-heading text-sm font-semibold">
               {tenant ? tenant.name : partner.brand_name}
             </span>
-            <span className="truncate text-[0.7rem] text-muted-foreground">
+            <span className="truncate text-xs text-muted-foreground">
               {isOem ? "統括コックピット（OEM）" : `${partner.brand_name} 管理画面`}
             </span>
           </span>
         </Link>
 
         {/* Primary nav */}
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-2 md:p-3">
-          <p className="hidden px-2 pt-2 pb-1 text-[0.7rem] font-medium tracking-wide text-muted-foreground/70 uppercase md:block">
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto p-2 md:p-4">
+          <p className="hidden px-2 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground/70 uppercase md:block">
             {isOem ? "コンサルティング" : "メニュー"}
           </p>
           {NAV[mode].map((item) => {
@@ -143,7 +143,7 @@ function AdminShell({
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors md:px-3",
+                  "flex items-center gap-4 rounded-lg px-2 py-2 text-sm transition-colors md:px-4",
                   "justify-center md:justify-start",
                   active
                     ? "bg-primary/10 font-medium text-foreground"
@@ -164,8 +164,8 @@ function AdminShell({
         </nav>
 
         {/* Footer: signed-in account, learner portal, logout */}
-        <div className="flex flex-col gap-1 border-t p-2 md:p-3">
-          <div className="mb-1 hidden items-center gap-2.5 rounded-lg bg-muted/60 px-3 py-2 md:flex">
+        <div className="flex flex-col gap-1 border-t p-2 md:p-4">
+          <div className="mb-1 hidden items-center gap-2 rounded-lg bg-muted/60 px-4 py-2 md:flex">
             <span
               className={cn(
                 "flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
@@ -177,14 +177,14 @@ function AdminShell({
               <span className="truncate text-xs font-medium">
                 {tenant ? tenant.name : partner.name}
               </span>
-              <span className="text-[0.7rem] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {isOem ? "OEM管理者" : "テナント管理者"}
               </span>
             </span>
           </div>
           <Link
             href={tenant ? `/pages/course?corp=${tenant.id}` : "/pages/course"}
-            className="flex items-center justify-center gap-3 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:justify-start md:px-3"
+            className="flex items-center justify-center gap-4 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:justify-start md:px-4"
             title="受講ポータル"
           >
             <GraduationCap className="size-[1.15rem] shrink-0" />
@@ -193,7 +193,7 @@ function AdminShell({
           <button
             type="button"
             onClick={onLogout}
-            className="flex items-center justify-center gap-3 rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive md:justify-start md:px-3"
+            className="flex items-center justify-center gap-4 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive md:justify-start md:px-4"
             title="ログアウト"
           >
             <LogOut className="size-[1.15rem] shrink-0" />

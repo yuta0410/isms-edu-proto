@@ -283,7 +283,7 @@ export default function GeneratePage() {
     <div className="min-h-screen bg-background">
       {/* Top bar */}
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Presentation className="size-5" />
           </div>
@@ -299,7 +299,7 @@ export default function GeneratePage() {
           </div>
         </div>
         <Link href="/admin/materials" className="hidden sm:block">
-          <Button variant="outline" size="sm" className="gap-1.5">
+          <Button variant="outline" size="sm" className="gap-2">
             {isOem ? (
               <FolderOpen className="size-3.5" />
             ) : (
@@ -311,7 +311,7 @@ export default function GeneratePage() {
       </header>
 
       {/* Hybrid input: topic selection + free-text supplement */}
-      <div className="border-b bg-muted/30 px-6 py-5">
+      <div className="border-b bg-muted/30 px-6 py-4">
         <div className="flex flex-col gap-4">
           {/* Topic selection (radio-style choices) */}
           <div>
@@ -327,7 +327,7 @@ export default function GeneratePage() {
                     type="button"
                     onClick={() => setTopic(t.value)}
                     aria-pressed={active}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                    className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm transition-colors ${
                       active
                         ? "border-primary bg-primary/10 text-foreground"
                         : "border-input text-muted-foreground hover:border-primary/40 hover:text-foreground"
@@ -360,7 +360,7 @@ export default function GeneratePage() {
 
           {/* 社内規定（ローカルルール）: テナントは自社規定を自動適用 */}
           {!isOem ? (
-            <div className="flex items-center gap-3 rounded-md border border-l-2 border-l-primary p-4">
+            <div className="flex items-center gap-4 rounded-md border border-l-2 border-l-primary p-4">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <ScrollText className="size-5" />
               </span>
@@ -384,8 +384,8 @@ export default function GeneratePage() {
               )}
             </div>
           ) : (
-          <div className="flex flex-col gap-3 rounded-md border border-dashed border-input bg-card p-4">
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-4 rounded-md border border-dashed border-input bg-card p-4">
+            <div className="flex items-center gap-4">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <UploadCloud className="size-5" />
               </span>
@@ -408,7 +408,7 @@ export default function GeneratePage() {
                 id="policy-file"
                 value={policyId}
                 onChange={(e) => handleSelectPolicy(e.target.value)}
-                className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-[0.8rem] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:max-w-xs dark:bg-input/30"
+                className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:max-w-xs dark:bg-input/30"
               >
                 <option value="">サンプル規定ファイルを選択...</option>
                 {SAMPLE_POLICIES.map((p) => (
@@ -425,7 +425,7 @@ export default function GeneratePage() {
                     {selectedPolicy.file_name}
                   </span>
                   {policyAnalyzing ? (
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-primary">
+                    <span className="flex shrink-0 items-center gap-2 text-xs text-primary">
                       <Loader2 className="size-3.5 animate-spin" />
                       {POLICY_ANALYSIS_STEPS[policyStep]}
                     </span>
@@ -451,7 +451,7 @@ export default function GeneratePage() {
 
           {/* Free-text supplement */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+            <label className="mb-2 block text-xs font-medium text-muted-foreground">
               AIへの追加指示・自社独自ルールの補足（任意）
             </label>
             <Textarea
@@ -488,8 +488,8 @@ export default function GeneratePage() {
       {selectedPolicy && showExtractedRules && (
         <div className="border-b bg-muted/40 px-6 py-4 duration-300 animate-in fade-in slide-in-from-top-2">
           <div className="rounded-md border border-l-2 border-l-primary bg-card p-4">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <span className="flex items-center gap-1.5 font-heading text-sm font-semibold">
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-2 font-heading text-sm font-semibold">
                 🔍 AIが抽出した独自ルール（優先適用）
               </span>
               <Badge variant="info">
@@ -504,7 +504,7 @@ export default function GeneratePage() {
               {selectedPolicy.rules.map((r) => (
                 <div
                   key={r.label}
-                  className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-3 py-2 text-sm"
+                  className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-4 py-2 text-sm"
                 >
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>
@@ -530,12 +530,12 @@ export default function GeneratePage() {
                   return <StepIcon className="size-7 text-primary" />;
                 })()}
               </div>
-              <div className="flex flex-col items-center gap-3">
-                <p className="font-heading text-base font-medium text-foreground">
+              <div className="flex flex-col items-center gap-4">
+                <p className="font-heading text-sm font-medium text-foreground">
                   {loadingSteps[loadingStep].text}
                 </p>
                 {/* Step checklist */}
-                <ul className="flex flex-col gap-1.5 text-left text-sm">
+                <ul className="flex flex-col gap-2 text-left text-sm">
                   {loadingSteps.map((step, i) => {
                     const done = i < loadingStep;
                     const active = i === loadingStep;
@@ -572,8 +572,8 @@ export default function GeneratePage() {
               <div className="flex size-20 items-center justify-center rounded-md border border-dashed bg-muted/40 text-muted-foreground/50">
                 <Presentation className="size-9" />
               </div>
-              <div className="flex flex-col items-center gap-1.5">
-                <p className="font-heading text-base font-medium text-foreground/80">
+              <div className="flex flex-col items-center gap-2">
+                <p className="font-heading text-sm font-medium text-foreground/80">
                   ここに生成されたスライドが表示されます
                 </p>
                 <p className="max-w-sm text-sm text-muted-foreground">
@@ -604,17 +604,17 @@ export default function GeneratePage() {
             </div>
 
             {/* Slide canvas (dark) */}
-            <div className="aspect-video w-full rounded-md bg-slate-900 p-8 text-slate-100 shadow-lg ring-1 ring-black/20">
+            <div className="aspect-video w-full rounded-md bg-slate-900 p-6 text-slate-100 shadow-lg ring-1 ring-black/20">
               <div className="flex h-full flex-col">
                 <div className="mb-1 text-xs font-medium tracking-wider text-primary-bright/80 uppercase">
                   {deck.keyword} · ISMS 教育
                 </div>
-                <h2 className="mb-5 font-heading text-2xl font-bold leading-tight">
+                <h2 className="mb-4 font-heading text-2xl font-bold leading-tight">
                   {slide.title || "（タイトル未入力）"}
                 </h2>
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-4">
                   {slide.bullets.map((b, i) => (
-                    <li key={i} className="flex items-start gap-2.5 text-[0.95rem]">
+                    <li key={i} className="flex items-start gap-2 text-[0.95rem]">
                       <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary-bright" />
                       <span className="text-slate-200">{b}</span>
                     </li>
@@ -629,16 +629,16 @@ export default function GeneratePage() {
                   const hl = getSlideHighlight(slideText, selectedPolicy);
                   if (!hl) return null;
                   return hl.applied ? (
-                    <div className="mt-4 rounded-lg border border-primary/30 bg-primary-bright/10 p-3">
+                    <div className="mt-4 rounded-lg border border-primary/30 bg-primary-bright/10 p-4">
                       <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                         💡 自社規定を適用済み
                       </span>
-                      <p className="mt-1.5 text-sm font-semibold leading-snug text-primary-bright">
+                      <p className="mt-2 text-sm font-semibold leading-snug text-primary-bright">
                         {hl.text}
                       </p>
                     </div>
                   ) : (
-                    <div className="mt-4 rounded-lg border border-slate-700 bg-slate-800/60 p-3">
+                    <div className="mt-4 rounded-lg border border-slate-700 bg-slate-800/60 p-4">
                       <p className="text-sm leading-snug text-slate-300">
                         {hl.text}
                       </p>
@@ -650,7 +650,7 @@ export default function GeneratePage() {
 
             {/* Narration */}
             <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-4 text-slate-200">
-              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-primary-bright">
+              <div className="mb-2 flex items-center gap-2 text-xs font-medium text-primary-bright">
                 <span>🎙 講師ナレーション</span>
               </div>
               <p className="text-sm leading-relaxed text-slate-300">
@@ -670,7 +670,7 @@ export default function GeneratePage() {
                 <ChevronLeft className="size-4" />
                 前へ
               </Button>
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 {deck.slides.map((_, i) => (
                   <button
                     key={i}
@@ -701,25 +701,25 @@ export default function GeneratePage() {
           <section className="p-6">
             <Tabs defaultValue="slide">
               <TabsList>
-                <TabsTrigger value="slide" className="gap-1.5">
+                <TabsTrigger value="slide" className="gap-2">
                   <Pencil className="size-3.5" />
                   スライド編集
                 </TabsTrigger>
-                <TabsTrigger value="quiz" className="gap-1.5">
+                <TabsTrigger value="quiz" className="gap-2">
                   <ListChecks className="size-3.5" />
                   確認テスト
                 </TabsTrigger>
               </TabsList>
 
               {/* Slide editor */}
-              <TabsContent value="slide" className="mt-4 flex flex-col gap-5">
+              <TabsContent value="slide" className="mt-4 flex flex-col gap-4">
                 <p className="text-xs text-muted-foreground">
                   現在表示中のスライド（{current + 1}枚目）を編集します。
                   入力すると左のプレビューに即時反映されます。
                 </p>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
                     タイトル
                   </label>
                   <Input
@@ -729,7 +729,7 @@ export default function GeneratePage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
                     箇条書き
                   </label>
                   <div className="flex flex-col gap-2">
@@ -748,7 +748,7 @@ export default function GeneratePage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
                     講師ナレーション
                   </label>
                   <Textarea
@@ -760,14 +760,14 @@ export default function GeneratePage() {
               </TabsContent>
 
               {/* Quiz editor */}
-              <TabsContent value="quiz" className="mt-4 flex flex-col gap-5">
+              <TabsContent value="quiz" className="mt-4 flex flex-col gap-4">
                 <p className="text-xs text-muted-foreground">
                   受講後に出題される4択問題を確認・編集します。
                   正解の選択肢をクリックで切り替えできます。
                 </p>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
                     設問
                   </label>
                   <Textarea
@@ -778,7 +778,7 @@ export default function GeneratePage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
                     選択肢（正解にチェック）
                   </label>
                   <div className="flex flex-col gap-2">
@@ -814,7 +814,7 @@ export default function GeneratePage() {
             </Tabs>
 
             {/* Publish / add to catalog */}
-            <div className="mt-8 flex items-center justify-between gap-4 border-t pt-5">
+            <div className="mt-6 flex items-center justify-between gap-4 border-t pt-4">
               <div className="text-xs text-muted-foreground">
                 {added ? (
                   <>

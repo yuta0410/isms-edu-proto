@@ -69,7 +69,7 @@ function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors ${
+      className={`flex items-center justify-between gap-4 rounded-lg border px-4 py-2 text-sm transition-colors ${
         checked ? "border-primary/40 bg-primary/5" : "border-input"
       }`}
     >
@@ -202,10 +202,10 @@ export function DistributionModal({
               </DialogDescription>
             </DialogHeader>
 
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-4">
               {/* Companies (multi-select, OEM only) */}
               {!isOem ? (
-                <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
+                <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-4 py-2 text-sm">
                   <Building2 className="size-4 text-muted-foreground" />
                   配信先：
                   <span className="font-medium">{companies[0].name}</span>
@@ -213,7 +213,7 @@ export function DistributionModal({
                 </div>
               ) : (
               <div>
-                <label className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <label className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <Building2 className="size-3.5" />
                   配信先企業（複数選択可）
                 </label>
@@ -226,7 +226,7 @@ export function DistributionModal({
                         type="button"
                         onClick={() => toggleCorp(c.corp)}
                         aria-pressed={active}
-                        className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                        className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-sm transition-colors ${
                           active
                             ? "border-primary bg-primary/10 text-foreground"
                             : "border-input text-muted-foreground hover:border-primary/40"
@@ -251,7 +251,7 @@ export function DistributionModal({
 
               {/* Group (single-select) */}
               <div>
-                <label className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <label className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <Users className="size-3.5" />
                   配信対象グループ
                 </label>
@@ -263,7 +263,7 @@ export function DistributionModal({
                         key={g}
                         type="button"
                         onClick={() => setGroup(g)}
-                        className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${
+                        className={`rounded-lg border px-4 py-1.5 text-sm transition-colors ${
                           active
                             ? "border-primary bg-primary/10 text-foreground"
                             : "border-input text-muted-foreground hover:border-primary/40"
@@ -280,7 +280,7 @@ export function DistributionModal({
               <div>
                 <label
                   htmlFor="dist-due"
-                  className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                  className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground"
                 >
                   <CalendarClock className="size-3.5" />
                   受講期限
@@ -293,7 +293,7 @@ export function DistributionModal({
                   onChange={(e) => setDueOn(e.target.value)}
                   className="sm:max-w-[12rem]"
                 />
-                <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
+                <label className="mt-2 flex cursor-pointer items-center justify-between gap-4 rounded-lg border px-4 py-2 text-sm">
                   <span className="flex items-center gap-2">
                     <BellRing
                       className={`size-4 ${autoRemind ? "text-primary" : "text-muted-foreground"}`}
@@ -332,7 +332,7 @@ export function DistributionModal({
               </div>
             </div>
 
-            <div className="mt-1 flex items-center justify-between gap-3 border-t pt-4">
+            <div className="mt-1 flex items-center justify-between gap-4 border-t pt-4">
               <span className="text-xs text-muted-foreground">
                 {isOem ? `${corps.length} 社 ・ ${group}` : group}
               </span>
@@ -350,7 +350,7 @@ export function DistributionModal({
 
         {/* -------- SENDING -------- */}
         {phase === "sending" && (
-          <div className="flex flex-col items-center gap-5 py-4">
+          <div className="flex flex-col items-center gap-4 py-4">
             <DialogHeader>
               <DialogTitle className="text-center">配信処理中...</DialogTitle>
               <DialogDescription className="text-center">
@@ -420,18 +420,18 @@ export function DistributionModal({
 
         {/* -------- DONE -------- */}
         {phase === "done" && (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-4">
             <div className="flex flex-col items-center gap-2 pt-2 text-center">
               <span className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
                 <CheckCircle2 className="size-7" />
               </span>
-              <DialogTitle className="text-lg">配信完了！</DialogTitle>
+              <DialogTitle>配信完了！</DialogTitle>
               <DialogDescription>
                 受講用リンクを発行しました。下記のマジックリンクを対象者に共有してください。
               </DialogDescription>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {corps.map((c) => {
                 const company = companies.find((x) => x.corp === c);
                 return (
@@ -469,7 +469,7 @@ export function DistributionModal({
 
             {/* Magic link with copy */}
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <label className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <Link2 className="size-3.5" />
                 受講用マジックリンク
               </label>
@@ -494,7 +494,7 @@ export function DistributionModal({
                   )}
                 </Button>
               </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">
+              <p className="mt-2 text-xs text-muted-foreground">
                 ※ このリンクを開くとログイン不要で「{companies.find((x) => x.corp === primaryCorp)?.name}」の専用ポータルが開きます。
               </p>
             </div>

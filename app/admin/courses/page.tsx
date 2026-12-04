@@ -48,7 +48,7 @@ export default function CoursesPage() {
     <div className="min-h-screen">
       {/* Top bar */}
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Layers className="size-5" />
           </div>
@@ -64,14 +64,14 @@ export default function CoursesPage() {
           </div>
         </div>
         <Link href="/admin/generate">
-          <Button size="sm" className="gap-1.5">
+          <Button size="sm" className="gap-2">
             <Sparkles className="size-3.5" />
             {isOem ? "新しい教材を生成" : "教材をつくる"}
           </Button>
         </Link>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         <div className="mb-4 flex items-center gap-2 text-sm font-medium">
           <Layers className="size-4 text-muted-foreground" />
           {isOem ? "ストック教材" : "利用可能な教材"}
@@ -94,10 +94,10 @@ export default function CoursesPage() {
                     {policyLabel(course)}
                   </Badge>
                 )}
-                <CardTitle className="mt-1 text-base leading-snug">
+                <CardTitle className="mt-1 leading-snug">
                   {course.title}
                 </CardTitle>
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Clock className="size-3.5" />約 {course.estimated_minutes}{" "}
                   分 ・
                   <Presentation className="size-3.5" />
@@ -106,7 +106,7 @@ export default function CoursesPage() {
               </CardHeader>
 
               <CardContent className="flex-1">
-                <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">
                   {isOem ? "現在の配信先企業" : "配信状況"}
                 </p>
                 {!isOem ? (
@@ -116,7 +116,7 @@ export default function CoursesPage() {
                     <Badge variant="muted">未配信</Badge>
                   )
                 ) : course.distributed_to.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {course.distributed_to.map((c) => (
                       <Badge key={c} variant="success">
                         <Building2 className="size-3" />

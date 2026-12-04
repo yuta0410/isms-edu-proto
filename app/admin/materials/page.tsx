@@ -218,7 +218,7 @@ export default function MaterialsPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -227,7 +227,7 @@ export default function MaterialsPage() {
                       setSelectedFile(e.target.files?.[0] ?? null)
                     }
                     disabled={uploading}
-                    className="block w-full text-sm text-muted-foreground file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-input file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/70 disabled:opacity-50"
+                    className="block w-full text-sm text-muted-foreground file:mr-4 file:cursor-pointer file:rounded-lg file:border file:border-input file:bg-muted file:px-4 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/70 disabled:opacity-50"
                   />
                   <Button
                     onClick={handleUpload}
@@ -323,7 +323,7 @@ export default function MaterialsPage() {
                       <TableRow>
                         <TableCell
                           colSpan={5}
-                          className="py-8 text-center text-muted-foreground"
+                          className="py-6 text-center text-muted-foreground"
                         >
                           登録済みの参考資料がありません。上のフォームからアップロードしてください。
                         </TableCell>
@@ -357,7 +357,7 @@ export default function MaterialsPage() {
                 <div>
                   <label
                     htmlFor="policy-corp"
-                    className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground"
                   >
                     <Building2 className="size-3.5" />
                     対象企業（紐付け先）
@@ -367,7 +367,7 @@ export default function MaterialsPage() {
                     value={selectedCorp}
                     onChange={(e) => setSelectedCorp(e.target.value)}
                     disabled={policyUploading}
-                    className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:max-w-sm dark:bg-input/30"
+                    className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:max-w-sm dark:bg-input/30"
                   >
                     {tenants.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -392,7 +392,7 @@ export default function MaterialsPage() {
                     const f = e.dataTransfer.files?.[0];
                     if (f) setPolicyFile(f);
                   }}
-                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors ${
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition-colors ${
                     dragActive
                       ? "border-primary bg-primary/5"
                       : "border-input bg-muted/30 hover:bg-muted/50"
@@ -408,7 +408,7 @@ export default function MaterialsPage() {
                     またはクリックしてファイルを選択（PDF）
                   </p>
                   {policyFile && (
-                    <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">
+                    <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-card px-2 py-1 text-xs ring-1 ring-border">
                       <FileText className="size-3.5 text-destructive" />
                       {policyFile.name}
                     </span>
@@ -427,7 +427,7 @@ export default function MaterialsPage() {
                 </label>
 
                 {/* Trust statement: tenant isolation + zero data retention */}
-                <div className="flex items-start gap-3 rounded-md border border-l-2 border-l-primary px-3.5 py-3">
+                <div className="flex items-start gap-4 rounded-md border border-l-2 border-l-primary px-4 py-4">
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
                     <Lock className="size-3.5" />
                   </span>
@@ -443,7 +443,7 @@ export default function MaterialsPage() {
 
                 {/* Analyze / vectorize progress */}
                 {policyUploading && (
-                  <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3 duration-300 animate-in fade-in">
+                  <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-4 duration-300 animate-in fade-in">
                     <div className="flex items-center gap-2 text-sm">
                       <ScanSearch className="size-4 animate-pulse text-primary" />
                       <span className="font-medium">
@@ -510,7 +510,7 @@ export default function MaterialsPage() {
                       <TableHead>AI学習ステータス</TableHead>
                       {!isOem && (
                         <TableHead>
-                          <span className="flex items-center gap-1.5 py-1 leading-tight">
+                          <span className="flex items-center gap-2 py-1 leading-tight">
                             <UserCheck className="size-3.5 shrink-0" />
                             <span>
                               担当コンサルタント
@@ -580,7 +580,7 @@ export default function MaterialsPage() {
                               variant="outline"
                               size="sm"
                               onClick={() => setDetail(p)}
-                              className="gap-1.5"
+                              className="gap-2"
                             >
                               <Eye className="size-3.5" />
                               詳細確認
@@ -602,7 +602,7 @@ export default function MaterialsPage() {
                       <TableRow>
                         <TableCell
                           colSpan={5}
-                          className="py-8 text-center text-muted-foreground"
+                          className="py-6 text-center text-muted-foreground"
                         >
                           登録済みの社内規定がありません。上のエリアからPDFをアップロードしてください。
                         </TableCell>
@@ -618,7 +618,7 @@ export default function MaterialsPage() {
   return (
     <div className="min-h-screen">
       {/* Top bar */}
-      <header className="flex h-16 items-center gap-3 border-b bg-card px-6">
+      <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <FolderOpen className="size-5" />
         </div>
@@ -634,10 +634,10 @@ export default function MaterialsPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-6 py-8">
+      <div className="mx-auto max-w-5xl px-6 py-6">
         {/* Consultant guide */}
         <Card className="mb-6 border-l-2 border-l-primary">
-          <CardContent className="flex items-start gap-3 py-4">
+          <CardContent className="flex items-start gap-4 py-4">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Lightbulb className="size-4" />
             </span>
@@ -663,14 +663,14 @@ export default function MaterialsPage() {
         {isOem ? (
         <Tabs defaultValue="general">
           <TabsList>
-            <TabsTrigger value="general" className="gap-1.5">
+            <TabsTrigger value="general" className="gap-2">
               <FolderOpen className="size-3.5" />
               一般参考資料
               <Badge variant="muted" className="ml-1">
                 {materials.length}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value="policy" className="gap-1.5">
+            <TabsTrigger value="policy" className="gap-2">
               <ShieldCheck className="size-3.5" />
               社内規定（ローカルルール）
               <Badge variant="muted" className="ml-1">
@@ -708,7 +708,7 @@ export default function MaterialsPage() {
             {detail?.rules.map((r) => (
               <div
                 key={r.label}
-                className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-3 py-2 text-sm"
+                className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-4 py-2 text-sm"
               >
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>

@@ -70,8 +70,8 @@ export default function MembersPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b bg-card px-6 py-3">
-        <div className="flex items-center gap-3">
+      <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-card px-6 py-4">
+        <div className="flex items-center gap-4">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Users className="size-5" />
           </div>
@@ -89,7 +89,7 @@ export default function MembersPage() {
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-2"
             onClick={() => setNotice("csv")}
           >
             <FileSpreadsheet className="size-3.5" />
@@ -97,7 +97,7 @@ export default function MembersPage() {
           </Button>
           <Button
             size="sm"
-            className="gap-1.5"
+            className="gap-2"
             onClick={() => setNotice("add")}
           >
             <UserPlus className="size-3.5" />
@@ -106,9 +106,9 @@ export default function MembersPage() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-6 py-8">
+      <div className="mx-auto max-w-6xl px-6 py-6">
         {notice && (
-          <div className="mb-6 flex items-center gap-3 rounded-lg border bg-card px-4 py-3 text-sm duration-200 animate-in fade-in">
+          <div className="mb-6 flex items-center gap-4 rounded-lg border bg-card px-4 py-4 text-sm duration-200 animate-in fade-in">
             {notice === "csv" ? (
               <FileSpreadsheet className="size-4 shrink-0 text-primary" />
             ) : (
@@ -126,10 +126,10 @@ export default function MembersPage() {
           </div>
         )}
 
-        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Users className="size-3.5" />
                 登録社員数
               </CardDescription>
@@ -138,7 +138,7 @@ export default function MembersPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <UserCheck className="size-3.5" />
                 有効アカウント
               </CardDescription>
@@ -149,7 +149,7 @@ export default function MembersPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardDescription className="flex items-center gap-1.5">
+              <CardDescription className="flex items-center gap-2">
                 <Clock className="size-3.5" />
                 招待中（未アクセス）
               </CardDescription>
@@ -168,7 +168,7 @@ export default function MembersPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative sm:w-72">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -176,11 +176,11 @@ export default function MembersPage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="氏名・メール・部署で検索"
                   aria-label="社員を検索"
-                  className="pl-8"
+                  className="pl-6"
                 />
               </div>
               <div
-                className="flex flex-wrap gap-1.5"
+                className="flex flex-wrap gap-2"
                 role="group"
                 aria-label="所属グループで絞り込み"
               >
@@ -191,7 +191,7 @@ export default function MembersPage() {
                     onClick={() => setGroup(g)}
                     aria-pressed={group === g}
                     className={cn(
-                      "rounded-lg border px-3 py-1 text-xs transition-colors",
+                      "rounded-lg border px-4 py-1 text-xs transition-colors",
                       group === g
                         ? "border-primary bg-primary/10 text-foreground"
                         : "border-input text-muted-foreground hover:border-primary/40",
@@ -234,7 +234,7 @@ export default function MembersPage() {
                           </TableCell>
                         )}
                         <TableCell className="text-muted-foreground">
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex items-center gap-2">
                             <Mail className="size-3.5 shrink-0" />
                             {m.email}
                           </span>
@@ -264,7 +264,7 @@ export default function MembersPage() {
                     <TableRow>
                       <TableCell
                         colSpan={isOem ? 6 : 5}
-                        className="py-8 text-center text-muted-foreground"
+                        className="py-6 text-center text-muted-foreground"
                       >
                         条件に一致する社員がいません。
                       </TableCell>
