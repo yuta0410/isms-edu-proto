@@ -48,7 +48,7 @@ async function main() {
   const role = (await app.query(
     "select current_user, rolsuper, rolbypassrls from pg_roles where rolname = current_user")).rows[0];
   console.log(`  ロール ${role.current_user} / SUPERUSER=${role.rolsuper} / BYPASSRLS=${role.rolbypassrls}`);
-  let ok = role.current_user === "app_user" && !role.rolsuper && !role.rolbypassrls;
+  const ok = role.current_user === "app_user" && !role.rolsuper && !role.rolbypassrls;
 
   for (const t of [{ slug: "(文脈なし)", id: "", partner_id: "" }, ...tenants]) {
     await app.query("begin");
