@@ -28,7 +28,16 @@ export interface QuizQuestion {
   /** Zero-based index into `options` for the correct answer. */
   answer_index: number;
   explanation?: string;
+  /** 選択肢ごとの解説（options と同じ順番・同じ数。T11） */
+  option_explanations?: string[];
+  /** 問題のカテゴリ（T11。弱点分析 T16 で使う） */
+  category?: QuizCategory;
 }
+
+/** 確認テストの問題のカテゴリ（T11。表示名は lib/deck-rules.ts の QUIZ_CATEGORIES） */
+export type QuizCategory =
+  | "password" | "phishing" | "removable_media" | "personal_info" | "telework"
+  | "sns" | "incident_report" | "physical" | "malware" | "cloud";
 
 export interface SlideDeck {
   keyword: string;

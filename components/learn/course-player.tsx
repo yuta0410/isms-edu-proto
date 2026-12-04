@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { SlideBody } from "@/components/slide-body";
 import { recordSlideAction, submitQuizAction } from "@/app/learn/actions";
 import type { MyProgress, QuizResult } from "@/lib/dal/learner";
+import { passRateText } from "@/lib/deck-rules";
 import type { Course } from "@/lib/types";
 
 /** 「株式会社」などを除いた短い社名（ロゴの代わりのマーク・印影に使う） */
@@ -64,6 +65,9 @@ export function CoursePlayer({
   const [current, setCurrent] = useState(() => Math.min(progress.lastSlideIndex + 1, n) - 1);
   const [viewed, setViewed] = useState<Set<number>>(() => new Set(progress.viewed));
   const [completedAt, setCompletedAt] = useState<string | null>(progress.completedAt);
+  const [scoreRate, setScoreRate] = useState<number | null>(progress.status === "completed" ? progress.scoreRate : null);
+  // 画面を開いた時点で修了済みか（合格するとサーバー側で再描画され progress.status が変わるため、最初の値を覚えておく）
+  const [completedOnOpen] = useState(progress.status === "completed");
   const [saveError, setSaveError] = useState<string | null>(
     progress.open ? null : "この配信は受付を終了しているため、閲覧やテストの結果は記録されません",
   );
@@ -97,7 +101,10 @@ export function CoursePlayer({
         course={course}
         deliveryId={deliveryId}
         canSubmit={progress.open}
-        onPass={(at) => {
+        passRate={progress.passRate}
+        onPass={(at, rate) => {
+          // 修了済みの受け直しでは、修了時の日時・正答率のまま
+          if (!completedOnOpen) setScoreRate(rate);
           setCompletedAt(at);
           setPhase("done");
         }}
@@ -115,6 +122,8 @@ export function CoursePlayer({
         homeHref={homeHref}
         completedAt={completedAt}
         certificateNo={progress.certificateNo}
+        passRate={progress.passRate}
+        scoreRate={scoreRate}
         onReview={() => {
           setCurrent(0);
           setPhase("slides");
@@ -218,21 +227,46 @@ export function CoursePlayer({
 }
 
 // ---------------------------------------------------------------------------
-// 確認テスト：全問正解で合格。採点はサーバー（DB の正解）で行い、送信後に正解を表示する
+// 確認テスト：正答率が会社の合格基準以上で合格（T11）。採点はサーバー（DB の正解）で行う。
+// 受けるたびに問題と選択肢の順番を入れ替え、回答は「元の選択肢の番号」で送る（選択肢そのもので採点される）。
+// 不合格のときは正解を表示しない（○×と、選んだ選択肢の解説だけ）。合格すると正解と全体の解説を表示する
 // ---------------------------------------------------------------------------
+type QuizOrder = { q: number; opts: number[] }[];
+
+function shuffled<T>(a: T[]): T[] {
+  const r = [...a];
+  for (let i = r.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [r[i], r[j]] = [r[j], r[i]];
+  }
+  return r;
+}
+
+function makeOrder(course: Course): QuizOrder {
+  return shuffled(course.quiz.map((_, q) => q)).map((q) => ({
+    q,
+    opts: shuffled(course.quiz[q].options.map((_, o) => o)),
+  }));
+}
+
 function QuizView({
   course,
   deliveryId,
   canSubmit,
+  passRate,
   onPass,
   onBack,
 }: {
   course: Course;
   deliveryId: string;
   canSubmit: boolean;
-  onPass: (completedAt: string | null) => void;
+  passRate: number;
+  onPass: (completedAt: string | null, scoreRate: number) => void;
   onBack: () => void;
 }) {
+  // 画面を開いた後（クリックで表示）にだけ作るので、サーバーの描画と食い違わない
+  const [order, setOrder] = useState<QuizOrder>(() => makeOrder(course));
+  // 元の問題の番号 → 選んだ元の選択肢の番号
   const [answers, setAnswers] = useState<(number | null)[]>(() => course.quiz.map(() => null));
   const [result, setResult] = useState<Extract<QuizResult, { ok: true }> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -242,10 +276,11 @@ function QuizView({
   const allAnswered = answers.every((a) => a !== null);
   const passed = !!result?.passed;
   const failed = submitted && !passed;
+  const rate = result && result.total ? Math.round((result.correct / result.total) * 100) : 0;
 
-  function select(qIndex: number, oIndex: number) {
+  function select(q: number, o: number) {
     if (submitted) return;
-    setAnswers((prev) => prev.map((a, i) => (i === qIndex ? oIndex : a)));
+    setAnswers((prev) => prev.map((a, i) => (i === q ? o : a)));
   }
 
   function submit() {
@@ -258,8 +293,10 @@ function QuizView({
   }
 
   function retry() {
+    setOrder(makeOrder(course)); // 受け直すたびに並べ替える
     setAnswers(course.quiz.map(() => null));
     setResult(null);
+    window.scrollTo({ top: 0 });
   }
 
   return (
@@ -268,47 +305,62 @@ function QuizView({
         <div className="mb-6 flex items-center gap-2">
           <ListChecks className="size-5 text-primary-bright" />
           <h1 className="font-heading text-xl font-bold">確認テスト</h1>
-          <span className="ml-auto text-xs text-slate-400">全問正解で合格</span>
+          <span className="ml-auto text-xs text-slate-400">{passRateText(passRate)}で合格</span>
         </div>
 
         <div className="flex flex-col gap-8">
-          {course.quiz.map((q, qi) => (
-            <div key={qi}>
-              <p className="mb-4 text-base leading-relaxed font-medium sm:text-lg">
-                Q{qi + 1}. {q.question}
-              </p>
-              <div className="flex flex-col gap-2">
-                {q.options.map((o, oi) => {
-                  const selected = answers[qi] === oi;
-                  const isAnswer = result?.answers[qi] === oi;
-                  let cls = "border-slate-700 bg-slate-900 hover:border-primary/60";
-                  if (submitted && isAnswer) cls = "border-success bg-success/10";
-                  else if (submitted && selected && !isAnswer) cls = "border-destructive bg-destructive/10";
-                  else if (selected) cls = "border-primary bg-primary/10";
-
-                  return (
-                    <button
-                      key={oi}
-                      type="button"
-                      onClick={() => select(qi, oi)}
-                      disabled={submitted || sending}
-                      className={`flex min-h-12 items-center gap-2 rounded-md border px-4 py-2 text-left text-base transition-colors sm:text-sm ${cls}`}
-                    >
-                      <span
-                        className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${
-                          selected ? "border-primary/60 bg-primary-bright text-slate-900" : "border-slate-600 text-slate-400"
-                        }`}
+          {order.map(({ q, opts }, di) => {
+            const quiz = course.quiz[q];
+            const fb = result?.feedback[q];
+            const reveal = typeof fb?.answer_index === "number";
+            return (
+              <div key={q}>
+                <p className="mb-4 text-base leading-relaxed font-medium sm:text-lg">
+                  {submitted && (
+                    <span className={`mr-2 font-bold ${fb?.correct ? "text-success-bright" : "text-destructive-bright"}`}>
+                      {fb?.correct ? "○" : "×"}
+                    </span>
+                  )}
+                  Q{di + 1}. {quiz.question}
+                </p>
+                <div className="flex flex-col gap-2">
+                  {opts.map((o, dj) => {
+                    const selected = answers[q] === o;
+                    const isAnswer = reveal && fb?.answer_index === o;
+                    let cls = "border-slate-700 bg-slate-900 hover:border-primary/60";
+                    if (submitted && (isAnswer || (selected && fb?.correct))) cls = "border-success bg-success/10";
+                    else if (submitted && selected) cls = "border-destructive bg-destructive/10";
+                    else if (selected) cls = "border-primary bg-primary/10";
+                    return (
+                      <button
+                        key={o}
+                        type="button"
+                        onClick={() => select(q, o)}
+                        disabled={submitted || sending}
+                        className={`flex min-h-12 items-center gap-2 rounded-md border px-4 py-2 text-left text-base transition-colors sm:text-sm ${cls}`}
                       >
-                        {String.fromCharCode(65 + oi)}
-                      </span>
-                      <span className="text-slate-200">{o}</span>
-                    </button>
-                  );
-                })}
+                        <span
+                          className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${
+                            selected ? "border-primary/60 bg-primary-bright text-slate-900" : "border-slate-600 text-slate-400"
+                          }`}
+                        >
+                          {String.fromCharCode(65 + dj)}
+                        </span>
+                        <span className="text-slate-200">{quiz.options[o]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {submitted && fb && (
+                  <div className="mt-2 flex flex-col gap-1 text-sm text-slate-400">
+                    {fb.chosen_explanation && <p>あなたの回答について：{fb.chosen_explanation}</p>}
+                    {reveal && fb.explanation && <p>解説：{fb.explanation}</p>}
+                    {!reveal && !fb.correct && !fb.chosen_explanation && <p>不正解です。スライドを見直してみましょう。</p>}
+                  </div>
+                )}
               </div>
-              {submitted && q.explanation && <p className="mt-2 text-sm text-slate-400">解説：{q.explanation}</p>}
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {error && (
@@ -323,10 +375,17 @@ function QuizView({
         {failed && result && (
           <div className="mt-8 border-y border-destructive/40 py-4 text-center">
             <p className="font-medium text-destructive-bright">
-              不合格：正答率 {result.total ? Math.round((result.correct / result.total) * 100) : 0}%
+              不合格：正答率 {rate}%（合格は{passRateText(result.passRate)}）
             </p>
-            <p className="mt-1 text-sm text-slate-400">全問正解が必要です。もう一度挑戦してください。</p>
+            <p className="mt-1 text-sm text-slate-400">
+              解説を読んでから、もう一度挑戦してください。問題と選択肢の順番は受けるたびに変わります。
+            </p>
           </div>
+        )}
+        {passed && result && (
+          <p className="mt-8 border-y border-success/40 py-4 text-center font-medium text-success-bright">
+            合格：正答率 {rate}%（{result.correct}/{result.total}問）
+          </p>
         )}
 
         {/* actions */}
@@ -348,7 +407,7 @@ function QuizView({
           ) : passed ? (
             <Button
               size="lg"
-              onClick={() => onPass(result?.completedAt ?? null)}
+              onClick={() => onPass(result?.completedAt ?? null, rate)}
               className="h-12 gap-2 bg-success text-white hover:bg-success/90 sm:h-9"
             >
               受講完了へ
@@ -376,6 +435,8 @@ function CompletionView({
   homeHref,
   completedAt,
   certificateNo,
+  passRate,
+  scoreRate,
   onReview,
 }: {
   course: Course;
@@ -384,6 +445,8 @@ function CompletionView({
   homeHref: string;
   completedAt: string | null;
   certificateNo: string;
+  passRate: number;
+  scoreRate: number | null;
   onReview: () => void;
 }) {
   const [showCert, setShowCert] = useState(false);
@@ -398,11 +461,10 @@ function CompletionView({
         <CheckCircle2 className="size-12 text-success-bright" />
         <h1 className="mt-6 font-heading text-3xl font-bold sm:text-4xl">受講完了</h1>
         <p className="mt-3 max-w-md text-base text-slate-300 sm:text-lg">
-          「{course.title}」の教育コースを全問正解で修了しました。
-          お疲れさまでした。
+          「{course.title}」の教育コースを修了しました。お疲れさまでした。
         </p>
         <p className="mt-2 text-sm text-success-bright">
-          テスト正解率：100%
+          {scoreRate !== null && `テスト正答率：${scoreRate}%`}
           {completedAt && <span suppressHydrationWarning>（修了日：{formatJpDate(new Date(completedAt))}）</span>}
         </p>
 
@@ -442,6 +504,8 @@ function CompletionView({
           issuer={issuerName}
           completedAt={completedAt}
           certificateNo={certificateNo}
+          passRate={passRate}
+          scoreRate={scoreRate}
           onClose={() => setShowCert(false)}
         />
       )}
@@ -460,6 +524,8 @@ function CertificateModal({
   issuer,
   completedAt,
   certificateNo,
+  passRate,
+  scoreRate,
   onClose,
 }: {
   course: Course;
@@ -467,6 +533,8 @@ function CertificateModal({
   issuer: string;
   completedAt: string | null;
   certificateNo: string;
+  passRate: number;
+  scoreRate: number | null;
   onClose: () => void;
 }) {
   const mark = shortName(issuer).slice(0, 1);
@@ -520,9 +588,9 @@ function CertificateModal({
             <p className="mx-auto mt-6 max-w-md text-sm leading-loose text-slate-700">
               あなたは、当社の情報セキュリティ教育
               「<span className="font-medium text-slate-900">{course.title}</span>」
-              を受講し、確認テストに全問正解して修了されたことを証します。
+              を受講し、確認テストで合格基準（{passRateText(passRate)}）を満たして修了されたことを証します。
             </p>
-            <p className="mt-4 text-sm text-slate-600">確認テスト正解率：100%</p>
+            {scoreRate !== null && <p className="mt-4 text-sm text-slate-600">確認テスト正答率：{scoreRate}%</p>}
 
             {/* Footer */}
             <div className="mt-10 flex flex-col items-center gap-6 sm:flex-row sm:items-end sm:justify-between">

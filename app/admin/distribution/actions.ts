@@ -13,6 +13,7 @@ import {
   type QuotaInfo,
 } from "@/lib/dal/delivery-writes";
 import { listMembers } from "@/lib/dal/members";
+import { setPassRate } from "@/lib/dal/tenant-settings";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -62,4 +63,11 @@ export async function remindDeliveryAction(deliveryId: string) {
 export async function listMailLogsAction(deliveryId: string): Promise<MailLogRow[]> {
   if (!UUID.test(String(deliveryId))) return [];
   return listMailLogs(await requireDalContext(), deliveryId);
+}
+
+/** 確認テストの合格基準（正答率 %）を変える（T11） */
+export async function setPassRateAction(rate: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await setPassRate(await requireDalContext(), Number(rate));
+  if (r.ok) refresh();
+  return r;
 }

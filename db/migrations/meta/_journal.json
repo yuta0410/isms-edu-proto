@@ -43,6 +43,13 @@
       "when": 1796774400000,
       "tag": "0005_ai_generations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796860800000,
+      "tag": "0006_quiz_pass_rate",
+      "breakpoints": true
     }
   ]
 }

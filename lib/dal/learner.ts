@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 
 import { withDbContext } from "@/lib/db";
 import type { LearnerContext } from "@/lib/learner/session";
+import { DEFAULT_PASS_RATE } from "@/lib/deck-rules";
 import type { Course, Slide, SlideLayout } from "@/lib/types";
 
 export interface MyEnrollment {
@@ -48,6 +49,10 @@ export interface MyProgress {
   lastSlideIndex: number;
   completedAt: string | null; // ISO
   certificateNo: string;
+  /** 会社の合格基準（正答率 %。T11） */
+  passRate: number;
+  /** 最後に受けたテストの正答率（%。未受験は null） */
+  scoreRate: number | null;
   /** 配信が受付中か（終了した配信は見られるが、記録はしない） */
   open: boolean;
 }
@@ -64,10 +69,11 @@ export async function getMyCourse(
     const head = await tx.execute<{
       version_id: string; slug: string; title: string; description: string; keyword: string;
       estimated_minutes: number; status: MyEnrollment["status"]; enrollment_id: string; last_slide_index: number;
-      completed_at: Date | null; open: boolean;
+      completed_at: Date | null; open: boolean; pass_rate: number; score_rate: number | null; attempt_count: number;
     }>(sql`
       select v.id as version_id, c.slug, d.title, c.description, c.keyword, c.estimated_minutes, e.status,
-             e.id as enrollment_id, e.last_slide_index, e.completed_at, (d.status = 'active') as open
+             e.id as enrollment_id, e.last_slide_index, e.completed_at, (d.status = 'active') as open,
+             (select t.pass_rate from public.tenants t where t.id = e.tenant_id) as pass_rate, e.score_rate, e.attempt_count
         from public.deliveries d
         join public.enrollments e on e.delivery_id = d.id
         join public.course_versions v on v.id = d.course_version_id
@@ -83,8 +89,9 @@ export async function getMyCourse(
       sql`select distinct slide_index::int as i from public.learning_events
            where enrollment_id = ${h.enrollment_id} and event_type = 'slide_view' order by 1`,
     );
-    const quizzes = await tx.execute<{ question: string; options: string[]; explanation: string | null }>(
-      sql`select question, options, explanation from public.quizzes
+    // 正解・解説は渡さない（解説から正解が分かるため。採点後に app.learner_submit_quiz が返す）
+    const quizzes = await tx.execute<{ question: string; options: string[] }>(
+      sql`select question, options from public.quizzes
            where course_version_id = ${h.version_id} order by position`,
     );
     const course: Course = {
@@ -110,7 +117,6 @@ export async function getMyCourse(
         question: q.question,
         options: q.options,
         answer_index: -1,
-        explanation: q.explanation ?? undefined,
       })),
     };
     return {
@@ -122,6 +128,8 @@ export async function getMyCourse(
         completedAt: h.completed_at ? new Date(h.completed_at).toISOString() : null,
         certificateNo: `CERT-${h.enrollment_id.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
         open: h.open,
+        passRate: Number(h.pass_rate ?? DEFAULT_PASS_RATE),
+        scoreRate: Number(h.attempt_count) > 0 && h.score_rate !== null ? Number(h.score_rate) : null,
       },
     };
   });
@@ -154,15 +162,28 @@ export async function recordSlideView(
   }
 }
 
+/** 問題ごとの採点結果。正解・全体の解説・選択肢ごとの解説は、合格（または修了済み）のときだけ入る */
+export interface QuizFeedback {
+  correct: boolean;
+  /** 選んだ選択肢の解説 */
+  chosen_explanation: string | null;
+  answer_index?: number;
+  explanation?: string | null;
+  option_explanations?: string[] | null;
+}
+
 export type QuizResult =
-  | { ok: true; correct: number; total: number; passed: boolean; answers: number[]; completedAt: string | null }
+  | { ok: true; correct: number; total: number; passed: boolean; passRate: number; feedback: QuizFeedback[]; completedAt: string | null }
   | { ok: false; error: string };
 
-/** テストの採点（DB の正解で採点し、全問正解なら修了） */
+/**
+ * テストの採点（DB の正解で採点し、正答率が会社の合格基準以上なら修了）。
+ * answers は「元の問題の順番」に並べた「元の選択肢の番号」（画面での並べ替えは戻してから送る）
+ */
 export async function submitQuiz(ctx: LearnerContext, deliveryId: string, answers: number[]): Promise<QuizResult> {
   try {
     const { rows } = await withDbContext(ctx.db, (tx) =>
-      tx.execute<{ correct_count: number; question_count: number; passed: boolean; answer_indexes: number[]; completed_at: Date | null }>(
+      tx.execute<{ correct_count: number; question_count: number; passed: boolean; pass_rate: number; feedback: QuizFeedback[]; completed_at: Date | null }>(
         sql`select * from app.learner_submit_quiz(${deliveryId}, array[${sql.join(
           answers.map((a) => sql`${a}`),
           sql`, `,
@@ -175,7 +196,8 @@ export async function submitQuiz(ctx: LearnerContext, deliveryId: string, answer
       correct: Number(r.correct_count),
       total: Number(r.question_count),
       passed: r.passed,
-      answers: r.answer_indexes.map(Number),
+      passRate: Number(r.pass_rate),
+      feedback: r.feedback,
       completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
     };
   } catch (e) {

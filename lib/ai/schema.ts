@@ -3,15 +3,12 @@
  * API の構造化出力でスキーマに沿った JSON を受け取り、件数などスキーマで表せない条件はここで確かめる。
  * 合わなければ理由を添えて再試行する（lib/ai/generate.ts）。
  */
-import { charCount, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
-import type { SlideDeck, SlideLayout, SlideSection } from "@/lib/types";
+import { charCount, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
+import type { QuizCategory, SlideDeck, SlideLayout, SlideSection } from "@/lib/types";
 
 const LAYOUTS: SlideLayout[] = ["bullets", "flow", "compare"];
 
-export const DECK_LIMITS = {
-  quiz: { min: 3, max: 10 },
-  options: { min: 3, max: 5 },
-};
+export const DECK_LIMITS = { quiz: QUIZ_LIMITS.questions, options: QUIZ_LIMITS.options };
 
 export const DECK_JSON_SCHEMA = {
   type: "object",
@@ -43,12 +40,14 @@ export const DECK_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["question", "options", "answer_index", "explanation"],
+        required: ["category", "question", "options", "answer_index", "explanation", "option_explanations"],
         properties: {
+          category: { type: "string", enum: QUIZ_CATEGORIES.map((c) => c.key), description: "問題のカテゴリ" },
           question: { type: "string" },
           options: { type: "array", items: { type: "string" } },
           answer_index: { type: "integer", description: "正解の選択肢の番号（0始まり）" },
-          explanation: { type: "string" },
+          explanation: { type: "string", description: "問題全体の解説（正解の理由）" },
+          option_explanations: { type: "array", items: { type: "string" }, description: "選択肢ごとの解説（options と同じ順番・同じ数）" },
         },
       },
     },
@@ -58,7 +57,7 @@ export const DECK_JSON_SCHEMA = {
 type Raw = {
   title?: unknown; description?: unknown; estimated_minutes?: unknown;
   slides?: { section?: unknown; layout?: unknown; title?: unknown; bullets?: unknown; emphasis?: unknown; narration?: unknown; sources?: unknown }[];
-  quiz?: { question?: unknown; options?: unknown; answer_index?: unknown; explanation?: unknown }[];
+  quiz?: { category?: unknown; question?: unknown; options?: unknown; answer_index?: unknown; explanation?: unknown; option_explanations?: unknown }[];
 };
 
 const str = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
@@ -98,7 +97,12 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
       p.push(`問${i + 1}：answer_index が選択肢の範囲外です`);
     }
     if (!str(q.explanation)) p.push(`問${i + 1}：explanation が空です`);
+    if (!strs(q.option_explanations) || q.option_explanations.length !== n) p.push(`問${i + 1}：option_explanations は選択肢と同じ数にしてください`);
+    if (!QUIZ_CATEGORIES.some((c) => c.key === q.category)) p.push(`問${i + 1}：category が決まった値ではありません`);
   });
+  // 正解の位置が偏りすぎない（全問同じ位置は不可）
+  const pos = new Set(quiz.map((q) => q.answer_index));
+  if (quiz.length >= 4 && pos.size === 1) p.push("正解の位置（answer_index）がすべて同じです。問題ごとにばらつかせてください");
   if (p.length > 0) return { ok: false, problems: p.slice(0, 20) };
   return {
     ok: true,
@@ -130,6 +134,8 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
         options: (q.options as string[]).map((o) => o.trim()),
         answer_index: q.answer_index as number,
         explanation: (q.explanation as string).trim(),
+        option_explanations: (q.option_explanations as string[]).map((x) => x.trim()),
+        category: q.category as QuizCategory,
       })),
     },
   };

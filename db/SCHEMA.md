@@ -129,6 +129,14 @@ erDiagram
 
 直接の追記・変更・削除はできない（権限とトリガー）。見えるのは自社の行（OEM は会社を指定しない OEM 自身の生成）だけ。
 
+## 確認テストの合格基準とカテゴリ（T11）
+
+- 合格基準：`tenants.pass_rate`（正答率 %、既定80）。会社の管理者が変えられる。これから受けるテストに使われ、修了済みの記録は変わらない
+- 採点：`app.learner_submit_quiz(配信, 回答[])`。回答は元の問題の順番に並べた、元の選択肢の番号（画面で並べ替えても選択肢そのもので採点）。
+  不合格のときは問題ごとの○×と選んだ選択肢の解説だけを返し、正解・全体の解説・選択肢ごとの解説は合格（または修了済み）のときだけ返す
+- カテゴリ：`quizzes.category` は次の10種か空（`quizzes_category_check`）。password / phishing / removable_media / personal_info / telework / sns / incident_report / physical / malware / cloud。表示名は `lib/deck-rules.ts`
+- 会社の管理者は、自社の契約に関わる列（`partner_id`・`slug`・`plan_code`・`status`・契約日）を変えられない（トリガー `tenants_guard`）。変えられるのは OEM と運営だけ
+
 ## シードの中身（`npm run db:seed:generate`）
 
 | 会社 | 受講者 | グループ | 配信（完了 / 対象） |

@@ -1,7 +1,5 @@
 /** 構成テンプレート：スライドの流れと分量、クイズの作り方（T10。値は lib/deck-rules.ts と共通） */
-import { SECTIONS, TEXT_LIMITS } from "@/lib/deck-rules";
-
-import { DECK_LIMITS } from "../schema";
+import { QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, TEXT_LIMITS } from "@/lib/deck-rules";
 
 const L = TEXT_LIMITS;
 const range = (min: number, max: number) => (min === max ? `${min}枚` : `${min}〜${max}枚`);
@@ -27,8 +25,12 @@ ${SECTIONS.map((s, i) => `${i + 1}. ${s.key}（${s.label}）：${range(s.min, s.
 - narration（読み上げ原稿）：1枚 ${L.narration.target[0]}〜${L.narration.target[1]} 字。スライドの要点を、話し言葉で具体例を添えて補う
 - estimated_minutes：スライドとクイズを合わせた受講時間の目安（分）
 
-# クイズ
-- ${DECK_LIMITS.quiz.min}〜5 問。知識の暗記ではなく「この場面でどうする？」という場面設定の問題を中心にする
-- 選択肢は4つ。誤答も「ありがちだが誤り」なものにし、明らかに不自然な選択肢は避ける
+# 確認テスト（quiz）
+- ${QUIZ_LIMITS.questions.min}〜${QUIZ_LIMITS.questions.max} 問（6〜8問が目安）。スライドで扱った内容から出題する
+- 知識の暗記ではなく「この場面でどうする？」という具体的な場面設定の問題を中心にする
+- 選択肢は4つ。誤答も「ありがちだが誤り」なもの（現場でやってしまいがちな行動）にし、明らかに不自然な選択肢は避ける
 - 正解の位置（answer_index）は問題ごとにばらつかせる
-- explanation では、正解の理由と、誤答がなぜ誤りかを短く説明する`;
+- explanation：正解の理由を短く
+- option_explanations：選択肢ごとに、なぜ正しいか・なぜ誤りかを1〜2文で（options と同じ順番・同じ数）。
+  受講者が誤答を選んだときに、その選択肢の解説だけが表示されるので、正解の選択肢を名指しせずに、考え方が分かるように書く
+- category：問題の内容に最も近いものを1つ選ぶ（${QUIZ_CATEGORIES.map((c) => `${c.key}＝${c.label}`).join("、")}）`;

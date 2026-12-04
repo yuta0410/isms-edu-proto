@@ -376,6 +376,7 @@ async function main() {
 
   // ---------------------------------------------------------------------------
   console.log("■ 受講記録・学習ログ（T08）");
+  await db.query("update tenants set pass_rate = 100 where id = $1", [tenantA]); // T08 は全問正解を合格として確かめる（T11 で戻す）
   const t8 = (await db.query<{ delivery_id: string; member_id: string; enrollment_id: string; n: number; keys: number[] }>(`
     select e.delivery_id, e.member_id, e.id as enrollment_id,
            (select count(*)::int from slides s where s.course_version_id = d.course_version_id) as n,
@@ -431,6 +432,68 @@ async function main() {
   await as({ userId: users.adminA, partnerId: partner, tenantId: tenantA }, async () => {
     expectEq("管理者は受講者の関数を使えない（受講者として確認できない）",
       await rejects("select app.learner_record_slide($1, 1, 10)", [t8.delivery_id]), true);
+  });
+
+  // ---------------------------------------------------------------------------
+  console.log("■ 合格基準・カテゴリ・契約項目の保護（T11）");
+  await db.query("update tenants set pass_rate = 50 where id = $1", [tenantA]);
+  const t11 = (await db.query<{ delivery_id: string; member_id: string; version_id: string; n: number; keys: number[] }>(`
+    select e.delivery_id, e.member_id, d.course_version_id as version_id,
+           (select count(*)::int from slides s where s.course_version_id = d.course_version_id) as n,
+           (select array_agg(q.answer_index::int order by q.position) from quizzes q where q.course_version_id = d.course_version_id) as keys
+      from enrollments e join deliveries d on d.id = e.delivery_id
+     where e.tenant_id = $1 and d.status = 'active' and e.status <> 'completed' and e.member_id <> $2
+       and (select count(*) from quizzes q where q.course_version_id = d.course_version_id) >= 2
+     limit 1`, [tenantA, t8.member_id])).rows[0];
+  // 1問目の選択肢ごとの解説を入れておく
+  await db.query(`update quizzes set option_explanations = array(select '解説' || g from generate_series(1, cardinality(options)) g)
+                   where course_version_id = $1 and position = (select min(position) from quizzes where course_version_id = $1)`, [t11.version_id]);
+  type Fb = { correct: boolean; chosen_explanation: string | null; answer_index?: number; explanation?: string | null };
+  await as({ memberId: t11.member_id, tenantId: tenantA }, async () => {
+    for (let i = 1; i <= t11.n; i++) await db.query("select app.learner_record_slide($1, $2, 20)", [t11.delivery_id, i]);
+    const submit = async (answers: number[]) =>
+      (await db.query<{ correct_count: number; question_count: number; passed: boolean; pass_rate: number; feedback: Fb[] }>(
+        "select * from app.learner_submit_quiz($1, $2::int[])", [t11.delivery_id, answers])).rows[0];
+    const wrongAt = (idx: number[]) => t11.keys.map((k, i) => (idx.includes(i) ? (k + 1) % 2 : k));
+    const total = t11.keys.length;
+    // 合格基準 60% を下回るまで間違える
+    let wrongIdx: number[] = [];
+    for (let k = 1; k <= total; k++) { if ((total - k) * 100 < 50 * total) { wrongIdx = Array.from({ length: k }, (_, i) => i); break; } }
+    const f = await submit(wrongAt(wrongIdx));
+    expectEq("合格基準（50%）に届かない → 不合格", [f.passed, f.pass_rate], [false, 50]);
+    expectEq("不合格のときは正解・全体の解説を返さない（○×と選んだ選択肢の解説だけ）",
+      [f.feedback.length, f.feedback.some((x) => "answer_index" in x || "explanation" in x), f.feedback[0].correct, f.feedback[0].chosen_explanation],
+      [total, false, false, `解説${wrongAt(wrongIdx)[0] + 1}`]);
+    const p = await submit(wrongAt([0]));
+    const expectPass = (total - 1) * 100 >= 50 * total;
+    expectEq(`1問だけ間違える（${total - 1}/${total}）→ 50% 以上なら合格`, p.passed, expectPass);
+    if (expectPass) {
+      expectEq("合格のときは正解と解説を返す", [typeof p.feedback[1].answer_index, p.feedback[0].answer_index], ["number", t11.keys[0]]);
+    }
+    expectEq("正答率は実際の値で残る（100 にしない）",
+      Number(await one("select score_rate v from enrollments where delivery_id = $1 and member_id = $2", [t11.delivery_id, t11.member_id])),
+      Math.round((100 * (total - 1)) / total));
+    expectEq("回答の記録に合格基準が残る",
+      Number(await one("select (payload->>'pass_rate')::int v from learning_events where event_type = 'quiz_submit' and enrollment_id = (select id from enrollments where delivery_id = $1 and member_id = $2) order by occurred_at desc limit 1", [t11.delivery_id, t11.member_id])),
+      50);
+  });
+  await db.query("update tenants set pass_rate = 80 where id = $1", [tenantA]);
+  await db.query("begin");
+  expectEq("決まったカテゴリ以外 → 拒否",
+    await rejects("update quizzes set category = 'other' where course_version_id = $1", [t11.version_id]), true);
+  await db.query("rollback");
+  expectEq("決まったカテゴリ → 保存できる",
+    await affected("update quizzes set category = 'phishing' where course_version_id = $1", [t11.version_id]) > 0, true);
+  await as({ userId: users.adminA, partnerId: partner, tenantId: tenantA }, async () => {
+    expectEq("会社の管理者が合格基準を変える → 1行", await affected("update tenants set pass_rate = 100 where id = $1", [tenantA]), 1);
+    expectEq("会社の管理者がプランを変える → 拒否", await rejects("update tenants set plan_code = 'premium' where id = $1", [tenantA]), true);
+    expectEq("会社の管理者が状態を変える（trial にして上限を増やす）→ 拒否", await rejects("update tenants set status = 'trial' where id = $1", [tenantA]), true);
+  });
+  await as({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, async () => {
+    expectEq("閲覧のみの権限で合格基準を変える → 0行", await affected("update tenants set pass_rate = 50 where id = $1", [tenantA]), 0);
+  });
+  await as({ userId: users.oem, partnerId: partner }, async () => {
+    expectEq("OEM はプランを変えられる", await affected("update tenants set plan_code = 'premium' where id = $1", [tenantA]), 1);
   });
 
   // ---------------------------------------------------------------------------

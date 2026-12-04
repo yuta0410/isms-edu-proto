@@ -310,7 +310,7 @@ function EvidenceReportView() {
             </tbody>
           </table>
           <p className="mt-2 text-[11px] text-slate-500">
-            ※ 本教育では理解度テスト全問正解（100点満点中の合格基準を充足）をもって
+            ※ 本教育では、会社が定めた理解度テストの合格基準（正答率）を満たしたことをもって
             「合格」と判定しています。
           </p>
         </section>

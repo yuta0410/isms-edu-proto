@@ -39,7 +39,8 @@ import {
   parseDate,
   startOfDay,
 } from "@/constants/accounts";
-import { remindDeliveryAction } from "@/app/admin/distribution/actions";
+import { remindDeliveryAction, setPassRateAction } from "@/app/admin/distribution/actions";
+import { PASS_RATE_CHOICES, passRateText } from "@/lib/deck-rules";
 import { MailLogDialog } from "@/components/admin/mail-log-dialog";
 import type { DistributionRecord } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -50,7 +51,16 @@ interface Toast {
 }
 
 /** 配信と進捗の表示。データは app/admin/distribution/page.tsx が DAL（RLS つき）から渡す */
-export function DistributionView({ rows, skippedToday = 0 }: { rows: DistributionRecord[]; skippedToday?: number }) {
+export function DistributionView({
+  rows,
+  skippedToday = 0,
+  passRate = null,
+}: {
+  rows: DistributionRecord[];
+  skippedToday?: number;
+  /** 自社の確認テストの合格基準（%）。OEM は null */
+  passRate?: number | null;
+}) {
   const ws = useWorkspace();
   const { isOem } = ws;
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -106,6 +116,7 @@ export function DistributionView({ rows, skippedToday = 0 }: { rows: Distributio
               : `${ws.tenant?.name ?? ""} / グループ別の配信状況`}
           </p>
         </div>
+        {passRate !== null && <PassRateSetting value={passRate} />}
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-6">
@@ -331,6 +342,49 @@ function DueCell({
             <BellRing className="size-3.5" />
           </span>
         )}
+      </span>
+    </div>
+  );
+}
+
+/** 確認テストの合格基準（会社ごと。T11）。変えるとこれから受けるテストに使われる */
+function PassRateSetting({ value }: { value: number }) {
+  const [rate, setRate] = useState(value);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  function change(next: number) {
+    const prev = rate;
+    setRate(next);
+    setMsg(null);
+    startSaving(async () => {
+      const r = await setPassRateAction(next);
+      if (r.ok) setMsg("保存しました");
+      else {
+        setRate(prev);
+        setMsg(r.error);
+      }
+    });
+  }
+  return (
+    <div className="ml-auto flex items-center gap-2 text-sm">
+      <label htmlFor="pass-rate" className="text-muted-foreground">
+        確認テストの合格基準
+      </label>
+      <select
+        id="pass-rate"
+        value={rate}
+        disabled={saving}
+        onChange={(e) => change(Number(e.target.value))}
+        className="h-8 rounded-md border bg-background px-2 text-sm"
+      >
+        {PASS_RATE_CHOICES.map((c) => (
+          <option key={c} value={c}>
+            {passRateText(c)}
+          </option>
+        ))}
+      </select>
+      <span role="status" className="w-28 text-xs text-muted-foreground">
+        {saving ? "保存しています…" : msg}
       </span>
     </div>
   );

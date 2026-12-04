@@ -34,7 +34,7 @@ import {
   getSlideHighlight,
   getTenantPolicy,
 } from "@/constants/local-rules";
-import { charCount, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
+import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -92,6 +92,7 @@ export default function GeneratePage() {
   const [genError, setGenError] = useState<string | null>(null);
   const [deck, setDeck] = useState<SlideDeck | null>(null);
   const [current, setCurrent] = useState(0);
+  const [quizIndex, setQuizIndex] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [added, setAdded] = useState(false);
   const [distOpen, setDistOpen] = useState(false);
@@ -180,6 +181,7 @@ export default function GeneratePage() {
           if (ev.type === "done") {
             setDeck(ev.deck);
             setCurrent(0);
+            setQuizIndex(0);
             if (selectedPolicy) setPolicyAnalyzed(true);
             finished = true;
           } else if (ev.type === "error") {
@@ -225,14 +227,11 @@ export default function GeneratePage() {
     });
   }
 
-  function updateQuiz(
-    field: "question",
-    value: string
-  ) {
+  function updateQuiz(field: "question" | "explanation" | "category", value: string) {
     if (!deck) return;
     setDeck({
       ...deck,
-      quiz: deck.quiz.map((q, i) => (i === 0 ? { ...q, [field]: value } : q)),
+      quiz: deck.quiz.map((q, i) => (i === quizIndex ? { ...q, [field]: value } : q)),
     });
   }
 
@@ -241,9 +240,19 @@ export default function GeneratePage() {
     setDeck({
       ...deck,
       quiz: deck.quiz.map((q, i) =>
-        i === 0
-          ? { ...q, options: q.options.map((o, oi) => (oi === index ? value : o)) }
-          : q
+        i === quizIndex ? { ...q, options: q.options.map((o, oi) => (oi === index ? value : o)) } : q,
+      ),
+    });
+  }
+
+  function updateOptionExplanation(index: number, value: string) {
+    if (!deck) return;
+    setDeck({
+      ...deck,
+      quiz: deck.quiz.map((q, i) =>
+        i === quizIndex
+          ? { ...q, option_explanations: q.options.map((_, oi) => (oi === index ? value : (q.option_explanations?.[oi] ?? ""))) }
+          : q,
       ),
     });
   }
@@ -252,9 +261,7 @@ export default function GeneratePage() {
     if (!deck) return;
     setDeck({
       ...deck,
-      quiz: deck.quiz.map((q, i) =>
-        i === 0 ? { ...q, answer_index: index } : q
-      ),
+      quiz: deck.quiz.map((q, i) => (i === quizIndex ? { ...q, answer_index: index } : q)),
     });
   }
 
@@ -280,7 +287,7 @@ export default function GeneratePage() {
   }
 
   const slide = deck?.slides[current];
-  const quiz = deck?.quiz[0];
+  const quiz = deck?.quiz[Math.min(quizIndex, (deck?.quiz.length ?? 1) - 1)];
 
   return (
     <div className="min-h-screen bg-background">
@@ -739,9 +746,45 @@ export default function GeneratePage() {
               {/* Quiz editor */}
               <TabsContent value="quiz" className="mt-4 flex flex-col gap-4">
                 <p className="text-xs text-muted-foreground">
-                  受講後に出題される4択問題を確認・編集します。
-                  正解の選択肢をクリックで切り替えできます。
+                  受講後に出題される問題を確認・編集します（全{deck.quiz.length}問）。正解の選択肢はチェックで切り替えられます。
+                  受講画面では、問題と選択肢の順番が受けるたびに入れ替わります。
                 </p>
+
+                <div className="flex flex-wrap gap-1" role="tablist" aria-label="問題を選ぶ">
+                  {deck.quiz.map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      role="tab"
+                      aria-selected={i === quizIndex}
+                      onClick={() => setQuizIndex(i)}
+                      className={`h-7 min-w-9 rounded-md border px-2 text-xs ${
+                        i === quizIndex ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"
+                      }`}
+                    >
+                      Q{i + 1}
+                    </button>
+                  ))}
+                </div>
+
+                <div>
+                  <label htmlFor="quiz-category" className="mb-2 block text-xs font-medium text-muted-foreground">
+                    カテゴリ（弱点分析に使います）
+                  </label>
+                  <select
+                    id="quiz-category"
+                    value={quiz.category ?? ""}
+                    onChange={(e) => updateQuiz("category", e.target.value)}
+                    className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                  >
+                    <option value="">（未設定）</option>
+                    {QUIZ_CATEGORIES.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 <div>
                   <label className="mb-2 block text-xs font-medium text-muted-foreground">
@@ -775,10 +818,19 @@ export default function GeneratePage() {
                           >
                             <CheckCircle2 className="size-4" />
                           </button>
-                          <Input
-                            value={o}
-                            onChange={(e) => updateQuizOption(i, e.target.value)}
-                          />
+                          <div className="flex flex-1 flex-col gap-1">
+                            <Input
+                              value={o}
+                              onChange={(e) => updateQuizOption(i, e.target.value)}
+                            />
+                            <Input
+                              value={quiz.option_explanations?.[i] ?? ""}
+                              onChange={(e) => updateOptionExplanation(i, e.target.value)}
+                              placeholder="この選択肢の解説（選んだ受講者に表示）"
+                              aria-label={`選択肢${i + 1}の解説`}
+                              className="h-8 text-xs"
+                            />
+                          </div>
                         </div>
                       );
                     })}
@@ -786,6 +838,17 @@ export default function GeneratePage() {
                   <p className="mt-2 text-xs text-muted-foreground">
                     現在の正解：選択肢 {quiz.answer_index + 1}
                   </p>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
+                    全体の解説（合格した受講者に表示）
+                  </label>
+                  <Textarea
+                    rows={3}
+                    value={quiz.explanation ?? ""}
+                    onChange={(e) => updateQuiz("explanation", e.target.value)}
+                  />
                 </div>
               </TabsContent>
             </Tabs>

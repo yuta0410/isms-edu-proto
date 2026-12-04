@@ -2,7 +2,7 @@
  * 教材の構成と文字量のルール（T10）。AI のプロンプト・生成結果の確認（lib/ai/schema.ts）・
  * 生成画面の編集欄が同じ値を使う（ブラウザからも読むので server-only にしない）。
  */
-import type { Slide, SlideSection } from "@/lib/types";
+import type { QuizCategory, Slide, SlideSection } from "@/lib/types";
 
 /** 構成の順番と、各部の枚数 */
 export const SECTIONS: { key: SlideSection; label: string; min: number; max: number }[] = [
@@ -69,4 +69,36 @@ export function structureProblems(sections: SlideSection[], hasCompanyRule: bool
     if (n < s.min || n > s.max) p.push(`「${s.label}」は ${s.min === s.max ? s.min : `${s.min}〜${s.max}`} 枚にしてください（今は ${n} 枚）`);
   }
   return p;
+}
+
+/** 確認テストの問題のカテゴリ（T11。弱点分析 T16 で使う。DB の quizzes_category_check と同じ） */
+export const QUIZ_CATEGORIES: { key: QuizCategory; label: string }[] = [
+  { key: "password", label: "パスワード・認証" },
+  { key: "phishing", label: "メール・フィッシング" },
+  { key: "removable_media", label: "持ち出し・記録媒体" },
+  { key: "personal_info", label: "個人情報の取り扱い" },
+  { key: "telework", label: "テレワーク・社外" },
+  { key: "sns", label: "SNS・情報発信" },
+  { key: "incident_report", label: "インシデント報告" },
+  { key: "physical", label: "物理的セキュリティ" },
+  { key: "malware", label: "マルウェア・ウイルス対策" },
+  { key: "cloud", label: "クラウド・外部サービスの利用" },
+];
+
+export const QUIZ_CATEGORY_LABEL: Record<QuizCategory, string> = Object.fromEntries(
+  QUIZ_CATEGORIES.map((c) => [c.key, c.label]),
+) as Record<QuizCategory, string>;
+
+export const QUIZ_LIMITS = {
+  questions: { min: 5, max: 10 },
+  options: { min: 3, max: 5 },
+};
+
+/** 合格基準（正答率 %）として選べる値。既定は 80 */
+export const PASS_RATE_CHOICES = [60, 70, 80, 90, 100] as const;
+export const DEFAULT_PASS_RATE = 80;
+
+/** 合格基準の表現（画面・修了証で共通） */
+export function passRateText(rate: number): string {
+  return rate >= 100 ? "全問正解" : `正答率${rate}%以上`;
 }
