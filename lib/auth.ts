@@ -6,6 +6,10 @@
  * - パスワード再設定メールは Resend で送る（lib/email）
  * - ログイン後の「どのテナント／パートナーとして使うか」は memberships で決める（lib/session.ts）
  *
+ * - ログインの回数制限（T23）：同じ接続元から、ログインは1分に5回、再設定メールの依頼は10分に3回まで。
+ *   記録はサーバーのメモリ上（本番の Vercel では、同時に動く複数のサーバーの間で共有されない）
+ * - ログインに成功したら監査ログ（audit_events）に記録する（lib/dal/audit.ts）
+ *
  * 必要な環境変数：BETTER_AUTH_SECRET。URL は lib/app-url.ts（Vercel では環境ごとの URL を自動で使う）
  */
 import "server-only";
@@ -15,6 +19,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 
 import { appBaseUrl, trustedOrigins } from "@/lib/app-url";
+import { recordLogin } from "@/lib/dal/audit";
 import { getAuthDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { sendMail } from "@/lib/email/send";
@@ -37,7 +42,28 @@ export const auth = betterAuth({
       verifications: schema.verifications,
     },
   }),
-  advanced: { database: { generateId: "uuid" } },
+  advanced: {
+    database: { generateId: "uuid" },
+    // 接続元の IP は Vercel が付け直す x-real-ip を使う（利用者が送った値は上書きされる）
+    ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
+  },
+  rateLimit: {
+    // 既定（本番だけ有効）のまま。開発中は無効
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/request-password-reset": { window: 600, max: 3 },
+      "/reset-password": { window: 600, max: 5 },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (session) => {
+          await recordLogin({ userId: session.userId, ipAddress: session.ipAddress, userAgent: session.userAgent });
+        },
+      },
+    },
+  },
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,

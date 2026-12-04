@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { linkGeneration } from "@/lib/dal/ai-generations";
+import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
 import { approveVersion, discardDraft, getVersion, saveDraft, type VersionInfo } from "@/lib/dal/courses";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
@@ -98,6 +99,12 @@ export async function approveVersionAction(versionId: string): Promise<{ ok: boo
   revalidatePath("/admin/courses");
   if (!res.ok) return res;
   const v = await getVersion(ctx, versionId);
+  await recordAudit(ctx, {
+    action: "course_version.approve",
+    targetType: "course_version",
+    targetId: versionId,
+    metadata: { course_slug: v?.courseSlug ?? null, title: v?.deck.title ?? null, version_no: v?.versionNo ?? null },
+  });
   return { ok: true, slug: v?.courseSlug };
 }
 

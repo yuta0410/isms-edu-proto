@@ -31,7 +31,7 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.17.0",
-    "next": "16.2.7",
+    "next": "16.4.6",
     "pdfkit": "0.21.0",
     "pg": "^8.23.1",
     "pptxgenjs": "4.0.1",
@@ -55,7 +55,7 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
-    "eslint-config-next": "16.2.7",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

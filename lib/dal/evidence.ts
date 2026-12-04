@@ -230,6 +230,8 @@ function snapshotOf(data: NonNullable<Awaited<ReturnType<typeof collect>>>, f: E
 }
 
 export const MAX_EVIDENCE_LEARNERS = 2000;
+/** 同じ人が続けて発行できる数（10分に10件まで） */
+const EVIDENCE_BURST = { count: 10, minutes: 10 };
 
 export type IssueResult =
   | { ok: true; id: string; snapshot: EvidenceSnapshot }
@@ -240,6 +242,13 @@ export async function issueEvidence(ctx: DalContext, f: EvidenceFilters): Promis
   if (ctx.isOem || !ctx.db.tenantId) return { ok: false, error: "証跡は各社の管理者が発行します", status: 403 };
   try {
     return await withDbContext(ctx.db, async (tx) => {
+      // 連続発行の制限（T23）：証跡は削除できない記録なので、誤操作や繰り返しで増えすぎないようにする
+      const { rows: recent } = await tx.execute<{ n: number }>(sql`
+        select count(*)::int as n from public.evidence_reports
+         where issued_by = ${ctx.db.userId} and issued_at > now() - make_interval(mins => ${EVIDENCE_BURST.minutes}::integer)`);
+      if (recent[0].n >= EVIDENCE_BURST.count) {
+        return { ok: false as const, error: `短時間に続けて発行されています。${EVIDENCE_BURST.minutes}分ほど待ってからお試しください`, status: 429 };
+      }
       const data = await collect(tx, ctx, f);
       if (!data) return { ok: false as const, error: "条件の教材・グループが見つかりません", status: 400 };
       if (data.learners.length === 0) return { ok: false as const, error: "条件に合う受講記録がありません（期間・教材・グループを見直してください）", status: 404 };

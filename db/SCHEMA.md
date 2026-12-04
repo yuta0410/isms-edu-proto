@@ -176,6 +176,23 @@ erDiagram
 
 会社の管理者は、自社の `learning_events`（RLS で自社の行だけ）から同じ集計をする（`lib/dal/insights.ts`）。カテゴリは回答の記録（`payload.category`、T11 以降）にあればそれを、なければ問題の番号から `quizzes.category` を引く。
 
+## 監査ログ（T23、表は 0000 で作成済み）
+
+`audit_events` に、だれが・いつ・どの会社で・何をしたかを残す（`lib/dal/audit.ts`）。追記専用（更新・削除はトリガーと権限で禁止。所有者ロールでも書き換えられない）。
+
+| action | いつ | metadata（個人情報は入れない） |
+| --- | --- | --- |
+| `auth.login` | 管理者のログイン（Better Auth のセッション作成時） | 所属のロール |
+| `delivery.create` / `delivery.remind` | 配信・手動リマインド（配信と同じトランザクション） | 教材名・期限・対象人数・送信数 |
+| `course_version.approve` | 教材の版の承認 | 教材の slug・題名・版番号 |
+| `evidence.issue` / `evidence.download` | 証跡 PDF の発行・再ダウンロード | 文書番号・期間・人数・ハッシュ値 |
+| `policy.upload` / `policy.activate` / `policy.deactivate` / `policy.archive` | 社内規定の登録・有効化・取り消し・削除 | ファイル名・ハッシュ値・ルール数 |
+| `members.import` | 受講者の CSV 一括登録 | 件数 |
+
+- 会社の操作は `tenant_id`（とその `partner_id`）に、OEM の操作は `partner_id` だけに結びつける。RLS により、書けるのは自分の操作だけ、読めるのは自社の管理者（編集権限あり）と、OEM の自分の操作だけ
+- `ip` は Vercel が付け直す `x-real-ip`、`user_agent` は 300 文字まで。記録に失敗しても操作は止めない（エラーの種類だけをログに出す）
+- 自動リマインド（定期実行）と運営スクリプトの操作は記録しない（送信は `mail_logs`、運営の操作はスクリプトの出力に残る）
+
 ## シードの中身（`npm run db:seed:generate`）
 
 | 会社 | 受講者 | グループ | 配信（完了 / 対象） |

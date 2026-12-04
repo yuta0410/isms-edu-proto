@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
 import {
   archivePolicy,
@@ -30,6 +31,7 @@ export async function archivePolicyAction(id: string): Promise<{ ok: boolean }> 
   if (!UUID.test(id)) return { ok: false };
   const ctx = await requireDalContext();
   const n = await archivePolicy(ctx, id);
+  if (n === 1) await recordAudit(ctx, { action: "policy.archive", targetType: "policy", targetId: id });
   revalidatePath("/admin/materials");
   return { ok: n === 1 };
 }
@@ -69,6 +71,14 @@ export async function savePolicyReviewAction(
   }
   const ctx = await requireDalContext();
   const res = await saveReview(ctx, id, { title, rules, activate: Boolean(input.activate) });
+  if (res.ok && input.activate) {
+    await recordAudit(ctx, {
+      action: "policy.activate",
+      targetType: "policy",
+      targetId: id,
+      metadata: { title, rules: rules.length, enabled_rules: rules.filter((r) => r.enabled).length },
+    });
+  }
   revalidatePath("/admin/materials");
   return res;
 }
@@ -78,6 +88,7 @@ export async function deactivatePolicyAction(id: string): Promise<{ ok: boolean 
   if (!UUID.test(id)) return { ok: false };
   const ctx = await requireDalContext();
   const n = await deactivatePolicy(ctx, id);
+  if (n === 1) await recordAudit(ctx, { action: "policy.deactivate", targetType: "policy", targetId: id });
   revalidatePath("/admin/materials");
   return { ok: n === 1 };
 }

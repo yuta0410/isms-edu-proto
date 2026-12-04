@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { extractPolicy } from "@/lib/ai/policy-extract";
 import { aiConfig } from "@/lib/ai/config";
 import { recordAiUsage } from "@/lib/dal/ai-generations";
+import { recordAudit } from "@/lib/dal/audit";
 import type { DalContext } from "@/lib/dal/context";
 import { createPolicy, failExtraction, saveExtraction } from "@/lib/dal/policies";
 import { getAdminContext } from "@/lib/session";
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const created = await createPolicy(ctx, { title: fileName.replace(/\.pdf$/i, ""), fileName, sha256 });
   if (!created.ok) return fail(created.error, created.status);
+  // 原本は保存しないので、ファイル名とハッシュ値で「どのファイルを登録したか」を残す
+  await recordAudit(ctx, { action: "policy.upload", targetType: "policy", targetId: created.id, metadata: { file_name: fileName, sha256, bytes: bytes.length } });
 
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), HARD_STOP_MS);

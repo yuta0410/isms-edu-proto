@@ -4,6 +4,7 @@
  * 保存より前に発行した証跡（PDF がまだない）は、スナップショットから作り直し、
  * 発行時のハッシュ値と一致したときだけ保存して渡す。
  */
+import { recordAudit } from "@/lib/dal/audit";
 import { getDalContext } from "@/lib/dal/context";
 import { evidenceObjectKey, getEvidence } from "@/lib/dal/evidence";
 import { renderEvidencePdf, sha256Hex } from "@/lib/export/evidence-pdf";
@@ -39,6 +40,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         if (!(e instanceof R2Error && e.status === 412)) throw e; // 同時に保存された場合はそのまま使う
       });
     }
+    await recordAudit(ctx, { action: "evidence.download", targetType: "evidence_report", targetId: id, metadata: { report_no: reportNo } });
     const url = presignGet(key, { expiresSec: 300, downloadName: `証跡_${reportNo}.pdf`, contentType: "application/pdf" });
     return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {

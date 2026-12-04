@@ -753,6 +753,42 @@ async function main() {
     );
   }
 
+  console.log("■ 監査ログ（T23）");
+  {
+    // アプリ（lib/dal/audit.ts）と同じ書き方：会社の操作は会社に、OEM の操作はパートナーに結びつける
+    const write = (ctx: Ctx, action: string) =>
+      db.query(
+        `insert into audit_events (actor_user_id, actor_label, partner_id, tenant_id, action, metadata, ip)
+         select $1::uuid, 'test', s.partner_id, s.tenant_id, $2, '{}'::jsonb, '203.0.113.1'::inet
+           from (${ctx.tenantId ? "select t.partner_id, t.id from tenants t where t.id = app.active_tenant_id()" : "select app.active_partner_id(), null::uuid"}) as s(partner_id, tenant_id)`,
+        [ctx.userId, action],
+      );
+    const oemCtx = { userId: users.oem, partnerId: partner };
+    await asCommit(adminCtx, () => write(adminCtx, "t23.tenant_a"));
+    await asCommit({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, () =>
+      write({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, "t23.tenant_b"));
+    await asCommit(oemCtx, () => write(oemCtx, "t23.oem"));
+    const seen = (ctx: Ctx) =>
+      as(ctx, async () => (await db.query<{ action: string }>("select action from audit_events where action like 't23.%' order by action")).rows.map((r) => r.action));
+    expectEq("自社の管理者：自社の記録だけ見える", await seen(adminCtx), ["t23.tenant_a"]);
+    expectEq("閲覧のみの管理者：見えない", await seen({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }), []);
+    expectEq("OEM：自分の操作だけ見える（会社の記録は見えない）", await seen(oemCtx), ["t23.oem"]);
+    await as(adminCtx, async () => {
+      expectEq("他人として書く → 拒否", await rejects(
+        "insert into audit_events (actor_user_id, partner_id, tenant_id, action) values ($1, $2, $3, 'x')", [users.adminB, partner, tenantA]), true);
+      expectEq("他社の記録として書く → 拒否", await rejects(
+        "insert into audit_events (actor_user_id, partner_id, tenant_id, action) values ($1, $2, $3, 'x')", [users.adminA, partner, tenantB]), true);
+      expectEq("書き換え → 拒否", await rejects("update audit_events set action = 'x' where action = 't23.tenant_a'"), true);
+      expectEq("削除 → 拒否", await rejects("delete from audit_events where action = 't23.tenant_a'"), true);
+    });
+    expectEq("所有者でも書き換えできない", await (async () => {
+      await db.exec("begin");
+      const r = await rejects("update audit_events set action = 'x' where action = 't23.tenant_a'");
+      await db.exec("rollback");
+      return r;
+    })(), true);
+  }
+
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);
   process.exit(failures === 0 ? 0 : 1);

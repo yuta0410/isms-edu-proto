@@ -14,6 +14,7 @@ import { mailDailyLimit, sendMailBatch, type MailMessage } from "@/lib/email/sen
 import { deliveryMail, reminderMail } from "@/lib/email/templates";
 import { newToken } from "@/lib/learner/tokens";
 
+import { auditInTx } from "./audit";
 import type { DalContext } from "./context";
 import { learnerLinkUrl } from "./learner-links";
 
@@ -187,9 +188,17 @@ export async function createDelivery(
       await tx.execute(sql`insert into public.enrollments (partner_id, tenant_id, delivery_id, member_id)
                            values (${ids.partnerId}, ${ids.tenantId}, ${ids.deliveryId}, ${p.member_id})`);
     }
-    return sendAndLog(tx, ids, "delivery", people, (p, url) =>
+    const result = await sendAndLog(tx, ids, "delivery", people, (p, url) =>
       deliveryMail(p.email, { memberName: p.name, tenantName: ids0.tenant_name, title: course.title, dueOn: input.dueOn, url }),
     );
+    await auditInTx(tx, ctx, {
+      action: "delivery.create",
+      targetType: "delivery",
+      targetId: ids.deliveryId,
+      metadata: { title: course.title, course_version_id: course.version_id, due_on: input.dueOn, groups: input.groupIds.length,
+                  targets: people.length, sent: result.sent, failed: result.failed, no_email: result.noEmail },
+    });
+    return result;
   });
 }
 
@@ -225,6 +234,12 @@ export async function remindDelivery(
     );
     await tx.execute(sql`update public.enrollments set last_reminded_at = now()
                           where delivery_id = ${deliveryId} and status <> 'completed'`);
+    await auditInTx(tx, ctx, {
+      action: "delivery.remind",
+      targetType: "delivery",
+      targetId: deliveryId,
+      metadata: { title: del.title, targets: people.length, sent: result.sent, failed: result.failed, no_email: result.noEmail },
+    });
     return result;
   });
 }

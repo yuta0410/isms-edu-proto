@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { withDbContext } from "@/lib/db";
 import { memberships, tenants, type MembershipRole } from "@/lib/db/schema";
+import { pickPrimaryMembership } from "@/lib/membership-priority";
 import type { TenantProfile } from "@/constants/tenants";
 import type { Session } from "@/lib/workspace";
 
@@ -25,15 +26,6 @@ export interface AdminContext {
   tenantDbId: string | null;
   partnerDbId: string | null;
 }
-
-/** 所属が複数あるときの優先順（パートナー > 会社の管理者 > 閲覧のみ） */
-const PRIORITY: MembershipRole[] = [
-  "partner_owner",
-  "partner_consultant",
-  "tenant_owner",
-  "tenant_admin",
-  "tenant_viewer",
-];
 
 /** 1リクエストの中では1回だけ調べる（layout とページの両方から呼ばれるため） */
 export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
@@ -47,9 +39,7 @@ export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
       .from(memberships)
       .where(and(eq(memberships.userId, user.id), eq(memberships.status, "active"))),
   );
-  const m = rows
-    .filter((r) => PRIORITY.includes(r.role))
-    .sort((a, b) => PRIORITY.indexOf(a.role) - PRIORITY.indexOf(b.role))[0];
+  const m = pickPrimaryMembership(rows);
   if (!m) return { user, session: null, role: null, tenantDbId: null, partnerDbId: null };
 
   const isPartner = m.role.startsWith("partner_");

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
 import {
   addMember,
@@ -41,7 +42,10 @@ export async function previewCsvAction(csv: string): Promise<CsvParseResult | { 
 
 export async function importCsvAction(csv: string): Promise<WriteResult> {
   if (typeof csv !== "string" || csv.length > MAX_CSV_BYTES) return { ok: false, error: "ファイルが大きすぎます（1MBまで）" };
-  return done(await importMembersCsv(await requireDalContext(), csv));
+  const ctx = await requireDalContext();
+  const r = await importMembersCsv(ctx, csv);
+  if (r.ok) await recordAudit(ctx, { action: "members.import", targetType: "members", metadata: { count: r.count ?? 0 } });
+  return done(r);
 }
 
 export async function addMemberAction(input: MemberInput): Promise<WriteResult> {

@@ -5,6 +5,7 @@
  * 会社の管理者（編集権限あり）だけ（RLS）。
  */
 import { getDalContext } from "@/lib/dal/context";
+import { recordAudit } from "@/lib/dal/audit";
 import { cleanFilters, evidenceObjectKey, issueEvidence, setPdfHash } from "@/lib/dal/evidence";
 import { pdfResponse, renderEvidencePdf, sha256Hex } from "@/lib/export/evidence-pdf";
 import { putObject, r2Config, R2Error } from "@/lib/storage/r2";
@@ -37,6 +38,12 @@ export async function POST(request: Request) {
       overwrite: false,
     });
     if (!(await setPdfHash(ctx, issued.id, sha))) return fail("PDF のハッシュ値を記録できませんでした", 500);
+    await recordAudit(ctx, {
+      action: "evidence.issue",
+      targetType: "evidence_report",
+      targetId: issued.id,
+      metadata: { report_no: issued.snapshot.report_no, from: filters.from, to: filters.to, learners: issued.snapshot.learners.length, sha256: sha },
+    });
     return pdfResponse(pdf, issued.snapshot.report_no, sha);
   } catch (e) {
     console.error("[evidence] PDF の作成・保存に失敗", e instanceof R2Error ? `R2 ${e.status}` : e instanceof Error ? e.name : "unknown");
