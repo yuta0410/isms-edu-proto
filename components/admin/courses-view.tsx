@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Send, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, FileDown, Loader2, Pencil, Printer, Send, Sparkles, Trash2, Wand2 } from "lucide-react";
 
+import { approveVersionAction, discardDraftAction, getVersionAction } from "@/app/admin/courses/actions";
 import {
   Table,
   TableBody,
@@ -15,36 +17,87 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DistributionModal } from "@/components/distribution-modal";
-import type { StockCourse } from "@/constants/course-stock";
+import type { CourseRow } from "@/lib/dal/courses";
+import { downloadPptx } from "@/lib/export/pptx";
 import { useWorkspace } from "@/lib/workspace";
 
-/** 教材ライブラリの表示。データは app/admin/courses/page.tsx が DAL（RLS つき）から渡す */
-export function CoursesView({ courses }: { courses: StockCourse[] }) {
-  const { isOem, tenantId, tenantName } = useWorkspace();
-  const [distCourse, setDistCourse] = useState<StockCourse | null>(null);
+/** 教材の状態の表示（T14） */
+function stateBadge(c: CourseRow): { label: string; variant: "success" | "warning" | "info" | "muted" } {
+  if (c.scope === "standard") {
+    return c.current?.supervision === "supervised" ? { label: "監修済み", variant: "success" } : { label: "監修前", variant: "warning" };
+  }
+  if (!c.current) return { label: "下書き（未承認）", variant: "muted" };
+  return { label: `承認済み 第${c.current.versionNo}版`, variant: "success" };
+}
 
-  function policyLabel(c: StockCourse): string {
-    if (c.policy_tenant_id === null) return "IPA標準基準";
-    return isOem
-      ? `${tenantName(c.policy_tenant_id)} 規定適用済み`
-      : "自社規定適用済み";
+/**
+ * 教材ライブラリ。データは app/admin/courses/page.tsx が DAL（RLS つき）から渡す。
+ * 自社の教材：下書き → 承認で配信できる。改訂は新しい版の下書きを作り、承認すると切り替わる（旧版の記録は残る）。
+ * 標準教材：運営が確認した版（監修前）か監修済みの版だけが並ぶ。「自社規定を差し込む」で自社版を作れる。
+ */
+export function CoursesView({ courses }: { courses: CourseRow[] }) {
+  const { isOem, tenantId, tenantName } = useWorkspace();
+  const router = useRouter();
+  const [distCourse, setDistCourse] = useState<CourseRow | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function scopeLabel(c: CourseRow): string {
+    if (c.scope === "standard") return "標準教材（IPA などの公開資料）";
+    if (c.scope === "partner") return "監修教材";
+    const own = isOem ? `${tenantName(c.tenantSlug ?? "")} 自社版` : "自社版";
+    return c.sourceTitle ? `${own}（元：${c.sourceTitle}）` : own;
+  }
+
+  async function approve(c: CourseRow) {
+    if (!c.draft) return;
+    if (!confirm(`「${c.title}」第${c.draft.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`)) return;
+    setBusy(`approve-${c.courseId}`);
+    setError(null);
+    const res = await approveVersionAction(c.draft.versionId);
+    setBusy(null);
+    if (!res.ok) setError(res.error ?? "承認できませんでした");
+    router.refresh();
+  }
+
+  async function discard(c: CourseRow) {
+    if (!c.draft) return;
+    if (!confirm(c.current ? `第${c.draft.versionNo}版の下書きを捨てますか？（承認済みの第${c.current.versionNo}版はそのまま残ります）` : `「${c.title}」の下書きを捨てますか？`)) return;
+    setBusy(`discard-${c.courseId}`);
+    const { ok } = await discardDraftAction(c.draft.versionId);
+    setBusy(null);
+    if (!ok) setError("下書きを捨てられませんでした（編集の権限がない可能性があります）");
+    router.refresh();
+  }
+
+  async function exportPptx(c: CourseRow, versionId: string) {
+    setBusy(`pptx-${c.courseId}`);
+    setError(null);
+    try {
+      const v = await getVersionAction(versionId);
+      if (!v) throw new Error("not found");
+      const b = stateBadge(c);
+      await downloadPptx(v.deck, {
+        companyName: isOem ? null : tenantName(tenantId),
+        versionLabel: `第${v.versionNo}版`,
+        statusLabel: v.status === "draft" ? "下書き（未承認）" : c.scope === "standard" ? b.label : null,
+        fileName: `${c.title}_第${v.versionNo}版`,
+      });
+    } catch {
+      setError("PPTX を書き出せませんでした");
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
     <div className="min-h-screen">
-      {/* Top bar */}
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="font-heading text-base font-semibold">
-              {isOem ? "監修教材ライブラリ" : "教材ライブラリ"}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {isOem
-                ? "全契約企業向け教材の資産管理・再配信"
-                : "自社で利用できる教材の一覧・配信"}
-            </p>
-          </div>
+        <div>
+          <h1 className="font-heading text-base font-semibold">{isOem ? "監修教材ライブラリ" : "教材ライブラリ"}</h1>
+          <p className="text-xs text-muted-foreground">
+            {isOem ? "全契約企業向け教材の資産管理" : "自社で利用できる教材の一覧・承認・配信"}
+          </p>
         </div>
         <Link href="/admin/generate">
           <Button size="sm" className="gap-2">
@@ -55,80 +108,132 @@ export function CoursesView({ courses }: { courses: StockCourse[] }) {
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-6">
+        <p className="mb-4 text-xs leading-relaxed text-muted-foreground">
+          {isOem
+            ? "標準教材は運営が内容を確認したもの（監修前）と、監修済みのものだけが並びます。"
+            : "自社の教材は「承認」すると配信できるようになります。改訂すると新しい版の下書きができ、承認すると切り替わります（前の版の受講記録はそのまま残ります）。標準教材は「自社規定を差し込む」で、自社のルールを入れた自社版を作れます。「監修前」は運営が内容を確認済みで、監修者の監修はこれからの教材です。"}
+        </p>
+        {error && (
+          <p role="alert" className="mb-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <section className="rounded-md border bg-card">
           <div className="flex items-center gap-2 border-b px-4 py-2 text-sm font-semibold">
             {isOem ? "ストック教材" : "利用可能な教材"}
-            <span className="font-normal text-muted-foreground">
-              {courses.length} 件
-            </span>
+            <span className="font-normal text-muted-foreground">{courses.length} 件</span>
           </div>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-4">教材名</TableHead>
-                <TableHead>基準</TableHead>
+                <TableHead>状態</TableHead>
                 <TableHead className="text-right">所要時間</TableHead>
                 <TableHead className="text-right">スライド</TableHead>
                 <TableHead>{isOem ? "配信先企業" : "配信状況"}</TableHead>
-                {!isOem && <TableHead className="pr-4 text-right">操作</TableHead>}
+                <TableHead className="pr-4 text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {courses.map((course) => (
-                <TableRow key={course.id}>
-                  <TableCell className="pl-4 font-medium">
-                    {course.title}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {policyLabel(course)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {course.estimated_minutes} 分
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {course.slide_count} 枚
-                  </TableCell>
-                  <TableCell className="whitespace-normal">
-                    {!isOem ? (
-                      course.distributed_to.includes(tenantId) ? (
-                        <Badge variant="success">配信中</Badge>
+              {courses.map((c) => {
+                const badge = stateBadge(c);
+                const exportVersion = c.current?.versionId ?? c.draft?.versionId ?? null;
+                const editable = !isOem && c.scope === "tenant";
+                return (
+                  <TableRow key={c.courseId}>
+                    <TableCell className="pl-4">
+                      <span className="block font-medium">{c.title}</span>
+                      <span className="block text-xs text-muted-foreground">{scopeLabel(c)}</span>
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {editable && c.current && c.draft && (
+                        <span className="mt-1 block text-xs text-warning">第{c.draft.versionNo}版の下書きあり</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{c.estimatedMinutes} 分</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.slideCount} 枚</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {!isOem ? (
+                        c.distributedTo.includes(tenantId) ? <Badge variant="success">配信中</Badge> : <span className="text-muted-foreground">未配信</span>
+                      ) : c.distributedTo.length > 0 ? (
+                        c.distributedTo.map((t) => tenantName(t)).join("、")
                       ) : (
                         <span className="text-muted-foreground">未配信</span>
-                      )
-                    ) : course.distributed_to.length > 0 ? (
-                      course.distributed_to.map((c) => tenantName(c)).join("、")
-                    ) : (
-                      <span className="text-muted-foreground">未配信</span>
-                    )}
-                  </TableCell>
-                  {!isOem && (
-                  <TableCell className="pr-4 text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setDistCourse(course)}
-                      className="gap-2"
-                    >
-                      <Send className="size-3.5" />
-                      配信設定
-                    </Button>
-                  </TableCell>
-                  )}
-                </TableRow>
-              ))}
+                      )}
+                    </TableCell>
+                    <TableCell className="pr-4">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {editable && c.draft && (
+                          <>
+                            <Link href={`/admin/generate?version=${c.draft.versionId}`}>
+                              <Button size="sm" variant="ghost" className="gap-1">
+                                <Pencil className="size-3.5" />
+                                編集
+                              </Button>
+                            </Link>
+                            <Button size="sm" className="gap-1" disabled={!!busy} onClick={() => void approve(c)}>
+                              {busy === `approve-${c.courseId}` ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
+                              承認
+                            </Button>
+                            <Button size="sm" variant="ghost" className="text-destructive" disabled={!!busy} onClick={() => void discard(c)} aria-label="下書きを捨てる">
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          </>
+                        )}
+                        {editable && c.current && !c.draft && (
+                          <Link href={`/admin/generate?version=${c.current.versionId}`}>
+                            <Button size="sm" variant="ghost" className="gap-1">
+                              <Pencil className="size-3.5" />
+                              改訂
+                            </Button>
+                          </Link>
+                        )}
+                        {!isOem && c.scope !== "tenant" && c.current && (
+                          <Link href={`/admin/generate?base=${c.current.versionId}`}>
+                            <Button size="sm" variant="ghost" className="gap-1">
+                              <Wand2 className="size-3.5" />
+                              自社規定を差し込む
+                            </Button>
+                          </Link>
+                        )}
+                        {!isOem && c.current && (
+                          <Button size="sm" variant="outline" onClick={() => setDistCourse(c)} className="gap-1">
+                            <Send className="size-3.5" />
+                            配信設定
+                          </Button>
+                        )}
+                        {exportVersion && (
+                          <>
+                            <Button size="sm" variant="ghost" className="gap-1" disabled={!!busy} onClick={() => void exportPptx(c, exportVersion)}>
+                              {busy === `pptx-${c.courseId}` ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5" />}
+                              PPTX
+                            </Button>
+                            <a href={`/print/courses/${exportVersion}`} target="_blank" rel="noreferrer">
+                              <Button size="sm" variant="ghost" className="gap-1">
+                                <Printer className="size-3.5" />
+                                PDF
+                              </Button>
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </section>
       </div>
 
-      {/* 配信設定モーダル（選択した教材のコンテキストを保持） */}
       <DistributionModal
         open={distCourse !== null}
         onOpenChange={(open) => {
           if (!open) setDistCourse(null);
         }}
-        courseTitle={distCourse?.title ?? ""}
-        courseSlug={distCourse?.id ?? null}
+        courseTitle={distCourse ? `${distCourse.title}${distCourse.scope === "standard" && distCourse.current?.supervision !== "supervised" ? "（監修前）" : ""}` : ""}
+        courseSlug={distCourse?.slug ?? null}
       />
     </div>
   );

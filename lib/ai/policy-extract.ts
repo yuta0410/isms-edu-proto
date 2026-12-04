@@ -38,6 +38,16 @@ export interface PolicyExtractOutcome {
   outputTokens: number;
   /** 画面に出す理由（日本語） */
   error: string | null;
+  /** 呼び出しごとの使用量（ai_generations に種類別に記録する。T14） */
+  usage: { extract: CallUsage; transcribe: CallUsage };
+}
+
+export interface CallUsage {
+  model: string;
+  status: "succeeded" | "failed";
+  inputTokens: number;
+  outputTokens: number;
+  error: string | null;
 }
 
 const SYSTEM = `あなたは企業の情報セキュリティ規程を読み、社員教育に使うルールを正確に抜き出す担当者です。
@@ -117,7 +127,7 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
   const cfg = aiConfig();
   const transcribeModel = process.env.AI_TRANSCRIBE_MODEL?.trim() || "claude-haiku-5-5";
   const base = { title: "", rules: [], text: null, textTruncated: false, model: cfg.model ?? "", inputTokens: 0, outputTokens: 0 };
-  if (!cfg.model || !cfg.hasKey) return { ...base, status: "failed", error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません" };
+  if (!cfg.model || !cfg.hasKey) return { ...base, status: "failed", error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません", usage: { extract: { model: "", status: "failed", inputTokens: 0, outputTokens: 0, error: null }, transcribe: { model: "", status: "failed", inputTokens: 0, outputTokens: 0, error: null } } };
 
   const client = new Anthropic();
   const doc: Anthropic.Beta.BetaRequestDocumentBlock = {
@@ -157,6 +167,10 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
     .finalMessage();
 
   const [rulesRes, textRes] = await Promise.allSettled([rulesCall, textCall]);
+  const usage = {
+    extract: { model: cfg.model, status: "failed", inputTokens: 0, outputTokens: 0, error: null } as CallUsage,
+    transcribe: { model: transcribeModel, status: "failed", inputTokens: 0, outputTokens: 0, error: null } as CallUsage,
+  };
 
   let inputTokens = 0;
   let outputTokens = 0;
@@ -166,6 +180,7 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
     const u = sumUsage(textRes.value);
     inputTokens += u.input;
     outputTokens += u.output;
+    usage.transcribe = { model: textRes.value.model, status: "succeeded", inputTokens: u.input, outputTokens: u.output, error: null };
     const body = textRes.value.content
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
       .map((b) => b.text)
@@ -177,18 +192,21 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
     }
   } else {
     console.warn(`[policy] 本文の書き起こしに失敗：${textRes.reason instanceof Anthropic.APIError ? textRes.reason.status : "unknown"}`);
+    usage.transcribe.error = errorText(textRes.reason, signal);
   }
 
   if (rulesRes.status === "rejected") {
-    return { ...base, status: "failed", text, textTruncated, inputTokens, outputTokens, error: errorText(rulesRes.reason, signal) };
+    usage.extract.error = errorText(rulesRes.reason, signal);
+    return { ...base, status: "failed", text, textTruncated, inputTokens, outputTokens, error: errorText(rulesRes.reason, signal), usage };
   }
   const message = rulesRes.value;
   const u = sumUsage(message);
   inputTokens += u.input;
   outputTokens += u.output;
   const model = message.model;
+  usage.extract = { model, status: "succeeded", inputTokens: u.input, outputTokens: u.output, error: null };
   if (message.stop_reason === "refusal") {
-    return { ...base, status: "failed", model, text, textTruncated, inputTokens, outputTokens, error: "この PDF は AI が安全上の理由で読み取りを断りました" };
+    return { ...base, status: "failed", model, text, textTruncated, inputTokens, outputTokens, error: "この PDF は AI が安全上の理由で読み取りを断りました", usage };
   }
   let parsed: { is_policy?: unknown; title?: unknown; rules?: unknown } | null = null;
   try {
@@ -202,12 +220,13 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
     parsed = null;
   }
   if (!parsed || message.stop_reason === "max_tokens") {
-    return { ...base, status: "failed", model, text, textTruncated, inputTokens, outputTokens, error: "ルールの抽出結果を読み取れませんでした。もう一度お試しください" };
+    return { ...base, status: "failed", model, text, textTruncated, inputTokens, outputTokens, error: "ルールの抽出結果を読み取れませんでした。もう一度お試しください", usage };
   }
   if (parsed.is_policy === false) {
     return {
       ...base, status: "failed", model, text, textTruncated, inputTokens, outputTokens,
       error: "社内規定の文書として読み取れませんでした。規定の PDF かどうかご確認ください",
+      usage,
     };
   }
   const seen = new Set<string>();
@@ -235,5 +254,6 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
     inputTokens,
     outputTokens,
     error: null,
+    usage,
   };
 }

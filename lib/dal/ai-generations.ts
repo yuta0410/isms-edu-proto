@@ -84,3 +84,41 @@ export async function finishGeneration(
     console.error("[ai] 生成結果の記録に失敗", code ?? "unknown");
   }
 }
+
+/** 規定の抽出・本文の書き起こしの使用量を記録する（T14。教材生成の月の回数には数えない） */
+export async function recordAiUsage(
+  ctx: DalContext,
+  r: {
+    kind: "policy_extract" | "policy_transcribe";
+    policyId: string;
+    label: string;
+    model: string;
+    status: "succeeded" | "failed";
+    inputTokens: number;
+    outputTokens: number;
+    durationMs: number;
+    error: string | null;
+  },
+): Promise<void> {
+  try {
+    await withDbContext(ctx.db, (tx) =>
+      tx.execute(sql`select app.record_ai_usage(${r.kind}, ${r.policyId}, ${r.label}, ${r.model}, ${r.status},
+                     ${r.inputTokens}, ${r.outputTokens}, ${Math.round(r.durationMs)}, ${r.error})`),
+    );
+  } catch (e) {
+    const code = (e as { cause?: { code?: string }; code?: string })?.cause?.code ?? (e as { code?: string })?.code;
+    console.error("[ai] 使用量の記録に失敗", code ?? "unknown");
+  }
+}
+
+/** 生成結果から作った教材の版を、生成履歴に書き込む（1回だけ） */
+export async function linkGeneration(ctx: DalContext, generationId: string, versionId: string): Promise<boolean> {
+  try {
+    const { rows } = await withDbContext(ctx.db, (tx) =>
+      tx.execute<{ ok: boolean }>(sql`select app.link_ai_generation(${generationId}, ${versionId}) as ok`),
+    );
+    return rows[0]?.ok === true;
+  } catch {
+    return false;
+  }
+}

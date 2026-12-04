@@ -19,6 +19,7 @@
     "ops:tenant:create": "tsx scripts/ops/create-tenant.ts",
     "ops:invite": "tsx scripts/ops/invite-admin.ts",
     "ops:remind": "tsx scripts/ops/run-reminders.ts",
+    "ops:standard": "tsx --conditions=react-server scripts/ops/standard-courses.ts",
     "check:app-url": "tsx scripts/check-app-url.ts",
     "check:members-csv": "tsx scripts/check-members-csv.ts"
   },
@@ -31,6 +32,7 @@
     "lucide-react": "^1.17.0",
     "next": "16.2.7",
     "pg": "^8.23.1",
+    "pptxgenjs": "4.0.1",
     "radix-ui": "^1.4.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",

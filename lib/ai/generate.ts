@@ -9,11 +9,12 @@ import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import { QUIZ_LIMITS, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 
 import { aiConfig } from "./config";
-import { buildUserPrompt, SYSTEM } from "./prompts";
-import { DECK_JSON_SCHEMA, type DeckPolicyRule, validateDeck } from "./schema";
+import { buildAdditionPrompt, buildUserPrompt, SYSTEM } from "./prompts";
+import { ADDITION_JSON_SCHEMA, DECK_JSON_SCHEMA, type DeckPolicyRule, validateAddition, validateDeck } from "./schema";
 
 export type GenerateProgress =
   | { type: "attempt"; attempt: number; maxAttempts: number }
@@ -58,22 +59,24 @@ function countSoFar(json: string): { slides: number; questions: number } {
   };
 }
 
-export async function generateDeck(
-  input: GenerateInput,
+/** 構造化出力の呼び出しを、形式の確認と作り直し（最大 AI_MAX_ATTEMPTS 回）つきで行う。教材の生成と差し込みで共通 */
+async function runStructured<T>(
+  opts: {
+    schema: Record<string, unknown>;
+    firstPrompt: string;
+    validate: (parsed: unknown) => { ok: true; value: T } | { ok: false; problems: string[] };
+    count: (json: string) => { slides: number; questions: number };
+    invalidMessage: string;
+  },
   onProgress: (p: GenerateProgress) => void,
   signal?: AbortSignal,
-): Promise<GenerateOutcome> {
+): Promise<{ status: GenerateOutcome["status"]; value: T | null; model: string; attempts: number; inputTokens: number; outputTokens: number; error: string | null }> {
   const cfg = aiConfig();
-  const base = { deck: null, attempts: 0, inputTokens: 0, outputTokens: 0, model: cfg.model ?? "" };
   if (!cfg.model || !cfg.hasKey) {
-    return { ...base, status: "failed", error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません" };
+    return { status: "failed", value: null, model: cfg.model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0, error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません" };
   }
   const client = new Anthropic();
-  const policyRules: DeckPolicyRule[] = (input.policyRules ?? []).map((r, i) => ({
-    ref: `P${i + 1}`, id: r.id, policyId: r.policyId, policyTitle: r.policyTitle, articleRef: r.articleRef,
-  }));
-  const vopts = { hasInstruction: Boolean(input.instruction?.trim()), policyRules };
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: buildUserPrompt(input) }];
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.firstPrompt }];
   let inputTokens = 0;
   let outputTokens = 0;
   let model = cfg.model;
@@ -100,14 +103,14 @@ export async function generateDeck(
               }
             : {}),
           system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-          output_config: { effort: cfg.effort, format: { type: "json_schema", schema: DECK_JSON_SCHEMA } },
+          output_config: { effort: cfg.effort, format: { type: "json_schema", schema: opts.schema } },
           messages,
         },
         { signal },
       );
       stream.on("text", (delta) => {
         text += delta;
-        const now = countSoFar(text);
+        const now = opts.count(text);
         if (now.slides !== last.slides || now.questions !== last.questions) {
           last = now;
           onProgress({ type: "writing", ...now });
@@ -123,10 +126,8 @@ export async function generateDeck(
             ? "AI の利用が混み合っています。少し待ってからやり直してください"
             : e instanceof Anthropic.APIError
               ? `AI の呼び出しに失敗しました（${e.status ?? "通信エラー"}）`
-              : signal?.aborted
-                ? "生成に時間がかかりすぎたため打ち切りました。もう一度お試しください"
-                : "AI の呼び出しに失敗しました";
-      return { status: "failed", deck: null, model, attempts: attempt, inputTokens, outputTokens, error: reason };
+              : "AI の呼び出しに失敗しました";
+      return { status: "failed", value: null, model, attempts: attempt, inputTokens, outputTokens, error: reason };
     }
 
     // 代替モデルが動いたときは、断ったモデルの分も含めて試行ごとに合計する（上の usage は最後の試行の分だけ）
@@ -145,7 +146,7 @@ export async function generateDeck(
 
     if (message.stop_reason === "refusal") {
       return {
-        status: "failed", deck: null, model, attempts: attempt, inputTokens, outputTokens,
+        status: "failed", value: null, model, attempts: attempt, inputTokens, outputTokens,
         error: "このテーマは AI が安全上の理由で作成を断りました。テーマや追加指示の書き方を変えてください",
       };
     }
@@ -161,27 +162,22 @@ export async function generateDeck(
     } catch {
       parsed = null;
     }
-    const problems =
-      message.stop_reason === "max_tokens"
-        ? ["出力が長すぎて途中で切れました。スライドとナレーションを短くしてください"]
-        : parsed === null
-          ? ["JSON として読み取れませんでした"]
-          : (() => {
-              const v = validateDeck(parsed, input.keyword, vopts);
-              return v.ok ? null : v.problems;
-            })();
-    if (!problems) {
-      const v = validateDeck(parsed, input.keyword, vopts);
-      if (v.ok) return { status: "succeeded", deck: v.deck, model, attempts: attempt, inputTokens, outputTokens, error: null };
+    let problems: string[];
+    if (message.stop_reason === "max_tokens") problems = ["出力が長すぎて途中で切れました。スライドとナレーションを短くしてください"];
+    else if (parsed === null) problems = ["JSON として読み取れませんでした"];
+    else {
+      const v = opts.validate(parsed);
+      if (v.ok) return { status: "succeeded", value: v.value, model, attempts: attempt, inputTokens, outputTokens, error: null };
+      problems = v.problems;
     }
-    lastProblem = (problems ?? []).join(" / ");
+    lastProblem = problems.join(" / ");
     if (attempt < cfg.maxAttempts && Date.now() - startedAt < cfg.retryDeadlineMs) {
-      onProgress({ type: "retry", reason: (problems ?? [])[0] ?? "形式が合いませんでした" });
+      onProgress({ type: "retry", reason: problems[0] ?? "形式が合いませんでした" });
       // 作り直しは新しい1回の依頼として送る（前回の出力と問題点を添える。会話の履歴は使わない）
-      const list = (problems ?? []).map((x) => `- ${x}`).join(String.fromCharCode(10));
+      const list = problems.map((x) => `- ${x}`).join(String.fromCharCode(10));
       const retryPrompt = [
-        buildUserPrompt(input),
-        "前回の出力には次の問題がありました。直した教材全体を、同じ JSON の形で出してください。",
+        opts.firstPrompt,
+        "前回の出力には次の問題がありました。直した全体を、同じ JSON の形で出してください。",
         list,
         `<previous_output>${body.slice(0, 30000)}</previous_output>`,
       ].join(String.fromCharCode(10, 10));
@@ -189,7 +185,81 @@ export async function generateDeck(
     }
   }
   return {
-    status: "invalid_output", deck: null, model, attempts: attemptsUsed, inputTokens, outputTokens,
-    error: `AI の出力が教材の形式に合いませんでした（${lastProblem.slice(0, 200)}）。もう一度お試しください`,
+    status: "invalid_output", value: null, model, attempts: attemptsUsed, inputTokens, outputTokens,
+    error: `${opts.invalidMessage}（${lastProblem.slice(0, 200)}）。もう一度お試しください`,
   };
+}
+
+function policyRefs(input: { policyRules?: PolicyRuleInput[] }): DeckPolicyRule[] {
+  return (input.policyRules ?? []).map((r, i) => ({
+    ref: `P${i + 1}`, id: r.id, policyId: r.policyId, policyTitle: r.policyTitle, articleRef: r.articleRef,
+  }));
+}
+
+export async function generateDeck(
+  input: GenerateInput,
+  onProgress: (p: GenerateProgress) => void,
+  signal?: AbortSignal,
+): Promise<GenerateOutcome> {
+  const vopts = { hasInstruction: Boolean(input.instruction?.trim()), policyRules: policyRefs(input) };
+  const r = await runStructured(
+    {
+      schema: DECK_JSON_SCHEMA,
+      firstPrompt: buildUserPrompt(input),
+      validate: (parsed) => {
+        const v = validateDeck(parsed, input.keyword, vopts);
+        return v.ok ? { ok: true, value: v.deck } : v;
+      },
+      count: countSoFar,
+      invalidMessage: "AI の出力が教材の形式に合いませんでした",
+    },
+    onProgress,
+    signal,
+  );
+  return { status: r.status, deck: r.value, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error };
+}
+
+/**
+ * 標準教材への自社規定の差し込み（T14）。標準教材の中身はそのまま使い、AI には「自社のルール」のスライドと
+ * 追加の確認問題だけを作らせる（毎回ゼロから生成しない）。まとめのスライドの前に入れ、問題は最後に足す
+ */
+export async function customizeDeck(
+  input: { base: SlideDeck; instruction?: string; companyName?: string | null; policyRules?: PolicyRuleInput[] },
+  onProgress: (p: GenerateProgress) => void,
+  signal?: AbortSignal,
+): Promise<GenerateOutcome> {
+  const L = TEXT_LIMITS;
+  const maxSlides = Math.min(2, L.slides.max - input.base.slides.length);
+  const maxQuiz = Math.min(2, QUIZ_LIMITS.questions.max - input.base.quiz.length);
+  const fail = (error: string): GenerateOutcome => ({ status: "failed", deck: null, model: aiConfig().model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0, error });
+  if (maxSlides < 1 || maxQuiz < 1) return fail("この教材にはスライドか問題を足す余地がありません（スライドは12枚、問題は10問まで）");
+  const vopts = { hasInstruction: Boolean(input.instruction?.trim()), policyRules: policyRefs(input), maxSlides, maxQuiz };
+  if (!vopts.hasInstruction && vopts.policyRules.length === 0) return fail("差し込む自社のルールがありません（社内規定を有効にするか、追加指示を入力してください）");
+  const r = await runStructured(
+    {
+      schema: ADDITION_JSON_SCHEMA,
+      firstPrompt: buildAdditionPrompt({ ...input, maxSlides, maxQuiz }),
+      validate: (parsed) => {
+        const v = validateAddition(parsed, vopts);
+        return v.ok ? { ok: true, value: v } : v;
+      },
+      count: countSoFar,
+      invalidMessage: "AI の出力が差し込みの形式に合いませんでした",
+    },
+    onProgress,
+    signal,
+  );
+  if (!r.value) return { status: r.status, deck: null, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error };
+  const base = input.base;
+  const at = (() => {
+    const i = base.slides.findIndex((s) => s.section === "summary");
+    return i >= 0 ? i : base.slides.length > 1 ? base.slides.length - 1 : base.slides.length;
+  })();
+  const deck: SlideDeck = {
+    ...base,
+    slides: [...base.slides.slice(0, at), ...r.value.slides, ...base.slides.slice(at)],
+    quiz: [...base.quiz, ...r.value.quiz],
+    estimated_minutes: (base.estimated_minutes ?? 10) + 2,
+  };
+  return { status: "succeeded", deck, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: null };
 }

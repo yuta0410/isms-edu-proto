@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Sparkles,
@@ -14,6 +14,8 @@ import {
   FolderOpen,
   Send,
   ScrollText,
+  Wand2,
+  History,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -24,8 +26,8 @@ import { Badge } from "@/components/ui/badge";
 import { DistributionModal } from "@/components/distribution-modal";
 import { PUBLIC_SOURCES, publicSource, sourceLabel } from "@/lib/sources";
 import { SlideBody } from "@/components/slide-body";
-import { COURSES } from "@/constants/courses";
 import { getActivePolicyRulesAction } from "@/app/admin/generate/actions";
+import { approveVersionAction, getVersionAction, saveDraftAction } from "@/app/admin/courses/actions";
 import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -72,7 +74,17 @@ function progressText(p: Progress | null): string {
   return `形式が合わなかったため作り直します（${p.reason}）`;
 }
 
-export default function GeneratePage() {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 教材をつくる（生成 → 編集 → 下書きとして保存 → 承認 → 配信）。T14
+ * - ?version=<版> ：その版を開いて編集する（下書きなら上書き、承認済みなら次の版の下書きを作る＝改訂）
+ * - ?base=<版>    ：標準教材に自社規定を差し込む（自社のルールのスライドと問題だけを AI が作り、自社版の下書きにする）
+ */
+export default function GeneratePage({ searchParams }: { searchParams: Promise<{ version?: string; base?: string }> }) {
+  const sp = use(searchParams);
+  const openVersionId = sp.version && UUID.test(sp.version) ? sp.version : null;
+  const baseVersionId = !openVersionId && sp.base && UUID.test(sp.base) ? sp.base : null;
   const { isOem } = useWorkspace();
   const [topic, setTopic] = useState<string>("personal-info");
   const [customKeyword, setCustomKeyword] = useState("");
@@ -85,8 +97,48 @@ export default function GeneratePage() {
   const [current, setCurrent] = useState(0);
   const [quizIndex, setQuizIndex] = useState(0);
   const [publishing, setPublishing] = useState(false);
-  const [added, setAdded] = useState(false);
   const [distOpen, setDistOpen] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // 生成履歴の ID（保存した版に書き込む）と、差し込みの元にした版
+  const [generation, setGeneration] = useState<{ id: string; sourceVersionId: string | null } | null>(null);
+  // 開いている版（改訂・下書きの編集）と、差し込みの元の教材
+  const [opened, setOpened] = useState<{ courseId: string; versionNo: number; status: string; title: string } | null>(null);
+  const [baseTitle, setBaseTitle] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
+  // 保存した下書き（deck が保存時と同じなら「保存済み」）と、承認の結果
+  const [saved, setSaved] = useState<{ courseId: string; versionId: string; versionNo: number; deck: SlideDeck } | null>(null);
+  const [approved, setApproved] = useState<{ slug: string; versionNo: number } | null>(null);
+
+  // ?version= / ?base= の版を読み込む
+  useEffect(() => {
+    const id = openVersionId ?? baseVersionId;
+    if (!id || isOem) return;
+    let alive = true;
+    void getVersionAction(id).then((v) => {
+      if (!alive) return;
+      if (!v) {
+        setOpenError("教材が見つかりませんでした（削除されたか、開く権限がありません）");
+        return;
+      }
+      if (openVersionId) {
+        if (v.scope !== "tenant") {
+          setOpenError("この教材は改訂できません。標準教材は「自社規定を差し込む」で自社版を作ってください");
+          return;
+        }
+        setOpened({ courseId: v.courseId, versionNo: v.versionNo, status: v.status, title: v.deck.title ?? v.deck.keyword });
+        setDeck(v.deck);
+        // 下書きを開いたときは、その下書きに上書き保存する
+        if (v.status === "draft") setSaved({ courseId: v.courseId, versionId: v.versionId, versionNo: v.versionNo, deck: v.deck });
+      } else if (v.status === "approved") {
+        setBaseTitle(v.deck.title ?? v.deck.keyword);
+      } else {
+        setOpenError("差し込みの元にできるのは、確認済みの教材だけです");
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [openVersionId, baseVersionId, isOem]);
 
   // --- 社内規定：会社の管理者の生成では、確認・有効化したルールが自動で反映される（T13） ---
   const [activeRules, setActiveRules] = useState<Awaited<ReturnType<typeof getActivePolicyRulesAction>> | null>(null);
@@ -104,20 +156,28 @@ export default function GeneratePage() {
     TOPIC_OPTIONS.find((t) => t.value === topic) ?? TOPIC_OPTIONS[0];
   const isOther = topic === "other";
   // The keyword sent to the pipeline: preset term, or the free-text entry.
-  const resolvedKeyword = isOther ? customKeyword.trim() : selectedTopic.keyword;
+  const resolvedKeyword = baseVersionId ? (baseTitle ?? "") : isOther ? customKeyword.trim() : selectedTopic.keyword;
+  const isSaved = saved !== null && deck !== null && saved.deck === deck;
 
   async function handleGenerate() {
     if (!resolvedKeyword || loading) return;
+    if (opened && !confirm("今開いている教材の内容を、新しく生成した内容で置き換えますか？（保存するまで元の版は変わりません）")) return;
     setLoading(true);
     setProgress(null);
     setGenError(null);
     setDeck(null);
-    setAdded(false);
+    setGeneration(null);
+    setApproved(null);
+    setSaveError(null);
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keyword: resolvedKeyword, instruction: instruction.trim() || undefined }),
+        body: JSON.stringify({
+          keyword: resolvedKeyword,
+          instruction: instruction.trim() || undefined,
+          ...(baseVersionId ? { baseVersionId } : {}),
+        }),
       });
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -137,9 +197,13 @@ export default function GeneratePage() {
           const line = buf.slice(0, nl).trim();
           buf = buf.slice(nl + 1);
           if (!line) continue;
-          const ev = JSON.parse(line) as Progress | { type: "done"; deck: SlideDeck } | { type: "error"; error: string };
+          const ev = JSON.parse(line) as
+            | Progress
+            | { type: "done"; deck: SlideDeck; generationId: string; sourceVersionId: string | null }
+            | { type: "error"; error: string };
           if (ev.type === "done") {
             setDeck(ev.deck);
+            setGeneration({ id: ev.generationId, sourceVersionId: ev.sourceVersionId });
             setCurrent(0);
             setQuizIndex(0);
             finished = true;
@@ -240,22 +304,46 @@ export default function GeneratePage() {
     });
   }
 
-  async function handlePublish() {
-    if (!deck) return;
+  /** 下書きとして保存する（改訂中なら次の版、保存済みの下書きなら上書き） */
+  async function handleSave() {
+    if (!deck || publishing) return;
     setPublishing(true);
+    setSaveError(null);
     try {
-      // Simulate appending the reviewed deck to the existing course catalog.
-      // In production: persist to Supabase, then it appears in constants/courses.
-      // await supabase.from("courses").insert({
-      //   title: deck.keyword,
-      //   keyword: deck.keyword,
-      //   slides: deck.slides,
-      //   quiz: deck.quiz,
-      // });
-      await new Promise((r) => setTimeout(r, 700));
-      setAdded(true);
-      // 追加したらすぐ配信設定を開く（配信は各社の管理者だけ。OEM は配信しない）
-      if (!isOem) setDistOpen(true);
+      const courseId = saved?.courseId ?? opened?.courseId ?? null;
+      const res = await saveDraftAction({
+        courseId,
+        deck,
+        generationId: generation?.id ?? null,
+        sourceVersionId: courseId ? null : (generation?.sourceVersionId ?? null),
+      });
+      if (!res.ok) {
+        setSaveError(res.error);
+        return;
+      }
+      setSaved({ courseId: res.courseId, versionId: res.versionId, versionNo: res.versionNo, deck });
+      setApproved(null);
+    } catch {
+      setSaveError("保存できませんでした。通信状況を確認して、もう一度お試しください");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  /** 保存した下書きを承認する（配信できるようになる） */
+  async function handleApprove() {
+    if (!saved || !isSaved || publishing) return;
+    if (!confirm(`第${saved.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`)) return;
+    setPublishing(true);
+    setSaveError(null);
+    try {
+      const res = await approveVersionAction(saved.versionId);
+      if (!res.ok || !res.slug) {
+        setSaveError(res.error ?? "承認できませんでした");
+        return;
+      }
+      setApproved({ slug: res.slug, versionNo: saved.versionNo });
+      setDistOpen(true);
     } finally {
       setPublishing(false);
     }
@@ -292,11 +380,40 @@ export default function GeneratePage() {
         </Link>
       </header>
 
+      {/* 開いている版（改訂・下書きの編集）／差し込みの元の教材 */}
+      {(opened || baseVersionId || openError) && (
+        <div className="border-b bg-card px-6 py-3 text-sm">
+          {openError ? (
+            <p role="alert" className="text-destructive">
+              {openError}
+            </p>
+          ) : opened ? (
+            <p className="flex items-center gap-2">
+              <History className="size-4 shrink-0 text-muted-foreground" />
+              <span>
+                「{opened.title}」第{opened.versionNo}版を{opened.status === "draft" ? "編集しています（下書き）" : "改訂しています。保存すると新しい版の下書きになります"}。
+                <span className="text-muted-foreground">下の「スライド生成」で作り直すこともできます。</span>
+              </span>
+            </p>
+          ) : (
+            <p className="flex items-center gap-2">
+              <Wand2 className="size-4 shrink-0 text-muted-foreground" />
+              <span>
+                {baseTitle ? `標準教材「${baseTitle}」に自社規定を差し込みます。` : "標準教材を読み込んでいます…"}
+                <span className="text-muted-foreground">
+                  標準教材の内容はそのまま使い、AI は自社のルールのスライド（1〜2枚）と確認問題（1〜2問）だけを作ります。
+                </span>
+              </span>
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Hybrid input: topic selection + free-text supplement */}
       <div className="border-b bg-muted/30 px-6 py-4">
         <div className="flex flex-col gap-4">
           {/* Topic selection (radio-style choices) */}
-          <div>
+          <div className={baseVersionId ? "hidden" : undefined}>
             <label className="mb-2 block text-xs font-medium text-muted-foreground">
               教育テーマを選択
             </label>
@@ -397,8 +514,8 @@ export default function GeneratePage() {
                 </>
               ) : (
                 <>
-                  <Sparkles className="size-4" />
-                  スライド生成
+                  {baseVersionId ? <Wand2 className="size-4" /> : <Sparkles className="size-4" />}
+                  {baseVersionId ? "自社のルールを差し込む" : "スライド生成"}
                 </>
               )}
             </Button>
@@ -765,55 +882,73 @@ export default function GeneratePage() {
               </TabsContent>
             </Tabs>
 
-            {/* Publish / add to catalog */}
-            <div className="mt-6 flex items-center justify-between gap-4 border-t pt-4">
+            {/* 保存・承認（T14）：下書きとして保存 → 承認すると配信できる */}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-4">
               <div className="text-xs text-muted-foreground">
-                {added ? (
+                {isOem ? (
+                  <span>OEM の画面では保存しません（教材の保存・承認・配信は各社の管理者が行います）。</span>
+                ) : approved ? (
                   <>
                     <Badge variant="success">
                       <CheckCircle2 className="size-3" />
-                      教材リストに追加済み
+                      第{approved.versionNo}版を承認済み
                     </Badge>
-                    <span className="ml-2">
-                      受講画面の教材一覧に表示されます。
-                    </span>
+                    <span className="ml-2">配信できます。教材ライブラリにも表示されます。</span>
+                  </>
+                ) : isSaved ? (
+                  <>
+                    <Badge variant="info">第{saved!.versionNo}版の下書きを保存済み</Badge>
+                    <span className="ml-2">内容を確認したら「承認」してください。承認するまで配信できません。</span>
                   </>
                 ) : (
                   <>
-                    <Badge variant="muted">下書き</Badge>
+                    <Badge variant="muted">{saved ? "未保存の変更あり" : "未保存"}</Badge>
                     <span className="ml-2">
-                      現在の公開教材：{COURSES.length} 件。確認後に追加してください。
+                      {opened?.status === "approved" && !saved
+                        ? `保存すると第${opened.versionNo + 1}版の下書きになります（承認済みの第${opened.versionNo}版と受講記録はそのまま残ります）。`
+                        : "保存すると下書きになります。"}
                     </span>
                   </>
                 )}
+                {saveError && (
+                  <p role="alert" className="mt-1 text-destructive">
+                    {saveError}
+                  </p>
+                )}
               </div>
-              {added ? (
-                <div className="flex items-center gap-2">
-                  <Link href="/learn/login">
-                    <Button variant="outline" className="gap-2">
-                      受講画面で確認する
-                    </Button>
-                  </Link>
-                  {!isOem && (
-                    <Button onClick={() => setDistOpen(true)} className="gap-2">
-                      <Send className="size-4" />
-                      配信設定
-                    </Button>
+              {!isOem && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {approved ? (
+                    <>
+                      <Link href="/admin/courses">
+                        <Button variant="outline" className="gap-2">
+                          <FolderOpen className="size-4" />
+                          教材ライブラリへ
+                        </Button>
+                      </Link>
+                      <Button onClick={() => setDistOpen(true)} className="gap-2">
+                        <Send className="size-4" />
+                        配信設定
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button onClick={handleSave} disabled={publishing || isSaved} variant={isSaved ? "outline" : "default"} className="gap-2">
+                        {publishing && !isSaved ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+                        {isSaved ? "保存済み" : "下書きとして保存"}
+                      </Button>
+                      <Button
+                        onClick={handleApprove}
+                        disabled={publishing || !isSaved}
+                        className="gap-2 bg-success text-white hover:bg-success/90"
+                        title={isSaved ? undefined : "先に下書きとして保存してください"}
+                      >
+                        {publishing && isSaved ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+                        承認して配信できるようにする
+                      </Button>
+                    </>
                   )}
                 </div>
-              ) : (
-                <Button
-                  onClick={handlePublish}
-                  disabled={publishing}
-                  className="gap-2 bg-success text-white hover:bg-success/90"
-                >
-                  {publishing ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="size-4" />
-                  )}
-                  確認OK：既存の教材リストに追加する
-                </Button>
               )}
             </div>
           </section>
@@ -824,7 +959,8 @@ export default function GeneratePage() {
       <DistributionModal
         open={distOpen}
         onOpenChange={setDistOpen}
-        courseTitle={deck?.keyword ?? ""}
+        courseTitle={deck?.title ?? deck?.keyword ?? ""}
+        courseSlug={approved?.slug ?? null}
       />
     </div>
   );

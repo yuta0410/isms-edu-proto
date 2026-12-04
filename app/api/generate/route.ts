@@ -1,7 +1,8 @@
 /**
  * POST /api/generate  教材（スライドとクイズ）を Claude API で生成する（T09）。
  *
- * Body: { keyword: string, instruction?: string }
+ * Body: { keyword: string, instruction?: string, baseVersionId?: string }
+ * baseVersionId があれば「標準教材＋自社規定の差し込み」（T14）：自社のルールのスライドと追加の問題だけを作って元の教材に入れる
  * 会社の管理者の生成では、自社の有効な社内規定のルール（確認・有効化済み）をプロンプトに入れる（T13）
  * 応答：1行に1つの JSON（NDJSON）を順に送る。
  *   { type: "started", used, limit }                 … 生成を始めた（今月の回数を含む）
@@ -10,9 +11,10 @@
  * ログインが必要。会社の管理者（閲覧のみは不可）と OEM が使える。月の上限と連続実行の制限は DB で確かめる。
  */
 import { aiConfig } from "@/lib/ai/config";
-import { generateDeck, type GenerateProgress } from "@/lib/ai/generate";
+import { customizeDeck, generateDeck, type GenerateProgress } from "@/lib/ai/generate";
 import { finishGeneration, startGeneration } from "@/lib/dal/ai-generations";
 import type { DalContext } from "@/lib/dal/context";
+import { getApprovedVersionForUse } from "@/lib/dal/courses";
 import { getActivePolicyRules } from "@/lib/dal/policies";
 import { getAdminContext } from "@/lib/session";
 import type { SlideDeck } from "@/lib/types";
@@ -30,7 +32,7 @@ const HEARTBEAT_MS = 15_000;
 type Event =
   | GenerateProgress
   | { type: "started"; used: number; limit: number }
-  | { type: "done"; deck: SlideDeck }
+  | { type: "done"; deck: SlideDeck; generationId: string; sourceVersionId: string | null }
   | { type: "error"; error: string };
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
@@ -47,15 +49,26 @@ export async function POST(request: Request) {
 
   let keyword = "";
   let instruction = "";
+  let baseVersionId = "";
   try {
-    const body = (await request.json()) as { keyword?: unknown; instruction?: unknown };
+    const body = (await request.json()) as { keyword?: unknown; instruction?: unknown; baseVersionId?: unknown };
     keyword = String(body?.keyword ?? "").trim();
     instruction = String(body?.instruction ?? "").trim();
+    baseVersionId = String(body?.baseVersionId ?? "").trim();
   } catch {
     return fail("送信内容が正しくありません", 400);
   }
+  // 標準教材＋自社規定の差し込み（T14）：元にする承認済みの版
+  let base: Awaited<ReturnType<typeof getApprovedVersionForUse>> = null;
+  if (baseVersionId) {
+    if (isOem) return fail("自社規定の差し込みは各社の管理者が行います", 403);
+    if (!/^[0-9a-f-]{36}$/i.test(baseVersionId)) return fail("元にする教材が見つかりません", 400);
+    base = await getApprovedVersionForUse(ctx, baseVersionId);
+    if (!base) return fail("元にする教材が見つかりません（確認済みの教材だけ使えます）", 404);
+    keyword = `${(base.deck.title ?? base.deck.keyword).slice(0, 80)}（自社規定の差し込み）`;
+  }
   if (!keyword) return fail("テーマを入力してください", 400);
-  if (keyword.length > 100) return fail("テーマは100字以内にしてください", 400);
+  if (keyword.length > 100 && !base) return fail("テーマは100字以内にしてください", 400);
   if (instruction.length > 2000) return fail("追加指示は2000字以内にしてください", 400);
 
   const cfg = aiConfig();
@@ -63,6 +76,9 @@ export async function POST(request: Request) {
 
   // 自社の有効な社内規定のルール（管理者が確認して有効にしたものだけ。OEM の生成では使わない）
   const policyRules = await getActivePolicyRules(ctx);
+  if (base && policyRules.length === 0 && !instruction) {
+    return fail("差し込む自社のルールがありません。「社内規定」で規定を有効にするか、追加指示を入力してください", 400);
+  }
   const started = await startGeneration(ctx, keyword, cfg.model);
   if (!started.ok) return fail(started.error, started.status);
 
@@ -88,10 +104,9 @@ export async function POST(request: Request) {
       }, HEARTBEAT_MS);
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), HARD_STOP_MS);
-      const outcome = await generateDeck(
-        { keyword, instruction, companyName: started.usage.companyName, policyRules },
-        send,
-        stop.signal,
+      const outcome = await (base
+        ? customizeDeck({ base: base.deck, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal)
+        : generateDeck({ keyword, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal)
       ).catch((): Awaited<ReturnType<typeof generateDeck>> => ({
         status: "failed", deck: null, model: cfg.model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0,
         error: "生成中に問題が起きました",
@@ -100,7 +115,7 @@ export async function POST(request: Request) {
       clearTimeout(timer);
       await finishGeneration(ctx, started.id, { ...outcome, durationMs: Date.now() - t0 });
       console.info(`[ai] 生成 ${outcome.status}：${outcome.attempts}回・入力 ${outcome.inputTokens}・出力 ${outcome.outputTokens} トークン・${Math.round((Date.now() - t0) / 1000)}秒`);
-      if (outcome.deck) send({ type: "done", deck: outcome.deck });
+      if (outcome.deck) send({ type: "done", deck: outcome.deck, generationId: started.id, sourceVersionId: base?.versionId ?? null });
       else send({ type: "error", error: outcome.error ?? "生成に失敗しました" });
       try {
         controller.close();

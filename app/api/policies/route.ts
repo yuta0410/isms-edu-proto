@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 
 import { extractPolicy } from "@/lib/ai/policy-extract";
 import { aiConfig } from "@/lib/ai/config";
+import { recordAiUsage } from "@/lib/dal/ai-generations";
 import type { DalContext } from "@/lib/dal/context";
 import { createPolicy, failExtraction, saveExtraction } from "@/lib/dal/policies";
 import { getAdminContext } from "@/lib/session";
@@ -58,6 +59,15 @@ export async function POST(request: Request) {
     console.info(
       `[policy] ${out.status} model=${out.model} in=${out.inputTokens} out=${out.outputTokens} rules=${out.rules.length} ${Date.now() - t0}ms`,
     );
+    // 使用量を種類別に記録する（抽出・書き起こし。T14）
+    const ms = Date.now() - t0;
+    for (const [kind, u] of [["policy_extract", out.usage.extract], ["policy_transcribe", out.usage.transcribe]] as const) {
+      if (!u.model) continue;
+      await recordAiUsage(ctx, {
+        kind, policyId: created.id, label: out.title || fileName, model: u.model, status: u.status,
+        inputTokens: u.inputTokens, outputTokens: u.outputTokens, durationMs: ms, error: u.error,
+      });
+    }
     if (out.status !== "succeeded") {
       await failExtraction(ctx, created.id, out.text);
       return fail(out.error ?? "ルールを抽出できませんでした", 422);

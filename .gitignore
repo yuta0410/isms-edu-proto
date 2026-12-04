@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 標準教材の確認用の書き出し（scripts/ops/standard-courses.ts export）
+/standard-review/

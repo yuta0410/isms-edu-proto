@@ -217,6 +217,8 @@ export const courseVersions = pgTable("course_versions", {
   createdAt: createdAt(),
   approvedBy: uuid("approved_by"),
   approvedAt: tstz("approved_at"),
+  /** 監修の状態（T14）。標準教材：下書き＝AI下書き、承認済み＋unsupervised＝確認済み（監修前）、承認済み＋supervised＝監修済み */
+  supervision: text("supervision", { enum: ["unsupervised", "supervised"] }).notNull().default("unsupervised"),
 });
 
 export const slides = pgTable("slides", {
@@ -232,6 +234,8 @@ export const slides = pgTable("slides", {
   visual: jsonb("visual"),
   emphasis: jsonb("emphasis"),
   sources: jsonb("sources").notNull().default([]),
+  /** 構成の中での役割（T10 の section。T14） */
+  section: text("section", { enum: ["intro", "incident", "risk", "rule", "company_rule", "summary"] }),
 });
 
 export const quizzes = pgTable("quizzes", {
@@ -471,4 +475,7 @@ export const aiGenerations = pgTable("ai_generations", {
   courseVersionId: uuid("course_version_id"),
   createdAt: createdAt(),
   finishedAt: tstz("finished_at"),
+  /** 種類（T14）：教材生成／規定の抽出／本文の書き起こし。月の上限は教材生成だけを数える */
+  kind: text("kind", { enum: ["deck", "policy_extract", "policy_transcribe"] }).notNull().default("deck"),
+  policyId: uuid("policy_id"),
 });

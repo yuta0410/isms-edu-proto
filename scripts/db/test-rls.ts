@@ -546,6 +546,63 @@ async function main() {
     return r;
   })(), true);
 
+  // ---------------------------------------------------------------------------
+  console.log("■ AI の使用量の種類・教材の承認と版の保護（T14）");
+  const policyA = await one("select id v from policies where tenant_id = $1 limit 1", [tenantA]);
+  const policyB = await one("select id v from policies where tenant_id = $1 limit 1", [tenantB]);
+  const usedBefore = Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantA]));
+  const recUsage = (ctx: Ctx, kind: string, policy: string) =>
+    as(ctx, () => rejects("select app.record_ai_usage($1, $2, '規定', 'model-z', 'succeeded', 1000, 500, 2000, null)", [kind, policy]));
+  await asCommit(adminCtx, () => db.query("select app.record_ai_usage('policy_extract', $1, '規定', 'model-z', 'succeeded', 1000, 500, 2000, null)", [policyA]));
+  await asCommit(adminCtx, () => db.query("select app.record_ai_usage('policy_transcribe', $1, '規定', 'model-h', 'succeeded', 1000, 900, 2000, null)", [policyA]));
+  expectEq("規定の抽出・書き起こしを種類つきで記録できる",
+    (await db.query("select kind, input_tokens, output_tokens from ai_generations where policy_id = $1 order by kind", [policyA])).rows,
+    [{ kind: "policy_extract", input_tokens: 1000, output_tokens: 500 }, { kind: "policy_transcribe", input_tokens: 1000, output_tokens: 900 }]);
+  expectEq("規定の抽出は教材生成の月の回数に数えない", Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantA])), usedBefore);
+  expectEq("他社の規定の使用量は記録できない", await recUsage(adminCtx, "policy_extract", policyB), true);
+  expectEq("閲覧のみの権限では記録できない", await recUsage({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, "policy_extract", policyA), true);
+  expectEq("教材生成（deck）の種類では記録できない", await recUsage(adminCtx, "deck", policyA), true);
+
+  // 自社の教材を作り、下書き → 承認 → 保護
+  const course = await asCommit(adminCtx, async () =>
+    (await db.query<{ id: string }>("insert into courses (scope, partner_id, tenant_id, slug, title) values ('tenant', $1, $2, 't14-check', '確認') returning id", [partner, tenantA])).rows[0].id);
+  const v1 = await asCommit(adminCtx, async () => {
+    const v = (await db.query<{ id: string }>("insert into course_versions (course_id, version_no, generated_by) values ($1, 1, 'ai') returning id", [course])).rows[0].id;
+    await db.query("insert into slides (course_version_id, position, title) values ($1, 1, '1枚目')", [v]);
+    await db.query("insert into quizzes (course_version_id, position, question, options, answer_index) values ($1, 1, '問', '{a,b}', 0)", [v]);
+    return v;
+  });
+  expectEq("生成結果から作った版を生成履歴に書き込む（1回目）", await asCommit(adminCtx, async () => (await db.query<{ ok: boolean }>("select app.link_ai_generation($1, $2) ok", [g1, v1])).rows[0].ok), true);
+  expectEq("2回目は書き込まれない", await asCommit(adminCtx, async () => (await db.query<{ ok: boolean }>("select app.link_ai_generation($1, $2) ok", [g1, v1])).rows[0].ok), false);
+  await as({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, async () => {
+    expectEq("下書きの版は他社から見えない", await count("select 1 from course_versions where id = $1", [v1]), 0);
+  });
+  await asCommit(adminCtx, async () => {
+    await db.query("update course_versions set status = 'approved', approved_at = now(), approved_by = $2, content_sha256 = repeat('a', 64) where id = $1", [v1, users.adminA]);
+    await db.query("update courses set current_version_id = $1 where id = $2", [v1, course]);
+  });
+  await as(adminCtx, async () => {
+    expectEq("承認した版のスライドを書き換える → 拒否", await rejects("update slides set title = 'x' where course_version_id = $1", [v1]), true);
+    expectEq("承認した版にスライドを足す → 拒否", await rejects("insert into slides (course_version_id, position, title) values ($1, 2, 'x')", [v1]), true);
+    expectEq("承認した版のクイズを消す → 拒否", await rejects("delete from quizzes where course_version_id = $1", [v1]), true);
+    expectEq("承認した版を下書きに戻す → 拒否", await rejects("update course_versions set status = 'draft' where id = $1", [v1]), true);
+    expectEq("承認した版を削除 → 拒否", await rejects("delete from course_versions where id = $1", [v1]), true);
+    expectEq("会社の管理者が「監修済み」にする → 拒否", await rejects("update course_versions set supervision = 'supervised' where id = $1", [v1]), true);
+    expectEq("承認した版を廃止にする → 1行", await affected("update course_versions set status = 'retired' where id = $1", [v1]), 1);
+  });
+  // 標準教材の AI 下書き（運営が登録）は配信できない
+  const stdDraft = await one(`with c as (insert into courses (scope, slug, title) values ('standard', 't14-std', '標準の下書き') returning id)
+                              insert into course_versions (course_id, version_no, generated_by) select id, 1, 'ai' from c returning id v`);
+  await as(adminCtx, async () => {
+    expectEq("AI下書きの標準教材を配信する → 拒否",
+      await rejects("insert into deliveries (partner_id, tenant_id, course_version_id, title, due_on) values ($1, $2, $3, 'x', current_date + 7)", [partner, tenantA, stdDraft]), true);
+    expectEq("標準教材の下書きを会社の管理者が承認する → 0行または拒否",
+      await rejects("update course_versions set status = 'approved', approved_at = now() where id = $1", [stdDraft]) ||
+        (await affected("update course_versions set status = 'approved', approved_at = now() where id = $1", [stdDraft])) === 0, true);
+  });
+  expectEq("運営（所有者）は標準教材を確認済みにできる",
+    await affected("update course_versions set status = 'approved', approved_at = now() where id = $1", [stdDraft]), 1);
+
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);
   process.exit(failures === 0 ? 0 : 1);
