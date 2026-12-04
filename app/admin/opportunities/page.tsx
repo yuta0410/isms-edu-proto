@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { DemoDataBadge, DemoDataNote } from "@/components/demo-data-note";
 import { OemOnly } from "@/components/oem-only";
 import {
   OPPORTUNITIES,
@@ -56,8 +57,7 @@ export default function OpportunitiesPage() {
 }
 
 function PipelineView() {
-  // Prototype: stage changes live in local state. In production this is a
-  // partner-scoped `opportunities` table (and a webhook to n8n / CRM).
+  // デモ用データ（D2）：段階の移動は画面の中だけで、保存しない
   const [items, setItems] = useState<Opportunity[]>(OPPORTUNITIES);
   const [emailFor, setEmailFor] = useState<Opportunity | null>(null);
   const [copied, setCopied] = useState(false);
@@ -97,8 +97,9 @@ function PipelineView() {
     <div className="min-h-screen">
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div>
-          <h1 className="font-heading text-base font-semibold">
+          <h1 className="flex items-center gap-2 font-heading text-base font-semibold">
             提案パイプライン
+            <DemoDataBadge />
           </h1>
           <p className="text-xs text-muted-foreground">
             弱点分析・審査スケジュールから生まれた追加コンサル提案の進捗
@@ -107,6 +108,9 @@ function PipelineView() {
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-6">
+        <DemoDataNote>
+          提案・金額・企業は見本で、実際の契約企業の弱点分析とはつながっていません。段階の移動は保存されず、再読み込みで元に戻ります。
+        </DemoDataNote>
         <StatRow
           items={[
             {

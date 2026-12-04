@@ -42,7 +42,7 @@ async function main() {
     let orgName: string;
     let role: string;
     if (args.tenant) {
-      const t = await tenantBySlug(db, String(args.tenant), String(args.partner ?? "demo"));
+      const t = await tenantBySlug(db, String(args.tenant), args.partner ? String(args.partner) : undefined);
       scope = { partnerId: t.partnerId, tenantId: t.id };
       orgName = t.name;
       role = String(args.role ?? "tenant_owner");

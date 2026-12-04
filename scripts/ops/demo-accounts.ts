@@ -20,7 +20,7 @@ async function main() {
       const scope =
         a.scope.type === "partner"
           ? { partnerId: await partnerIdBySlug(db, a.scope.partnerSlug), tenantId: null }
-          : await tenantBySlug(db, a.scope.tenantSlug).then((t) => ({ partnerId: t.partnerId, tenantId: t.id }));
+          : await tenantBySlug(db, a.scope.tenantSlug, "demo").then((t) => ({ partnerId: t.partnerId, tenantId: t.id }));
       await upsertMembership(db, user.id, scope, a.role);
       console.log(`  ${user.created ? "作成" : "更新"}：${a.email}（${a.role}）`);
     }

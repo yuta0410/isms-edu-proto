@@ -31,7 +31,22 @@ export function maskAddress(address: string): string {
   return `${local.slice(0, 2)}***@${domain ?? ""}`;
 }
 
+/**
+ * 送らない宛先：架空のアドレス用に予約されたドメイン（RFC 2606・6761）。
+ * デモ用パートナーのシード（〜.example）や確認用アカウント（example.com）に誤って送らないための安全装置（T22）。
+ */
+const RESERVED_DOMAIN = /(^|\.)(example|test|invalid|localhost)$|(^|\.)example\.(com|net|org)$/i;
+export function isReservedAddress(address: string): boolean {
+  const domain = address.split("@")[1]?.trim().toLowerCase() ?? "";
+  return !domain || RESERVED_DOMAIN.test(domain);
+}
+export const RESERVED_ADDRESS_ERROR = "架空のアドレス用のドメインのため送信しません";
+
 export async function sendMail(msg: MailMessage, env: NodeJS.ProcessEnv = process.env): Promise<MailResult> {
+  if (isReservedAddress(msg.to)) {
+    console.info(`[mail] ${RESERVED_ADDRESS_ERROR}：to=${maskAddress(msg.to)} subject=${msg.subject}`);
+    return { id: null };
+  }
   const key = env.RESEND_API_KEY;
   if (!key) {
     console.info(`[mail] RESEND_API_KEY 未設定のため送信せずログに出力：to=${maskAddress(msg.to)} subject=${msg.subject}\n${msg.text}`);
@@ -62,6 +77,19 @@ export type BatchResult = { ok: true; id: string | null } | { ok: false; error: 
  * 結果は msgs と同じ順番で返す。一括送信は1通でも不正があると、その回の全体が失敗する。
  */
 export async function sendMailBatch(msgs: MailMessage[], env: NodeJS.ProcessEnv = process.env): Promise<BatchResult[]> {
+  // 架空のアドレス用のドメインは送らず「失敗」として返す（送信履歴に理由が残る）。残りだけを送り、元の順番に戻す
+  const sendable = msgs.flatMap((m, i) => (isReservedAddress(m.to) ? [] : [i]));
+  if (sendable.length < msgs.length) {
+    const sent = await sendDeliverable(sendable.map((i) => msgs[i]), env);
+    const out: BatchResult[] = msgs.map(() => ({ ok: false, error: RESERVED_ADDRESS_ERROR }));
+    sendable.forEach((i, k) => (out[i] = sent[k]));
+    return out;
+  }
+  return sendDeliverable(msgs, env);
+}
+
+async function sendDeliverable(msgs: MailMessage[], env: NodeJS.ProcessEnv): Promise<BatchResult[]> {
+  if (msgs.length === 0) return [];
   const key = env.RESEND_API_KEY;
   if (!key) {
     for (const m of msgs) {

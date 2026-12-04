@@ -49,11 +49,11 @@ import { Switch } from "@/components/ui/switch";
 import { archivePolicyAction, setPolicySharedAction } from "@/app/admin/materials/actions";
 import { PolicyReviewDialog } from "@/components/admin/policy-review-dialog";
 import type { PolicyListItem, PolicyStatus } from "@/lib/dal/policies";
+import { DemoDataBadge } from "@/components/demo-data-note";
 import type { Material, MaterialFormat } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-// Seed data — client-provided documents already ingested into the AI knowledge
-// base. In production: supabase.from("materials").select(...).
+// デモ用データ（OEM の一般参考資料）。AI の学習・教材生成への反映は未実装で、何も保存しない
 const INITIAL_MATERIALS: Material[] = [
   {
     id: "m1",
@@ -115,7 +115,6 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
   // --- General reference materials (existing) ---
   const [materials, setMaterials] = useState<Material[]>(INITIAL_MATERIALS);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // --- 社内規定（見てよい規定だけが RLS で渡ってくる。会社：自社の規定、OEM：共有された規定） ---
@@ -164,31 +163,25 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
       alert("アップロードするファイルを選択してください。");
       return;
     }
-    setUploading(true);
-    // Prototype: simulate ingestion + embedding latency, then append a row.
-    setTimeout(() => {
-      const newMaterial: Material = {
+    // デモ用データ：一覧に足すだけ（ファイルは送らず、保存も AI の学習もしない。待ち時間の演出もしない）
+    setMaterials((prev) => [
+      {
         id: `m${Date.now()}`,
         name: selectedFile.name,
         format: formatFromName(selectedFile.name),
         uploaded_at: nowStamp(),
         status: "learned",
-      };
-      setMaterials((prev) => [newMaterial, ...prev]);
-      setUploading(false);
-      setSelectedFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      alert(
-        `✅ 「${newMaterial.name}」をアップロードしました。\n` +
-          `AIへの学習（ベクトル化）が完了し、スライド生成時に参照されます。`
-      );
-    }, 1400);
+      },
+      ...prev,
+    ]);
+    setSelectedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   function handleDelete(id: string) {
     const target = materials.find((m) => m.id === id);
     if (!target) return;
-    if (!confirm(`「${target.name}」を学習データから削除しますか？`)) return;
+    if (!confirm(`「${target.name}」を一覧から外しますか？（デモ用データのため、再読み込みで元に戻ります）`)) return;
     setMaterials((prev) => prev.filter((m) => m.id !== id));
   }
 
@@ -244,10 +237,10 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
                 <CardTitle className="flex items-center gap-2">
                   <UploadCloud className="size-5 text-primary" />
                   参考資料のアップロード
+                  <DemoDataBadge />
                 </CardTitle>
                 <CardDescription>
-                  PPTX / PDF
-                  などの資料を登録すると、AIが内容を学習し、スライド生成時の参照元（RAG）として利用します。
+                  デモ用の画面です。選んだファイルは送信・保存されず、AI の学習や教材生成にも使われません（一覧に表示するだけで、再読み込みで消えます）。
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -259,28 +252,18 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
                     onChange={(e) =>
                       setSelectedFile(e.target.files?.[0] ?? null)
                     }
-                    disabled={uploading}
                     className="block w-full text-sm text-muted-foreground file:mr-4 file:cursor-pointer file:rounded-lg file:border file:border-input file:bg-muted file:px-4 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/70 disabled:opacity-50"
                   />
                   <Button
                     onClick={handleUpload}
-                    disabled={uploading || !selectedFile}
+                    disabled={!selectedFile}
                     className="shrink-0 gap-2"
                   >
-                    {uploading ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        AI学習中...
-                      </>
-                    ) : (
-                      <>
-                        <UploadCloud className="size-4" />
-                        アップロード
-                      </>
-                    )}
+                    <UploadCloud className="size-4" />
+                    一覧に追加（デモ）
                   </Button>
                 </div>
-                {selectedFile && !uploading && (
+                {selectedFile && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     選択中：
                     <span className="font-medium text-foreground">
@@ -301,7 +284,7 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
                   </Badge>
                 </CardTitle>
                 <CardDescription>
-                  現在AIが学習している資料の一覧です。スライド生成時に自動で参照されます。
+                  見本の一覧です。教材生成で参照されるのは、公開資料（IPA など）の出典と各社の社内規定です。
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -333,10 +316,7 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
                             {m.uploaded_at}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="success">
-                              <CheckCircle2 className="size-3" />
-                              AI学習完了
-                            </Badge>
+                            <Badge variant="muted">見本</Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
@@ -632,7 +612,7 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div>
           <h1 className="font-heading text-base font-semibold">
-            {isOem ? "ナレッジ・規定管理（AI学習用）" : "社内規定"}
+            {isOem ? "ナレッジ・規定管理" : "社内規定"}
           </h1>
           <p className="text-xs text-muted-foreground">
             {isOem

@@ -16,6 +16,7 @@
     "db:test:rls": "tsx scripts/db/test-rls.ts",
     "mail:test": "tsx scripts/mail/send-test.ts",
     "ops:demo-accounts": "tsx scripts/ops/demo-accounts.ts",
+    "ops:partner:create": "tsx scripts/ops/create-partner.ts",
     "ops:tenant:create": "tsx scripts/ops/create-tenant.ts",
     "ops:invite": "tsx scripts/ops/invite-admin.ts",
     "ops:remind": "tsx scripts/ops/run-reminders.ts",

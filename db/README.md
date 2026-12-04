@@ -59,10 +59,18 @@ npm run db:check
 
 | コマンド | 内容 |
 | --- | --- |
-| `npm run ops:tenant:create -- --slug acme --name "株式会社アクメ"` | 契約企業を登録 |
-| `npm run ops:invite -- --tenant acme --email <アドレス> --name "<氏名>"` | 管理者を招待（所属を登録し、72時間有効の初回パスワード設定リンクをメールで送る。`--no-send` で送らない） |
+| `npm run ops:partner:create -- --slug <slug> --name "<会社名>" --brand "<サービスの表示名>"` | 本番のパートナー（OEM 事業者、`is_demo = false`）を登録。slug `demo` は使えない |
+| `npm run ops:tenant:create -- --partner <slug> --slug acme --name "株式会社アクメ"` | 契約企業を登録。`--partner` は必須（モニター企業は本番のパートナー、営業デモ・確認用はデモ用パートナー `demo`） |
+| `npm run ops:invite -- [--partner <slug>] --tenant acme --email <アドレス> --name "<氏名>"` | 管理者を招待（所属を登録し、72時間有効の初回パスワード設定リンクをメールで送る。`--no-send` で送らない）。同じ slug の会社が複数のパートナーにあるときは `--partner` が必要 |
 | `npm run ops:demo-accounts` | デモ用アカウント3件を作成・パスワードを合わせ直す（`DEMO_ACCOUNT_PASSWORD`） |
 | `npm run mail:test -- <アドレス>` | 送信テスト |
+
+### テスト用データとモニター企業のデータの分け方（T22）
+
+- **デモ用パートナー `demo`**（`is_demo = true`）：営業デモの3社（`db/seed.sql`）と確認用の会社（`test-check`）。開発用・Preview の DB にだけ置く
+- **本番のパートナー**（`ops:partner:create` で作る）：モニター企業。本番 DB にはデモ用パートナーを入れない（`npm run db:seed` を本番 DB に実行しない）
+- パートナーが違えば、OEM の画面・集計・RLS はすべて別になる（OEM 担当者は自分のパートナーの会社しか見えない）
+- 架空のアドレス用のドメイン（`.example`・`.test`・`.invalid`・`.localhost`・`example.com/net/org`）には、メール送信の処理がどの経路でも送らない（`lib/email/send.ts`。一括送信では「失敗」として送信履歴に理由が残る）
 
 認証とメールの環境変数：`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`RESEND_API_KEY`、`MAIL_FROM_ADDRESS`、`MAIL_FROM_NAME`、`NEXT_PUBLIC_DEMO_MODE`（`true` のときだけデモ用ボタンを表示。ビルド時に決まる）、`DEMO_ACCOUNT_PASSWORD`、招待リンクの URL は `APP_BASE_URL`（なければ `BETTER_AUTH_URL`）。
 

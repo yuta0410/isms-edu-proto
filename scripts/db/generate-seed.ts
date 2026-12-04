@@ -528,6 +528,12 @@ emit(
     ),
   ),
 );
+// 問題の分野（T16 の弱点分析用）。constants/courses.ts はデモの元データのまま変えず、ここで付ける
+const SEED_QUIZ_CATEGORY: Record<string, string[]> = {
+  "password-mfa": ["password", "password"],
+  "personal-info": ["personal_info", "personal_info"],
+  phishing: ["phishing", "malware"],
+};
 emit(
   insert(
     "public.quizzes",
@@ -540,6 +546,7 @@ emit(
         options: q.options,
         answer_index: q.answer_index,
         explanation: q.explanation ?? null,
+        category: SEED_QUIZ_CATEGORY[c.id]?.[i] ?? null,
       })),
     ),
   ),

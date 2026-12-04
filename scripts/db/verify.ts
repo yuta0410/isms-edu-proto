@@ -42,7 +42,9 @@ async function main() {
     select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r'
        and (not c.relrowsecurity or not c.relforcerowsecurity
-            or not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname))`);
+            or (not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)
+                -- ポリシーがなくても、アプリ（app_user）に権限を与えていない表は関数経由でしか触れないので漏れではない
+                and has_table_privilege('app_user', c.oid, 'select, insert, update, delete')))`);
   console.log("■ RLS の設定漏れ（有効化・FORCE・ポリシー）");
   console.log(loose.rows.length ? `  あり：${loose.rows.map((r) => r.relname).join(", ")}` : "  なし");
   const tenants = (await owner.query<{ id: string; slug: string; partner_id: string }>(

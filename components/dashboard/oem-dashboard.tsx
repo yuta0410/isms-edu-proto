@@ -280,8 +280,7 @@ ${ws.partner.name}`
                 </div>
                 <div className="flex items-center justify-end gap-2">
                   <span className="mr-auto text-xs text-muted-foreground">
-                    ※
-                    プロトタイプ：本文はコピーして任意のメールソフトに貼り付けできます。
+                    本文をコピーして、お使いのメールソフトに貼り付けてください（この画面からは送信しません）。
                   </span>
                   <Link href="/admin/opportunities">
                     <Button variant="ghost" size="sm" className="gap-2">

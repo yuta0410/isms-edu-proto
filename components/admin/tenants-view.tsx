@@ -85,7 +85,7 @@ function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
             </p>
           </div>
         </div>
-        {/* ダミー：テナント開設ウィザードは未実装 */}
+        {/* 画面からの開設は未実装（運営スクリプトで開設する） */}
         <Button size="sm" className="gap-2" onClick={() => setNotice(true)}>
           <Plus className="size-3.5" />
           新規テナント開設
@@ -97,8 +97,10 @@ function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
           <div className="mb-6 flex items-center gap-4 rounded-lg border bg-card px-4 py-4 text-sm duration-200 animate-in fade-in">
             <Plus className="size-4 text-primary" />
             <span className="flex-1">
-              テナント開設ウィザード（企業情報 → プラン →
-              管理者招待）はプロトタイプでは未実装です。
+              画面からの開設はまだできません。新しい会社の開設と管理者の招待は、運営が
+              <code className="mx-1 text-xs">npm run ops:tenant:create</code>・
+              <code className="mx-1 text-xs">npm run ops:invite</code>
+              で行います。
             </span>
             <button
               type="button"
