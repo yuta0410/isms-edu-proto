@@ -191,7 +191,7 @@
       "id": "slide-1",
       "kind": "lesson",
       "chapter": 2,
-      "layout": "bullets",
+      "layout": "visual",
       "props": {
         "heading": "個人情報に関する主なリスク",
         "items": [
@@ -200,7 +200,7 @@
           "委託先・サプライチェーン経由での情報流出"
         ],
         "chapter_label": "2 / 3",
-        "visual": null
+        "visual": "leak_routes"
       },
       "segments": [
         {

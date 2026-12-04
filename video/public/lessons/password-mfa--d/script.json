@@ -184,7 +184,7 @@
       "id": "slide-1",
       "kind": "lesson",
       "chapter": 2,
-      "layout": "bullets",
+      "layout": "visual",
       "props": {
         "heading": "強固なパスワードの条件",
         "items": [
@@ -193,7 +193,7 @@
           "パスワードマネージャーで安全に生成・保管する"
         ],
         "chapter_label": "2 / 3",
-        "visual": null
+        "visual": "password_strength"
       },
       "segments": [
         {
@@ -268,7 +268,7 @@
       "id": "slide-2",
       "kind": "lesson",
       "chapter": 3,
-      "layout": "bullets",
+      "layout": "visual",
       "props": {
         "heading": "多要素認証（MFA）で守りを固める",
         "items": [
@@ -277,7 +277,7 @@
           "重要なアカウントから優先的にMFAを有効化する"
         ],
         "chapter_label": "3 / 3",
-        "visual": null
+        "visual": "mfa_flow"
       },
       "segments": [
         {

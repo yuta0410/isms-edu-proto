@@ -7,6 +7,7 @@ import type React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import type { PolicyEmphasis, SlideLayout } from "../types.ts";
 import { FONT, FRAME, THEME } from "../theme.ts";
+import { VH, VISUALS, VW } from "../visuals/Visuals.tsx";
 
 /** 場面の中での時間の情報（フレームは場面の先頭から） */
 export type SceneTiming = {
@@ -753,6 +754,61 @@ const Credits: React.FC<PartProps> = ({ props, timing }) => {
   );
 };
 
+// ---------- 9. 図解つき（左に箇条書き、右に図。V05） ----------
+const Visual: React.FC<PartProps> = ({ props, timing }) => {
+  const items = strs(props.items);
+  const Fig = VISUALS[str(props.visual)];
+  if (!Fig) throw new Error(`未登録の図解: ${str(props.visual)}`);
+  const withRule = timing.emphasisAt != null && timing.emphasis.length > 0;
+  const frame = useCurrentFrame();
+  // 当社ルールを出すときは、図を薄くして下に重ねる
+  const dim = withRule
+    ? interpolate(frame, [timing.emphasisAt!, timing.emphasisAt! + 12], [1, 0.25], clamp)
+    : 1;
+  return (
+    <>
+      <Heading text={str(props.heading)} label={chapterLabel(props)} />
+      <div
+        style={{
+          position: "absolute",
+          left: FRAME.padX,
+          width: 1920 - FRAME.padX * 2 - VW - 40,
+          top: FRAME.contentTop + 20,
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+        }}
+      >
+        {items.map((t, i) => (
+          <VisualRow key={i} i={i} text={t} timing={timing} />
+        ))}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          right: FRAME.padX,
+          top: FRAME.contentTop + 10,
+          width: VW,
+          height: VH,
+          opacity: dim,
+        }}
+      >
+        <Fig t={timing} labels={items} />
+      </div>
+      <Rules timing={timing} />
+    </>
+  );
+};
+const VisualRow: React.FC<{ i: number; text: string; timing: SceneTiming }> = ({
+  i,
+  text,
+  timing,
+}) => {
+  const p = useAppear(cueOf(timing, i));
+  const active = useActive(timing, i);
+  return <ItemRow mark={i + 1} text={text} p={p} active={active} size={30} />;
+};
+
 // ---------- 登録表 ----------
 export const SLIDE_PARTS: Record<SlideLayout, React.FC<PartProps>> = {
   title: Title,
@@ -763,6 +819,7 @@ export const SLIDE_PARTS: Record<SlideLayout, React.FC<PartProps>> = {
   summary: Summary,
   cta: Cta,
   credits: Credits,
+  visual: Visual,
 };
 
 /** 全面の色を持つ場面（表紙・クレジット）。下の帯や字幕の見せ方を変える */

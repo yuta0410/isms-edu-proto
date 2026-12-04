@@ -47,6 +47,7 @@ npm install
 | `src/types.ts` | 動画台本・タイムラインの型 |
 | `src/script/` | 教材 → 動画台本の変換（`buildScript.ts`）、タイムラインと字幕（`timeline.ts`） |
 | `src/slides/Slides.tsx` | スライド部品（表紙・目次・箇条書き・流れ・比較・まとめ・案内・クレジット） |
+| `src/visuals/Visuals.tsx` | 図解部品（不審メールの見本・パスワードの強さ・多要素認証の流れ・情報漏えいの経路・インシデント報告の流れ） |
 | `src/captions/Captions.tsx` | 字幕 |
 | `src/compositions/Lesson.tsx` | 研修動画のコンポジション |
 | `src/theme.ts` | 配色・フォント・画面の割り付け（ブランド色は本線の T17 で決まったら差し替える） |
@@ -54,6 +55,6 @@ npm install
 | `data/voice.json` | 声の設定 |
 | `data/reading-dict.json` | 読み間違いを直す辞書 |
 | `formats/training.json` | 16:9 の設定（大きさ・fps・間の長さ・分割書き出しのコマ数） |
-| `data/layout-overrides.json` | スライドごとの見せ方の上書き（任意） |
+| `data/layout-overrides.json` | スライドごとの見せ方と図解の指定（例：phishing の2枚目 → `phishing_mail`）。本線の `Slide` に `layout`・`visual` が入るまでの代わり |
 | `licenses/` | 使っているライブラリ・フォント・音声のライセンスの記録 |
 | `docs/types-proposal.md` | 本線の `lib/types.ts` への追加の提案 |

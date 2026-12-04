@@ -28,8 +28,9 @@ export type FormatConfig = {
   render_chunk_frames: number;
 };
 
-/** 教材ごと・スライドごとの見せ方の上書き（data/layout-overrides.json）。lib/types.ts に layout が入るまでの代わり */
-export type LayoutOverrides = Record<string, Record<string, SlideLayout>>;
+/** 教材ごと・スライドごとの見せ方と図解の指定（data/layout-overrides.json）。lib/types.ts に layout・visual が入るまでの代わり */
+export type SlideOverride = { layout?: SlideLayout; visual?: string };
+export type LayoutOverrides = Record<string, Record<string, SlideOverride>>;
 
 const ORDINALS = ["一つ目", "二つ目", "三つ目", "四つ目", "五つ目", "六つ目", "七つ目", "八つ目"];
 const KANSUJI = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
@@ -210,7 +211,11 @@ export const buildLessonScript = (opts: {
   slides.forEach((s, i) => {
     const chapter = i + 1;
     chapters.push({ index: chapter, title: s.title });
-    const layout = opts.overrides?.[course.id]?.[String(i)] ?? inferLayout(s);
+    const ov = opts.overrides?.[course.id]?.[String(i)];
+    const visual = ov?.visual ?? s.visual ?? null;
+    const layout: SlideLayout = ov?.layout ?? (visual ? "visual" : inferLayout(s));
+    // 手順の内容なら「まず・次に・そして」で読む（図解で見せる場合も）
+    const sequential = layout === "flow" || inferLayout(s) === "flow";
     const emphasis = rules[i];
     const segments: NarrationSegment[] = [
       seg(
@@ -223,7 +228,7 @@ export const buildLessonScript = (opts: {
         seg(
           `s${i}-b${k}`,
           b,
-          `${k === 0 ? (layout === "flow" ? "まず、" : "ポイントの一つ目、") : layout === "flow" ? (k === s.bullets.length - 1 ? "そして、" : "次に、") : `${ordinal(k)}、`}${bulletToSpeech(b)}`,
+          `${k === 0 ? (sequential ? "まず、" : "ポイントの一つ目、") : sequential ? (k === s.bullets.length - 1 ? "そして、" : "次に、") : `${ordinal(k)}、`}${bulletToSpeech(b)}`,
           k,
         ),
       ),
@@ -247,7 +252,7 @@ export const buildLessonScript = (opts: {
         heading: s.title,
         items: s.bullets,
         chapter_label: `${chapter} / ${slides.length}`,
-        visual: s.visual ?? null,
+        visual,
       },
       segments,
       emphasis,

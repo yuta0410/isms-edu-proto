@@ -42,7 +42,7 @@ export type SourcePolicy = {
 /**
  * スライド部品の種類（画面の組み方）。src/slides/Slides.tsx の SLIDE_PARTS と対応する
  * - title：表紙／ agenda：目次／ bullets：箇条書き／ flow：手順の流れ
- * - compare：2つを比べる／ summary：まとめ／ cta：確認テストへの案内／ credits：クレジット
+ * - compare：2つを比べる／ visual：左に箇条書き・右に図解（src/visuals/Visuals.tsx）／ summary：まとめ／ cta：確認テストへの案内／ credits：クレジット
  */
 export type SlideLayout =
   | "title"
@@ -50,6 +50,7 @@ export type SlideLayout =
   | "bullets"
   | "flow"
   | "compare"
+  | "visual"
   | "summary"
   | "cta"
   | "credits";

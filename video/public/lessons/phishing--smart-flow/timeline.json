@@ -184,7 +184,7 @@
         "id": "slide-1",
         "kind": "lesson",
         "chapter": 2,
-        "layout": "bullets",
+        "layout": "visual",
         "props": {
           "heading": "怪しいメールを見分けるポイント",
           "items": [
@@ -193,7 +193,7 @@
             "リンクURLや添付ファイルの拡張子をクリック前に確認する"
           ],
           "chapter_label": "2 / 3",
-          "visual": null
+          "visual": "phishing_mail"
         },
         "segments": [
           {
@@ -246,7 +246,7 @@
         "id": "slide-2",
         "kind": "lesson",
         "chapter": 3,
-        "layout": "flow",
+        "layout": "visual",
         "props": {
           "heading": "開いてしまったときの初動対応",
           "items": [
@@ -255,7 +255,7 @@
             "隠さず迅速に報告することが被害拡大を防ぐ鍵"
           ],
           "chapter_label": "3 / 3",
-          "visual": null
+          "visual": "incident_report"
         },
         "segments": [
           {

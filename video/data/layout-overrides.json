@@ -1,0 +1,13 @@
+{
+  "phishing": {
+    "1": { "visual": "phishing_mail" },
+    "2": { "visual": "incident_report" }
+  },
+  "password-mfa": {
+    "1": { "visual": "password_strength" },
+    "2": { "visual": "mfa_flow" }
+  },
+  "personal-info": {
+    "1": { "visual": "leak_routes" }
+  }
+}
