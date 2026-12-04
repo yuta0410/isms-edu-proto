@@ -24,17 +24,3 @@ export function scopeByTenant<T>(
 ): T[] {
   return ws.isOem ? [...rows] : rows.filter((r) => tenantOf(r) === ws.tenantId);
 }
-
-/**
- * 外部から渡されたテナントID（URL パラメータ等）を解決する。
- * テナントモードでは入力を無視して常に自社に固定する。
- */
-export function resolveTenantId(
-  ws: Workspace,
-  requested: string | null,
-): string {
-  if (!ws.isOem) return ws.tenantId;
-  return requested && TENANT_DIRECTORY.some((t) => t.id === requested)
-    ? requested
-    : TENANT_DIRECTORY[0].id;
-}

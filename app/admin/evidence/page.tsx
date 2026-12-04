@@ -1,14 +1,11 @@
 "use client";
 
-import { Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import {
   Printer,
   ChevronLeft,
   ShieldCheck,
   Stamp,
-  Loader2,
   Timer,
   History,
   QrCode,
@@ -18,8 +15,8 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { getEvidenceReport, MATERIAL_REVISIONS } from "@/constants/evidence";
-import { resolveTenantId } from "@/lib/scope";
-import { useWorkspace } from "@/lib/workspace";
+import { TenantOnly } from "@/components/tenant-only";
+import { useTenantWorkspace } from "@/lib/workspace";
 
 function formatJpDate(d: Date): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
@@ -53,25 +50,22 @@ function dummySha256(input: string): string {
   return out;
 }
 
+/**
+ * 審査用の証跡（受講証明・実施報告）。会社の管理者が自社の分だけを出力する。
+ * URL の ?corp= による会社の切り替えは廃止（T04）。OEM は受講者個人の記録を見ないため使えない
+ * （審査で必要な場合は後日「監査対応モード」で対応）。内容の実データ化は T15。
+ */
 export default function EvidencePage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-          <Loader2 className="size-6 animate-spin" />
-        </div>
-      }
-    >
+    <TenantOnly message="証跡には受講者の氏名が含まれるため、各社の管理者が出力します。">
       <EvidenceReportView />
-    </Suspense>
+    </TenantOnly>
   );
 }
 
 function EvidenceReportView() {
-  const ws = useWorkspace();
-  // Tenant mode ignores ?corp= entirely and always renders the own company,
-  // so rewriting the URL can never surface another tenant's evidence.
-  const corp = resolveTenantId(ws, useSearchParams().get("corp"));
+  const ws = useTenantWorkspace();
+  const corp = ws.tenantId;
   const report = getEvidenceReport(corp);
 
   const total = report.learners.length;

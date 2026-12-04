@@ -6,7 +6,9 @@
  *
  * --no-send  メールを送らない（リンクは表示しない。登録とトークン作成だけ）
  * リンクの有効期限は72時間。送り直すときは同じコマンドをもう一度実行する。
- * リンク先は APP_BASE_URL（なければ BETTER_AUTH_URL）。
+ * リンク先は APP_BASE_URL（なければ BETTER_AUTH_URL → localhost）。Preview の利用者を招待するときは
+ *   APP_BASE_URL=https://<Preview の URL> npm run ops:invite -- ...
+ * のように送り先の環境の URL を指定する。
  */
 import { maskAddress, sendMail } from "@/lib/email/send";
 import { invitationMail } from "@/lib/email/templates";
@@ -63,7 +65,9 @@ async function main() {
       console.log("メールは送っていません（--no-send）");
       return;
     }
-    const url = `${appBaseUrl()}/reset-password?token=${token}`;
+    const base = appBaseUrl();
+    if (base.startsWith("http://localhost")) console.log("注意：リンク先が localhost です（Preview・本番の利用者には APP_BASE_URL を指定）");
+    const url = `${base}/reset-password?token=${token}`;
     const { id } = await sendMail(
       invitationMail(email, { tenantName: orgName, inviterLabel: "ISMS教育ツール 運営事務局", url, expiresHours: EXPIRES_HOURS }),
     );

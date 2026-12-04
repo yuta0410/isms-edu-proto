@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Sparkles,
-  FileCheck2,
   Lightbulb,
   Mail,
   Copy,
@@ -105,12 +104,6 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
               </option>
             ))}
           </select>
-          <Link href={`/admin/evidence?corp=${corp}`} target="_blank">
-            <Button size="sm" className="gap-2">
-              <FileCheck2 className="size-3.5" />
-              審査用 証跡PDF出力
-            </Button>
-          </Link>
         </div>
       </header>
 

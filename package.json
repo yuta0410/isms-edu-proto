@@ -17,7 +17,8 @@
     "mail:test": "tsx scripts/mail/send-test.ts",
     "ops:demo-accounts": "tsx scripts/ops/demo-accounts.ts",
     "ops:tenant:create": "tsx scripts/ops/create-tenant.ts",
-    "ops:invite": "tsx scripts/ops/invite-admin.ts"
+    "ops:invite": "tsx scripts/ops/invite-admin.ts",
+    "check:app-url": "tsx scripts/check-app-url.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.29",

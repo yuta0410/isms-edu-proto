@@ -31,9 +31,8 @@ export function readArgs(argv = process.argv.slice(2)): Record<string, string | 
   return out;
 }
 
-export function appBaseUrl(): string {
-  return (process.env.APP_BASE_URL || process.env.BETTER_AUTH_URL || "http://localhost:3000").replace(/\/$/, "");
-}
+/** 招待リンクの URL。運営が手元で実行するため、送り先の環境に合わせて APP_BASE_URL を指定する */
+export { appBaseUrl } from "@/lib/app-url";
 
 /** メールアドレスでユーザーを探し、なければ作る（メールは確認済み扱い：招待で本人に届くため） */
 export async function ensureUser(db: Client, email: string, name: string): Promise<{ id: string; created: boolean }> {
