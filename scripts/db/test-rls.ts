@@ -31,7 +31,7 @@ function expectEq(label: string, actual: unknown, expected: unknown) {
 const TENANT_TABLES = [
   "memberships", "members", "groups", "group_members", "courses", "course_versions", "slides",
   "quizzes", "policies", "policy_rules", "deliveries", "delivery_targets", "enrollments",
-  "learning_events", "evidence_reports", "audit_events",
+  "learning_events", "evidence_reports", "audit_events", "mail_logs",
 ];
 
 type Ctx = { userId?: string; partnerId?: string; tenantId?: string; memberId?: string };
@@ -307,11 +307,71 @@ async function main() {
   await db.query("update members set email = 'learner-a@t06.example' where id = $1", [learnerA]);
   const byEmail = (email: string) =>
     asCommit({}, async () => (await db.query<{ tenant_name: string }>(
-      "select * from app.issue_learner_links_by_email($1, $2)", [email, [hash(), hash()]])).rows);
+      "select * from app.issue_learner_links_by_email($1, $2, 100)", [email, [hash(), hash()]])).rows);
   expectEq("メールアドレスで再発行（大文字でも一致）", (await byEmail(" Learner-A@T06.example ")).length, 1);
   expectEq("2分以内の再依頼は発行しない", (await byEmail("learner-a@t06.example")).length, 0);
   expectEq("登録のないアドレス → 0件", (await byEmail("nobody@t06.example")).length, 0);
   expectEq("文脈なしでは表を直接読めない", await as({}, () => rejects("select * from learner_link_tokens")), true);
+
+  // ---------------------------------------------------------------------------
+  console.log("■ メールの送信履歴・1日の上限・自動リマインド（T07）");
+  const memberA2 = await one("select id v from members where tenant_id = $1 and id <> $2 and status <> 'inactive' limit 1", [tenantA, learnerA]);
+  await db.query("update members set email = 'learner-a2@t07.example' where id = $1", [memberA2]);
+  const insLog = (status: string) =>
+    rejects("insert into mail_logs (partner_id, tenant_id, member_id, kind, to_address, status) values ($1, $2, $3, 'manual_reminder', 'x@t07.example', $4)",
+      [partner, tenantA, memberA2, status]);
+  expectEq("A社の管理者が自社の送信履歴を追加 → 成功", await asCommit(adminCtxA, () => insLog("sent")), false);
+  expectEq("閲覧のみの管理者が追加 → 拒否",
+    await as({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, () => insLog("sent")), true);
+  expectEq("B社の管理者から A社の送信履歴 → 0件",
+    await as({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, () => count("select 1 from mail_logs")), 0);
+  expectEq("OEM から送信履歴 → 0件（受講者個人の行）",
+    await as({ userId: users.oem, partnerId: partner }, () => count("select 1 from mail_logs")), 0);
+  expectEq("送信履歴の書き換え → 拒否", await as(adminCtxA, () => rejects("update mail_logs set status = 'failed'")), true);
+  await db.exec("begin");
+  expectEq("所有者でも送信履歴は削除できない", await rejects("delete from mail_logs"), true);
+  await db.exec("rollback");
+  const sentToday = () => as({}, () => one<number>("select app.mail_sent_today() v"));
+  const before = await sentToday();
+  expectEq("今日の送信数は全社の合計で数える（ログイン前でも数だけ分かる）", before >= 2, true); // T06 の再発行1通＋上の1通
+
+  expectEq("上限に達していれば再発行のリンクを出さない",
+    await asCommit({}, async () => (await db.query("select * from app.issue_learner_links_by_email($1, $2, $3)",
+      ["learner-a2@t07.example", [hash()], before])).rows.length), 0);
+  expectEq("上限で送れなかったことを履歴に残す",
+    await one("select count(*)::int v from mail_logs where member_id = $1 and status = 'skipped_quota'", [memberA2]), 1);
+
+  // 自動リマインド：A社の配信を「期限2日後・3日前に配信済み」にして、learnerA（未修了）と memberA2 を対象にする
+  const remindDelivery = ownDeliveryA;
+  await db.query("update enrollments set status = 'not_started', completed_at = null where delivery_id = $1 and member_id = $2",
+    [remindDelivery, learnerA]);
+  await db.query(`update deliveries set due_on = (now() at time zone 'Asia/Tokyo')::date + 2, auto_remind = true, status = 'active',
+                   distributed_at = now() - interval '3 days' where id = $1`, [remindDelivery]);
+  await db.query(`insert into enrollments (partner_id, tenant_id, delivery_id, member_id) values ($1, $2, $3, $4)
+                  on conflict (delivery_id, member_id) do update set status = 'not_started', completed_at = null`,
+    [partner, tenantA, remindDelivery, memberA2]);
+  const prepare = (limit: number) =>
+    asCommit({}, async () => (await db.query<{ token_hash: string; member_id: string; delivery_id: string }>(
+      "select * from app.prepare_auto_reminders($1, $2)", [limit, Array.from({ length: 50 }, hash)])).rows
+      .filter((r) => r.delivery_id === remindDelivery));
+  const limitNow = (await sentToday()) + 1; // 残り1通だけ
+  const firstRun = await prepare(limitNow);
+  expectEq("残り枠の分だけリマインドする（1通）", firstRun.length, 1);
+  expectEq("枠を超えた分は skipped_quota を記録",
+    Number(await one("select count(*)::int v from mail_logs where delivery_id = $1 and kind = 'auto_reminder' and status = 'skipped_quota'", [remindDelivery])) >= 1, true);
+  const rec = await asCommit({}, () => one<number>("select app.record_auto_reminder_results($1) v",
+    [JSON.stringify([...firstRun.map((r) => ({ token_hash: r.token_hash, status: "sent", provider_id: "test" })),
+                     { token_hash: hash(), status: "sent" }])]));
+  expectEq("送信結果の記録（発行していないリンクの行は無視）", rec, 1);
+  const secondRun = await prepare(1000);
+  expectEq("送った人には2回目を送らない（ほかの未修了者には送る）",
+    [secondRun.length > 0, secondRun.some((r) => r.member_id === firstRun[0].member_id)], [true, false]);
+  await asCommit({}, () => db.query("select app.record_auto_reminder_results($1)",
+    [JSON.stringify(secondRun.map((r) => ({ token_hash: r.token_hash, status: "sent" })))]));
+  expectEq("全員に送った後は対象なし", (await prepare(1000)).length, 0);
+  await db.query("update enrollments set status = 'not_started', completed_at = null where delivery_id = $1 and member_id = $2", [remindDelivery, learnerA]);
+  await db.query(`update deliveries set distributed_at = now() where id = $1`, [remindDelivery]);
+  expectEq("配信した翌日までは送らない", (await prepare(1000)).length, 0);
 
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);

@@ -81,3 +81,42 @@ export function learnerLinkMail(
     html: layout(lines, { label: "受講画面を開く", url: opts.url }),
   };
 }
+
+/** 配信の案内（受講者ごとの受講リンク付き） */
+export function deliveryMail(
+  to: string,
+  opts: { memberName: string; tenantName: string; title: string; dueOn: string; url: string },
+): MailMessage {
+  const lines = [
+    `${opts.memberName} 様`,
+    `${opts.tenantName} から、情報セキュリティ教育「${opts.title}」の受講のお願いです。`,
+    `受講期限：${opts.dueOn}`,
+    "次のリンクを開き、「受講を始める」を押してください。このリンクはあなた専用です。ほかの人に転送しないでください。",
+  ];
+  return {
+    to,
+    subject: `【受講のお願い】${opts.title}（期限 ${opts.dueOn}）`,
+    text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
+    html: layout(lines, { label: "受講を始める", url: opts.url }),
+  };
+}
+
+/** リマインド（自動・手動とも同じ文面。リンクは毎回新しく発行する） */
+export function reminderMail(
+  to: string,
+  opts: { memberName: string; tenantName: string; title: string; dueOn: string; daysLeft: number; url: string },
+): MailMessage {
+  const when = opts.daysLeft > 0 ? `あと${opts.daysLeft}日` : opts.daysLeft === 0 ? "本日" : `${-opts.daysLeft}日前`;
+  const lines = [
+    `${opts.memberName} 様`,
+    `${opts.tenantName} の情報セキュリティ教育「${opts.title}」が、まだ修了していません。`,
+    `受講期限：${opts.dueOn}（${when}）`,
+    "次のリンクから受講を続けてください。以前のメールのリンクを使った場合も、このリンクから開けます。",
+  ];
+  return {
+    to,
+    subject: `【リマインド】${opts.title}（期限 ${opts.dueOn}）`,
+    text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
+    html: layout(lines, { label: "受講画面を開く", url: opts.url }),
+  };
+}

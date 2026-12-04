@@ -8,7 +8,7 @@ import { sql } from "drizzle-orm";
 
 import { appBaseUrl } from "@/lib/app-url";
 import { withDbContext } from "@/lib/db";
-import { maskAddress, sendMail } from "@/lib/email/send";
+import { mailDailyLimit, maskAddress, sendMail } from "@/lib/email/send";
 import { learnerLinkMail } from "@/lib/email/templates";
 import { newToken } from "@/lib/learner/tokens";
 
@@ -51,7 +51,7 @@ export async function requestLearnerLinksByEmail(email: string): Promise<void> {
   const { rows } = await withDbContext({}, (tx) =>
     tx.execute<{ token_hash: string; member_name: string; tenant_name: string; expires_at: Date }>(sql`
       select * from app.issue_learner_links_by_email(
-        ${email}, array[${sql.join(tokens.map((t) => sql`${t.hash}`), sql`, `)}]::text[])`),
+        ${email}, array[${sql.join(tokens.map((t) => sql`${t.hash}`), sql`, `)}]::text[], ${mailDailyLimit()})`),
   );
   for (const r of rows) {
     const raw = tokens.find((t) => t.hash === r.token_hash)!.raw;

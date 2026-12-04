@@ -126,6 +126,7 @@ export function CoursesView({ courses }: { courses: StockCourse[] }) {
           if (!open) setDistCourse(null);
         }}
         courseTitle={distCourse?.title ?? ""}
+        courseSlug={distCourse?.id ?? null}
       />
     </div>
   );

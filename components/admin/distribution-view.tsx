@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import {
   Bell,
   CheckCircle2,
@@ -9,6 +9,9 @@ import {
   X,
   CalendarClock,
   BellRing,
+  AlertTriangle,
+  History,
+  Mail,
 } from "lucide-react";
 
 import {
@@ -36,6 +39,8 @@ import {
   parseDate,
   startOfDay,
 } from "@/constants/accounts";
+import { remindDeliveryAction } from "@/app/admin/distribution/actions";
+import { MailLogDialog } from "@/components/admin/mail-log-dialog";
 import type { DistributionRecord } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -45,7 +50,7 @@ interface Toast {
 }
 
 /** 配信と進捗の表示。データは app/admin/distribution/page.tsx が DAL（RLS つき）から渡す */
-export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
+export function DistributionView({ rows, skippedToday = 0 }: { rows: DistributionRecord[]; skippedToday?: number }) {
   const ws = useWorkspace();
   const { isOem } = ws;
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -53,6 +58,8 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
   const [reminded, setReminded] = useState<Record<string, boolean>>({});
   const toastSeq = useRef(0);
   const [today] = useState(() => startOfDay(new Date()));
+  const [logFor, setLogFor] = useState<{ id: string; title: string } | null>(null);
+  const [sending, startSending] = useTransition();
 
   function pushToast(message: string) {
     const id = ++toastSeq.current;
@@ -64,6 +71,21 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
 
   function handleRemind(r: DistributionRecord) {
     const pending = r.total_count - r.completed_count;
+    if (!isOem) {
+      if (!confirm(`「${r.course_title}」の未修了の ${pending} 名に、新しい受講リンク付きのリマインドを送りますか？（メールアドレスのある人だけに届きます）`)) return;
+      startSending(async () => {
+        const res = await remindDeliveryAction(r.id);
+        if (!res.ok) return pushToast(res.error);
+        pushToast(
+          `リマインドを ${res.sent} 通送りました` +
+            (res.failed ? `（失敗 ${res.failed} 通：送信履歴で確認できます）` : "") +
+            (res.noEmail ? `。メールアドレスのない ${res.noEmail} 名には送れていません` : ""),
+        );
+        setReminded((prev) => ({ ...prev, [r.id]: true }));
+      });
+      return;
+    }
+    // OEM：プロトタイプの演出のまま（OEM のリマインドの扱いは確認中）
     const via =
       r.channels.includes("line") && r.channels.includes("slack")
         ? "LINE/メール"
@@ -121,6 +143,13 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
           ]}
         />
 
+        {skippedToday > 0 && (
+          <p role="alert" className="mb-4 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-4 py-2 text-sm">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
+            今日は1日のメール送信上限に達したため、自動リマインド {skippedToday} 件を送れませんでした。明日の自動リマインドで改めて送ります（急ぐ場合は明日以降に「リマインド送信」を押してください）。
+          </p>
+        )}
+
         {/* Distribution table */}
         <Card>
           <CardHeader>
@@ -172,6 +201,7 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
                       </TableCell>
                       <TableCell>
                         <span className="flex items-center gap-2">
+                          {!isOem && <Mail className="size-4 text-muted-foreground" aria-label="メール" />}
                           {r.channels.includes("line") && (
                             <MessageCircle className="size-4 text-muted-foreground" />
                           )}
@@ -202,7 +232,18 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right whitespace-nowrap">
+                        {!isOem && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="mr-2 gap-1"
+                            onClick={() => setLogFor({ id: r.id, title: r.course_title })}
+                          >
+                            <History className="size-3.5" />
+                            送信履歴
+                          </Button>
+                        )}
                         {done ? (
                           <Badge variant="success">
                             <CheckCircle2 className="size-3" />
@@ -213,7 +254,7 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
                             variant="outline"
                             size="sm"
                             onClick={() => handleRemind(r)}
-                            disabled={reminded[r.id]}
+                            disabled={reminded[r.id] || sending}
                             className="gap-2"
                           >
                             {reminded[r.id] ? (
@@ -239,6 +280,8 @@ export function DistributionView({ rows }: { rows: DistributionRecord[] }) {
           </CardContent>
         </Card>
       </div>
+
+      <MailLogDialog delivery={logFor} onClose={() => setLogFor(null)} />
 
       {/* Toast notifications */}
       <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2">

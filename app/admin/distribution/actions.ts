@@ -1,0 +1,65 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { requireDalContext } from "@/lib/dal/context";
+import {
+  createDelivery,
+  getMailQuota,
+  listMailLogs,
+  previewDelivery,
+  remindDelivery,
+  type MailLogRow,
+  type QuotaInfo,
+} from "@/lib/dal/delivery-writes";
+import { listMembers } from "@/lib/dal/members";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+
+function cleanGroups(groupIds: unknown): string[] {
+  return Array.isArray(groupIds) ? groupIds.filter((g): g is string => typeof g === "string" && UUID.test(g)).slice(0, 50) : [];
+}
+
+function refresh() {
+  for (const p of ["/admin/distribution", "/admin/dashboard", "/admin/members", "/admin/courses"]) revalidatePath(p);
+}
+
+/** 配信画面を開いたとき：選べるグループと今日の残り送信数 */
+export async function getDeliveryOptionsAction(): Promise<
+  { groups: { id: string; name: string; member_count: number }[]; quota: QuotaInfo } | { error: string }
+> {
+  const ctx = await requireDalContext();
+  if (ctx.isOem || !ctx.db.tenantId) return { error: "配信は各社の管理者が行います" };
+  const { groups } = await listMembers(ctx);
+  return { groups: groups.map(({ id, name, member_count }) => ({ id, name, member_count })), quota: await getMailQuota(ctx) };
+}
+
+export async function previewDeliveryAction(courseSlug: string, groupIds: string[]) {
+  if (!SLUG.test(String(courseSlug))) return { error: "教材が見つかりません" };
+  return previewDelivery(await requireDalContext(), courseSlug, cleanGroups(groupIds));
+}
+
+export async function createDeliveryAction(input: { courseSlug: string; groupIds: string[]; dueOn: string; autoRemind: boolean }) {
+  if (!SLUG.test(String(input?.courseSlug))) return { ok: false as const, error: "教材が見つかりません" };
+  const r = await createDelivery(await requireDalContext(), {
+    courseSlug: input.courseSlug,
+    groupIds: cleanGroups(input.groupIds),
+    dueOn: String(input.dueOn ?? ""),
+    autoRemind: Boolean(input.autoRemind),
+  });
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function remindDeliveryAction(deliveryId: string) {
+  if (!UUID.test(String(deliveryId))) return { ok: false as const, error: "配信が見つかりません" };
+  const r = await remindDelivery(await requireDalContext(), deliveryId);
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function listMailLogsAction(deliveryId: string): Promise<MailLogRow[]> {
+  if (!UUID.test(String(deliveryId))) return [];
+  return listMailLogs(await requireDalContext(), deliveryId);
+}

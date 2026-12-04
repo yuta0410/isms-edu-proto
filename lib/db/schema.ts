@@ -433,3 +433,20 @@ export const learnerSessions = pgTable("learner_sessions", {
   revokedAt: tstz("revoked_at"),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// メールの送信履歴（T07。追記専用。db/migrations/0003_mail_logs.sql）
+// ---------------------------------------------------------------------------
+export const mailLogs = pgTable("mail_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  deliveryId: uuid("delivery_id"),
+  memberId: uuid("member_id"),
+  kind: text("kind", { enum: ["delivery", "auto_reminder", "manual_reminder", "link_request"] }).notNull(),
+  toAddress: text("to_address"),
+  providerId: text("provider_id"),
+  status: text("status", { enum: ["sent", "failed", "skipped_no_email", "skipped_quota"] }).notNull(),
+  error: text("error"),
+  createdAt: createdAt(),
+});
