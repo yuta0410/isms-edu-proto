@@ -32,7 +32,8 @@ npm install
 - `--policy=<規定ID>`：社内規定を反映する（`d`／`e`／`smart-flow`／`chiyoda`）。省略すると一般の教材
 - 途中の出力：`public/lessons/<動画ID>/script.json`（動画台本）・`narration.json`（区切りごとの音声の長さと読み）・`timeline.json`（場面の時刻・字幕・チャプター）・`audio/`（音声。git には入れない）
 - 最終の出力：`out/<動画ID>.mp4`（チャプター入り）・`.chapters.json`（受講画面用のチャプター一覧）・`.render.json`（書き出し時間・音量）・`-start/-mid/-end.png`（確認用の静止画）
-- 書き出しは同時実行数 1・`--gl=angle`。区間ごとに分けて書き出し、止まっても続きから再開する
+- 書き出しは同時実行数 1・ポート 3001。区間（600コマ＝20秒）ごとに分けて書き出し、止まっても続きから再開する。`--gl=angle` は3D部品を使う動画のときだけ付く（2Dだけの動画では付けない）
+- 林さんのPCで書き出すときは `bash scripts/render-when-free.sh "password-mfa --policy=d" "phishing --policy=smart-flow"`：空きメモリが3GB以上になってから1本ずつ書き出し、止まったら1回だけ続きから再開し、メモリ使用量の最大値を `out/<動画ID>.render.json` の memory に記録する
 
 ## 声と読み
 

@@ -5,7 +5,7 @@
 // - 音声は全体を1回で書き出し、-15 LUFS にそろえる（pipeline/loudness.ts）
 // - チャプターを MP4 に埋め込み、out/<動画ID>.chapters.json にも書く（受講画面のチャプター一覧用）
 // - 確認用の静止画（スタート・途中・最後）を out/<動画ID>-{start,mid,end}.png に保存する
-// 書き出しの設定：同時実行数 1、--gl=angle（林さんのPC：Windows・内蔵GPU）、ポート 3001
+// 書き出しの設定：同時実行数 1、ポート 3001。--gl=angle は3D部品（THREE_VISUALS）を使う動画のときだけ付ける（2Dだけなら不要）
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -24,6 +24,12 @@ import { ROOT, lessonId, parseArgs, readFormat, readJson, round, writeJson } fro
 import { LOUDNESS, normalizeLoudness } from "./loudness.ts";
 
 const q = (s: string) => `"${s}"`;
+
+/** 3D（Three.js）を使う図解の名前。今はなし（V05b で追加したらここに足す）。これを使う動画だけ --gl=angle を付ける */
+export const THREE_VISUALS = new Set<string>([]);
+
+const uses3d = (t: LessonTimeline) =>
+  t.script.scenes.some((s) => THREE_VISUALS.has(String(s.props.visual ?? "")));
 
 /** remotion の CLI を呼ぶ（Windows では npx は .cmd なので shell 経由。引数はこちらで作った値だけ） */
 const remotion = (args: string[]) => {
@@ -95,7 +101,13 @@ export const render = (id: string, stillsOnly = false) => {
   const propsFile = join(work, "props.json");
   writeFileSync(propsFile, JSON.stringify({ lessonId: id, timeline: null }));
   // Remotion が内部で使うポートは 3001 を明示する（3000 は本線の開発サーバー）
-  const base = [`--props=${q(propsFile)}`, "--gl=angle", "--log=warn", "--port=3001"];
+  const gl = uses3d(timeline) ? "angle" : null;
+  const base = [
+    `--props=${q(propsFile)}`,
+    ...(gl ? [`--gl=${gl}`] : []),
+    "--log=warn",
+    "--port=3001",
+  ];
   const total = Math.ceil(timeline.total_seconds * timeline.fps);
   const mp4 = join(out, `${id}.mp4`);
 
@@ -231,7 +243,7 @@ export const render = (id: string, stillsOnly = false) => {
       seconds_per_video_second: round(sec / timeline.total_seconds),
       settings: {
         concurrency: 1,
-        gl: "angle",
+        gl: gl ?? "指定なし（2Dのみ）",
         codec: "h264",
         chunk_frames: format.render_chunk_frames,
         parts: ranges.length,
