@@ -9,11 +9,27 @@ const { fontFamily } = loadFont("normal", {
 });
 export const FONT = fontFamily;
 
-/** ブランド色（落ち着いた紺）。T17 で決まった色に合わせて差し替える */
+/** ブランド色（本線 T17 の確定値：紺 #1f4371 ＝ oklch(0.38 0.09 256)）。濃い・薄いは同じ色相で作った補助色 */
 export const BRAND = {
-  primary: "#1f3a5f",
-  primaryDark: "#152a46",
-  primarySoft: "#e8eef6",
+  primary: "#1f4371",
+  primaryDark: "#173357",
+  primarySoft: "#e6edf6",
+};
+
+/** 状態色（本線 T17 の確定値）。強調はこの3色とブランド色だけに使う */
+export const STATUS = {
+  /** 完了 */
+  done: "#1f744f",
+  /** 注意 */
+  caution: "#a46311",
+  /** 期限超過（動画では「危険・だめな例」に使う） */
+  overdue: "#c22826",
+};
+
+/** "#rrggbb" に透明度をつける */
+export const alpha = (hex: string, a: number) => {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 };
 
 export const THEME = {
@@ -26,11 +42,13 @@ export const THEME = {
   primary: BRAND.primary,
   primaryDark: BRAND.primaryDark,
   primarySoft: BRAND.primarySoft,
-  /** 自社規定（当社ルール）の強調だけに使う色 */
-  rule: "#a3541c",
-  ruleSoft: "#fbf1e8",
+  /** 注意の色。自社規定（当社ルール）と、見分けるポイントの強調に使う */
+  rule: STATUS.caution,
+  ruleSoft: "#fbf3e7",
   /** 完了・確認のしるし */
-  ok: "#2f6f4f",
+  ok: STATUS.done,
+  /** 危険・だめな例 */
+  danger: STATUS.overdue,
   captionBg: "rgba(18, 30, 48, 0.9)",
   radius: 6,
 };
@@ -40,8 +58,8 @@ export const FRAME = {
   padX: 120,
   headerTop: 64,
   contentTop: 210,
-  /** 内容はここまで（下は字幕） */
-  contentBottom: 860,
+  /** 内容はここまで。下は字幕の帯（captionTop から2行分）なので、図解や当社ルールを置かない */
+  contentBottom: 820,
   captionTop: 884,
   footerH: 40,
 };

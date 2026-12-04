@@ -4,10 +4,11 @@
 // - 画面に出すドメイン・アドレスは、実在しない例示用のもの（example.com など）だけを使う
 import type React from "react";
 import { interpolate, useCurrentFrame } from "remotion";
-import { FONT, THEME } from "../theme.ts";
+import { FONT, THEME, alpha } from "../theme.ts";
 
 export const VW = 940;
-export const VH = 640;
+/** 図の高さ：内容の下端（FRAME.contentBottom）までに収め、字幕の帯との間をあける */
+export const VH = 590;
 
 /** 図の部品が受け取る時間の情報（Slides.tsx の SceneTiming の一部） */
 export type VisualTiming = {
@@ -64,10 +65,10 @@ const Hl: React.FC<{ n: number; p: number; on: boolean; children: React.ReactNod
   <span
     style={{
       position: "relative",
-      outline: `3px solid rgba(163,84,28,${p})`,
+      outline: `3px solid ${alpha(THEME.rule, p)}`,
       outlineOffset: 2,
       borderRadius: 2,
-      background: on ? "rgba(163,84,28,0.12)" : "transparent",
+      background: on ? alpha(THEME.rule, 0.12) : "transparent",
     }}
   >
     {children}
@@ -267,8 +268,14 @@ export const PasswordStrength: React.FC<{ t: VisualTiming }> = ({ t }) => {
   const p1 = useStep(t, 1);
   const p2 = useStep(t, 2);
   const rows = [
-    { pw: "taro1234", note: "8文字・推測しやすい", level: 0.18, label: "弱い", color: "#b3412e" },
-    { pw: "Tr0ub!e8", note: "8文字・記号入り", level: 0.45, label: "やや弱い", color: "#b7791f" },
+    {
+      pw: "taro1234",
+      note: "8文字・推測しやすい",
+      level: 0.18,
+      label: "弱い",
+      color: THEME.danger,
+    },
+    { pw: "Tr0ub!e8", note: "8文字・記号入り", level: 0.45, label: "やや弱い", color: THEME.rule },
     {
       pw: "blue-apple-morning-train",
       note: "24文字のパスフレーズ",
@@ -492,11 +499,11 @@ export const LeakRoutes: React.FC<{ t: VisualTiming; labels?: string[] }> = ({ t
   const p = [useStep(t, 0), useStep(t, 1), useStep(t, 2)];
   const on = [useOn(t, 0), useOn(t, 1), useOn(t, 2)];
   const cx = VW / 2;
-  const cy = 300;
+  const cy = 285;
   const pos = [
-    { x: 150, y: 90 },
-    { x: VW - 150, y: 90 },
-    { x: cx, y: 560 },
+    { x: 150, y: 70 },
+    { x: VW - 150, y: 70 },
+    { x: cx, y: VH - 62 },
   ];
   const short = (s: string) => s.replace(/[（(].*$/, "").replace(/・.*$/, "");
   const examples = [

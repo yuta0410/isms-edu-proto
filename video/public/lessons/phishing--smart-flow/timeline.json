@@ -4,7 +4,7 @@
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "total_seconds": 198.654,
+  "total_seconds": 196.654,
   "script": {
     "version": 1,
     "course_id": "phishing",
@@ -441,11 +441,11 @@
         },
         "segments": [],
         "emphasis": [],
-        "silent_seconds": 5
+        "silent_seconds": 3
       }
     ],
     "quiz_count": 2,
-    "estimated_seconds": 196
+    "estimated_seconds": 194
   },
   "scenes": [
     {
@@ -710,7 +710,7 @@
     {
       "id": "credits",
       "start": 193.654,
-      "duration": 5,
+      "duration": 3,
       "segments": []
     }
   ],
@@ -1041,7 +1041,7 @@
       "index": 4,
       "title": "まとめ",
       "start": 148.117,
-      "end": 198.654
+      "end": 196.654
     }
   ],
   "voice": {

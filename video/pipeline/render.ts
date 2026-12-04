@@ -5,7 +5,7 @@
 // - 音声は全体を1回で書き出し、-15 LUFS にそろえる（pipeline/loudness.ts）
 // - チャプターを MP4 に埋め込み、out/<動画ID>.chapters.json にも書く（受講画面のチャプター一覧用）
 // - 確認用の静止画（スタート・途中・最後）を out/<動画ID>-{start,mid,end}.png に保存する
-// 書き出しの設定：同時実行数 1、--gl=angle（林さんのPC：Windows・内蔵GPU）
+// 書き出しの設定：同時実行数 1、--gl=angle（林さんのPC：Windows・内蔵GPU）、ポート 3001
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -94,7 +94,8 @@ export const render = (id: string, stillsOnly = false) => {
   mkdirSync(work, { recursive: true });
   const propsFile = join(work, "props.json");
   writeFileSync(propsFile, JSON.stringify({ lessonId: id, timeline: null }));
-  const base = [`--props=${q(propsFile)}`, "--gl=angle", "--log=warn"];
+  // Remotion が内部で使うポートは 3001 を明示する（3000 は本線の開発サーバー）
+  const base = [`--props=${q(propsFile)}`, "--gl=angle", "--log=warn", "--port=3001"];
   const total = Math.ceil(timeline.total_seconds * timeline.fps);
   const mp4 = join(out, `${id}.mp4`);
 

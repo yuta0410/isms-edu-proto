@@ -4,7 +4,7 @@
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "total_seconds": 217.783,
+  "total_seconds": 215.783,
   "script": {
     "version": 1,
     "course_id": "personal-info",
@@ -489,11 +489,11 @@
         },
         "segments": [],
         "emphasis": [],
-        "silent_seconds": 5
+        "silent_seconds": 3
       }
     ],
     "quiz_count": 2,
-    "estimated_seconds": 207
+    "estimated_seconds": 205
   },
   "scenes": [
     {
@@ -782,7 +782,7 @@
     {
       "id": "credits",
       "start": 212.783,
-      "duration": 5,
+      "duration": 3,
       "segments": []
     }
   ],
@@ -1129,7 +1129,7 @@
       "index": 4,
       "title": "まとめ",
       "start": 170.338,
-      "end": 217.783
+      "end": 215.783
     }
   ],
   "voice": {

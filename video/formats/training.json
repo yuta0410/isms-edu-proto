@@ -9,7 +9,7 @@
   "segment_gap_seconds": 0.35,
   "scene_lead_seconds": 0.6,
   "scene_tail_seconds": 0.9,
-  "credits_seconds": 5,
+  "credits_seconds": 3,
   "chars_per_second_estimate": 6.2,
   "render_chunk_frames": 1800
 }

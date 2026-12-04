@@ -12,7 +12,7 @@ import {
 } from "remotion";
 import { Captions } from "../captions/Captions.tsx";
 import { FULL_BLEED, SLIDE_PARTS, type SceneTiming } from "../slides/Slides.tsx";
-import { FONT, FRAME, THEME } from "../theme.ts";
+import { FONT, FRAME, THEME, alpha } from "../theme.ts";
 import type { LessonScene, LessonTimeline, TimedScene } from "../types.ts";
 
 export type LessonProps = {
@@ -175,7 +175,7 @@ export const Lesson: React.FC<LessonProps> = ({ timeline }) => {
             fontFamily: FONT,
             fontSize: 22,
             color: "#ffffff",
-            background: "rgba(163,84,28,0.9)",
+            background: alpha(THEME.rule, 0.9),
             padding: "4px 14px",
             borderRadius: 4,
           }}

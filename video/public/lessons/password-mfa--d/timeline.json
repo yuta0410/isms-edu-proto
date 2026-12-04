@@ -4,7 +4,7 @@
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "total_seconds": 183.236,
+  "total_seconds": 181.236,
   "script": {
     "version": 1,
     "course_id": "password-mfa",
@@ -455,11 +455,11 @@
         },
         "segments": [],
         "emphasis": [],
-        "silent_seconds": 5
+        "silent_seconds": 3
       }
     ],
     "quiz_count": 2,
-    "estimated_seconds": 182
+    "estimated_seconds": 180
   },
   "scenes": [
     {
@@ -736,7 +736,7 @@
     {
       "id": "credits",
       "start": 178.236,
-      "duration": 5,
+      "duration": 3,
       "segments": []
     }
   ],
@@ -1046,7 +1046,7 @@
       "index": 4,
       "title": "まとめ",
       "start": 142.748,
-      "end": 183.236
+      "end": 181.236
     }
   ],
   "voice": {
