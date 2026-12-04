@@ -23,7 +23,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { DeliverySummary } from "@/lib/dal/enrollments";
-import { getWeakness } from "@/constants/evidence";
+import { QUIZ_CATEGORY_LABEL } from "@/lib/deck-rules";
+import {
+  MIN_ANSWERS,
+  WEAK_RATE,
+  type OemCategoryStat,
+} from "@/lib/insight-types";
 import { visibleTenants } from "@/lib/scope";
 import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
@@ -39,7 +44,13 @@ import {
  * OEM（監査事業者）向け統括ダッシュボード。全テナントの健康状態を俯瞰し、
  * 選択した企業の弱点分析から追加コンサル提案（アップセル）へつなげる。
  */
-export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
+export function OemDashboard({
+  summaries,
+  categoryStats,
+}: {
+  summaries: DeliverySummary[];
+  categoryStats: OemCategoryStat[];
+}) {
   const ws = useWorkspace();
   const tenants = visibleTenants(ws);
   const [corp, setCorp] = useState<string>(tenants[0].id);
@@ -55,13 +66,32 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
     setCopied(false);
   }
 
-  const weakness = getWeakness(corp);
+  const statsOf = (id: string) => categoryStats.filter((c) => c.corp === id);
+  // 弱点＝回答が十分にあり、不正解率が一番高い分野（集計は5人以上の分野だけ）
+  const weakestOf = (id: string) =>
+    statsOf(id)
+      .filter((c) => c.answered >= MIN_ANSWERS)
+      .sort((a, b) => b.incorrectRate - a.incorrectRate)[0];
   const companyName = tenants.find((t) => t.id === corp)?.name ?? "対象企業";
+  const weakest = weakestOf(corp);
+  const upsellEmail = weakest
+    ? `${companyName} ご担当者様
+
+いつも大変お世話になっております。${ws.partner.name}です。
+
+情報セキュリティ教育の確認テストを集計したところ、「${QUIZ_CATEGORY_LABEL[weakest.category]}」の分野で不正解率が ${weakest.incorrectRate}% と、ほかの分野より高い結果となりました（初回の回答 ${weakest.answered} 問）。
+
+つきましては、この分野に絞った追加の教育やフォローアップをご提案いたします。内容や進め方は、ご状況をうかがったうえでご相談させてください。
+
+ご多忙のところ恐れ入りますが、ご検討のほどよろしくお願い申し上げます。
+
+${ws.partner.name}`
+    : "";
   const tenantRows = summaries.filter((r) => r.corp === corp);
 
   async function copyUpsellEmail() {
     try {
-      await navigator.clipboard.writeText(weakness.upsell.email);
+      await navigator.clipboard.writeText(upsellEmail);
     } catch {
       /* clipboard may be unavailable in some contexts; ignore in prototype */
     }
@@ -130,10 +160,8 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
                   const s = summarizeDeliveries(
                     summaries.filter((r) => r.corp === t.id),
                   );
-                  const w = getWeakness(t.id);
-                  const worst = Math.max(
-                    ...w.categories.map((c) => c.incorrect_rate),
-                  );
+                  const w = weakestOf(t.id);
+                  const worst = w?.incorrectRate ?? null;
                   const selected = t.id === corp;
                   return (
                     <TableRow
@@ -162,15 +190,23 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
                         {s.avgScore !== null ? `${s.avgScore} 点` : "—"}
                       </TableCell>
                       <TableCell>
-                        {w.upsell.weakest}（{worst}%）
+                        {w ? (
+                          `${QUIZ_CATEGORY_LABEL[w.category]}（${worst}%）`
+                        ) : (
+                          <span className="text-muted-foreground">
+                            集計できる回答なし
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
-                        {worst >= 50 ? (
+                        {worst === null ? (
+                          <Badge variant="muted">—</Badge>
+                        ) : worst >= 50 ? (
                           <Badge variant="info">
                             <Lightbulb className="size-3" />
                             提案機会あり
                           </Badge>
-                        ) : worst >= 25 ? (
+                        ) : worst >= WEAK_RATE ? (
                           <Badge variant="warning">要フォロー</Badge>
                         ) : (
                           <Badge variant="success">良好</Badge>
@@ -192,27 +228,30 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
           description={
             <>
               <span className="font-medium text-foreground">{companyName}</span>
-              ｜カテゴリ別のクイズ不正解率から弱点を可視化します。
+              ｜確認テストのカテゴリ別の不正解率（各受講の初回の回答）。個人が特定されないよう、回答した受講者が5人以上の分野だけを表示します。
             </>
           }
         >
           <div className="flex flex-col gap-4">
             <WeaknessMeters
-              weakness={weakness}
-              renderAction={() => (
-                <Button
-                  size="sm"
-                  onClick={() => setShowUpsell(true)}
-                  className="gap-2"
-                >
-                  <Lightbulb className="size-3.5" />
-                  追加対策を提案
-                </Button>
-              )}
+              categories={statsOf(corp)}
+              emptyText="集計できる回答がまだありません（回答した受講者が5人以上の分野だけを表示します）。"
+              renderAction={(c) =>
+                c.category === weakest?.category && (
+                  <Button
+                    size="sm"
+                    onClick={() => setShowUpsell(true)}
+                    className="gap-2"
+                  >
+                    <Lightbulb className="size-3.5" />
+                    追加対策を提案
+                  </Button>
+                )
+              }
             />
 
             {/* アップセル提案メール（フワッと表示） */}
-            {showUpsell && (
+            {showUpsell && weakest && (
               <div className="flex flex-col gap-4 rounded-md border border-l-2 border-l-primary p-4 duration-300 animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-2">
@@ -222,7 +261,8 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
                         追加提案メール テンプレート
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {weakness.upsell.option}｜そのまま顧客へ送付できます
+                        「{QUIZ_CATEGORY_LABEL[weakest.category]}
+                        」の追加教育のご提案｜内容を確認・調整してから送ってください
                       </p>
                     </div>
                   </div>
@@ -236,7 +276,7 @@ export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
                   </Button>
                 </div>
                 <div className="max-h-64 overflow-y-auto rounded-lg border bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground">
-                  {weakness.upsell.email}
+                  {upsellEmail}
                 </div>
                 <div className="flex items-center justify-end gap-2">
                   <span className="mr-auto text-xs text-muted-foreground">

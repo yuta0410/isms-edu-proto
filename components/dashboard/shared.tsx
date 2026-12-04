@@ -1,12 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  CheckCircle2,
-  Clock,
-  CircleDashed,
-  AlertTriangle,
-} from "lucide-react";
+import { CheckCircle2, Clock, CircleDashed, AlertTriangle } from "lucide-react";
 
 import {
   Table,
@@ -21,9 +16,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import type { Enrollment } from "@/constants/enrollments";
-import type { CompanyWeakness } from "@/constants/evidence";
+import { QUIZ_CATEGORY_LABEL } from "@/lib/deck-rules";
+import { MIN_ANSWERS, WEAK_RATE } from "@/lib/insight-types";
 import type { DeliverySummary } from "@/lib/dal/enrollments";
-import type { CourseStatus } from "@/lib/types";
+import type { CourseStatus, QuizCategory } from "@/lib/types";
 
 const STATUS_META: Record<
   CourseStatus,
@@ -43,7 +39,8 @@ export type CourseOption = { id: string; title: string };
 
 export function coursesOf(summaries: DeliverySummary[]): CourseOption[] {
   const map = new Map<string, string>();
-  for (const s of summaries) if (!map.has(s.course_id)) map.set(s.course_id, s.title);
+  for (const s of summaries)
+    if (!map.has(s.course_id)) map.set(s.course_id, s.title);
   return [...map].map(([id, title]) => ({ id, title }));
 }
 
@@ -54,9 +51,17 @@ export function summarizeDeliveries(rows: DeliverySummary[]) {
   const scored = rows.filter((r) => r.avg_score !== null && r.completed > 0);
   const weight = scored.reduce((a, r) => a + r.completed, 0);
   const avgScore = weight
-    ? Math.round(scored.reduce((a, r) => a + (r.avg_score ?? 0) * r.completed, 0) / weight)
+    ? Math.round(
+        scored.reduce((a, r) => a + (r.avg_score ?? 0) * r.completed, 0) /
+          weight,
+      )
     : null;
-  return { total, completed, completionRate: total ? Math.round((completed / total) * 100) : 0, avgScore };
+  return {
+    total,
+    completed,
+    completionRate: total ? Math.round((completed / total) * 100) : 0,
+    avgScore,
+  };
 }
 
 export function summarize(rows: Enrollment[]) {
@@ -102,12 +107,18 @@ export function DashboardSection({
 }
 
 /** 教材ごとの受講状況（1教材1行）。配信の集計（すでに見てよい範囲に絞られたもの）から作る */
-export function CourseSummaryCards({ summaries }: { summaries: DeliverySummary[] }) {
+export function CourseSummaryCards({
+  summaries,
+}: {
+  summaries: DeliverySummary[];
+}) {
   return (
     <DashboardSection title="教材ごとの受講状況">
       <ul className="divide-y border-y">
         {coursesOf(summaries).map((course) => {
-          const s = summarizeDeliveries(summaries.filter((r) => r.course_id === course.id));
+          const s = summarizeDeliveries(
+            summaries.filter((r) => r.course_id === course.id),
+          );
           return (
             <li
               key={course.id}
@@ -118,7 +129,7 @@ export function CourseSummaryCards({ summaries }: { summaries: DeliverySummary[]
                 <div
                   className={cn(
                     "h-full rounded-sm transition-all",
-                    s.completionRate === 100 ? "bg-success" : "bg-primary"
+                    s.completionRate === 100 ? "bg-success" : "bg-primary",
                   )}
                   style={{ width: `${s.completionRate}%` }}
                 />
@@ -141,51 +152,70 @@ export function CourseSummaryCards({ summaries }: { summaries: DeliverySummary[]
 }
 
 /**
- * Category meters for quiz incorrect rates. `renderAction` lets each mode
- * attach its own call-to-action to the weakest category (OEM: upsell
- * proposal / tenant: self-serve course delivery).
+ * カテゴリ別の不正解率（T16。DB の集計）。不正解率が高く回答が十分にある分野を「弱点」として目立たせ、
+ * renderAction で分野ごとの操作（おすすめ教材の配信・提案）を出す。
  */
 export function WeaknessMeters({
-  weakness,
+  categories,
   renderAction,
+  emptyText = "まだ確認テストの回答がありません。",
 }: {
-  weakness: CompanyWeakness;
-  renderAction?: () => React.ReactNode;
+  categories: {
+    category: QuizCategory;
+    incorrectRate: number;
+    answered: number;
+  }[];
+  renderAction?: (c: {
+    category: QuizCategory;
+    incorrectRate: number;
+  }) => React.ReactNode;
+  emptyText?: string;
 }) {
-  const weakestRate = Math.max(
-    ...weakness.categories.map((c) => c.incorrect_rate),
-  );
+  if (categories.length === 0)
+    return (
+      <p className="border-y py-4 text-sm text-muted-foreground">{emptyText}</p>
+    );
+  const isWeak = (c: { incorrectRate: number; answered: number }) =>
+    c.answered >= MIN_ANSWERS && c.incorrectRate >= WEAK_RATE;
+  const weakest = categories
+    .filter(isWeak)
+    .sort((a, b) => b.incorrectRate - a.incorrectRate)[0];
   return (
     <ul className="divide-y border-y">
-      {weakness.categories.map((c) => {
-        const isWeakest = c.incorrect_rate === weakestRate && c.incorrect_rate >= 25;
+      {categories.map((c) => {
+        const weak = isWeak(c);
         return (
           <li
             key={c.category}
-            className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_12rem_7rem_10rem]"
+            className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_12rem_9rem_11rem]"
           >
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate font-medium">{c.category}</span>
-              {isWeakest ? (
+              <span className="truncate font-medium">
+                {QUIZ_CATEGORY_LABEL[c.category]}
+              </span>
+              {c === weakest ? (
                 <Badge variant="destructive">
                   <AlertTriangle className="size-3" />
                   最弱点
                 </Badge>
               ) : (
-                c.incorrect_rate >= 25 && <Badge variant="warning">注意</Badge>
+                weak && <Badge variant="warning">注意</Badge>
               )}
             </span>
             <div className="col-span-2 h-1.5 overflow-hidden rounded-sm bg-muted sm:col-span-1">
               <div
                 className="h-full rounded-sm bg-primary transition-all"
-                style={{ width: `${c.incorrect_rate}%` }}
+                style={{ width: `${c.incorrectRate}%` }}
               />
             </div>
             <span className="row-start-1 text-right tabular-nums sm:row-start-auto">
-              不正解率 {c.incorrect_rate}%
+              不正解率 {c.incorrectRate}%
+              <span className="ml-1 text-xs text-muted-foreground">
+                （{c.answered}問）
+              </span>
             </span>
             <span className="hidden justify-end sm:flex">
-              {isWeakest && renderAction?.()}
+              {weak && renderAction?.(c)}
             </span>
           </li>
         );
@@ -206,7 +236,8 @@ export function EnrollmentTable({
   showCompany: boolean;
   description: string;
 }) {
-  const courseTitle = (id: string) => courses.find((c) => c.id === id)?.title ?? id;
+  const courseTitle = (id: string) =>
+    courses.find((c) => c.id === id)?.title ?? id;
   const { tenantName } = useWorkspace();
   const [filter, setFilter] = useState<string>("all");
   const filtered = useMemo(
@@ -270,13 +301,7 @@ export function EnrollmentTable({
                     </TableCell>
                     <TableCell className="text-right">
                       {r.score_rate !== null ? (
-                        <span
-                          className={
-                            "tabular-nums"
-                          }
-                        >
-                          {r.score_rate}%
-                        </span>
+                        <span className={"tabular-nums"}>{r.score_rate}%</span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
@@ -329,12 +354,18 @@ export function DeliverySummaryTable({
           </TableHeader>
           <TableBody>
             {rows.map((r) => {
-              const rate = r.total ? Math.round((r.completed / r.total) * 100) : 0;
+              const rate = r.total
+                ? Math.round((r.completed / r.total) * 100)
+                : 0;
               return (
                 <TableRow key={r.delivery_id}>
-                  <TableCell className="font-medium">{tenantName(r.corp)}</TableCell>
+                  <TableCell className="font-medium">
+                    {tenantName(r.corp)}
+                  </TableCell>
                   <TableCell>{r.title}</TableCell>
-                  <TableCell className="text-muted-foreground tabular-nums">{r.due_on}</TableCell>
+                  <TableCell className="text-muted-foreground tabular-nums">
+                    {r.due_on}
+                  </TableCell>
                   <TableCell className="tabular-nums">
                     {rate}%
                     <span className="ml-1 text-xs text-muted-foreground">
@@ -349,7 +380,10 @@ export function DeliverySummaryTable({
             })}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+                <TableCell
+                  colSpan={5}
+                  className="py-6 text-center text-muted-foreground"
+                >
                   配信はまだありません。
                 </TableCell>
               </TableRow>

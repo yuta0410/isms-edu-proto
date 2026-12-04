@@ -35,10 +35,12 @@ function stateBadge(c: CourseRow): { label: string; variant: "success" | "warnin
  * 自社の教材：下書き → 承認で配信できる。改訂は新しい版の下書きを作り、承認すると切り替わる（旧版の記録は残る）。
  * 標準教材：運営が確認した版（監修前）か監修済みの版だけが並ぶ。「自社規定を差し込む」で自社版を作れる。
  */
-export function CoursesView({ courses }: { courses: CourseRow[] }) {
+export function CoursesView({ courses, initialDeliver = null }: { courses: CourseRow[]; initialDeliver?: string | null }) {
   const { isOem, tenantId, tenantName } = useWorkspace();
   const router = useRouter();
-  const [distCourse, setDistCourse] = useState<CourseRow | null>(null);
+  const [distCourse, setDistCourse] = useState<CourseRow | null>(() =>
+    isOem || !initialDeliver ? null : (courses.find((c) => c.slug === initialDeliver && c.current) ?? null),
+  );
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 

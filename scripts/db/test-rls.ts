@@ -657,6 +657,102 @@ async function main() {
   expectEq("検証：違う文字列 → 0件", (await verify("d".repeat(64))).length, 0);
   expectEq("検証：形式が違う文字列 → 0件", (await verify("' or true --")).length, 0);
 
+  console.log("■ カテゴリ別の集計（弱点分析・T16）");
+  {
+    // A社の5人・B社の4人に、初回の回答（カテゴリ physical）を足す。正解は A社で2人、B社で1人
+    const pick = async (tenant: string, n: number) =>
+      (
+        await db.query<{ id: string }>(
+          `select distinct on (e.member_id) e.id from enrollments e where e.tenant_id = $1 order by e.member_id, e.id limit $2`,
+          [tenant, n],
+        )
+      ).rows.map((r) => r.id);
+    const add = async (tenant: string, ids: string[], correctCount: number) => {
+      for (const [i, id] of ids.entries()) {
+        await db.query(
+          `insert into learning_events (partner_id, tenant_id, enrollment_id, event_type, payload)
+           values ($1, $2, $3, 'quiz_answer', $4::jsonb)`,
+          [
+            partner,
+            tenant,
+            id,
+            JSON.stringify({
+              question: 99,
+              answer: 0,
+              correct: i < correctCount,
+              category: "physical",
+              attempt: 1,
+            }),
+          ],
+        );
+        // 再受験の回答は数えない
+        await db.query(
+          `insert into learning_events (partner_id, tenant_id, enrollment_id, event_type, payload)
+           values ($1, $2, $3, 'quiz_answer', $4::jsonb)`,
+          [
+            partner,
+            tenant,
+            id,
+            JSON.stringify({
+              question: 99,
+              answer: 0,
+              correct: true,
+              category: "physical",
+              attempt: 2,
+            }),
+          ],
+        );
+      }
+    };
+    await add(tenantA, await pick(tenantA, 5), 2);
+    await add(tenantB, await pick(tenantB, 4), 1);
+    const rows = await as(
+      { userId: users.oem, partnerId: partner },
+      async () =>
+        (
+          await db.query<{
+            tenant_id: string;
+            category: string;
+            answered: number;
+            incorrect: number;
+            learners: number;
+          }>("select * from app.partner_category_summary()")
+        ).rows,
+    );
+    const a = rows.find(
+      (r) => r.tenant_id === tenantA && r.category === "physical",
+    );
+    expectEq(
+      "OEM：A社の physical は初回の回答だけ数える（5人・不正解3）",
+      a ? [a.learners, a.incorrect] : null,
+      [5, 3],
+    );
+    expectEq(
+      "OEM：回答した人が5人未満の会社×カテゴリは返さない（B社の physical）",
+      rows.some((r) => r.tenant_id === tenantB && r.category === "physical"),
+      false,
+    );
+    expectEq(
+      "OEM：どの行も5人以上",
+      rows.every((r) => r.learners >= 5),
+      true,
+    );
+    expectEq(
+      "会社の管理者は集計関数で0件（OEM 用）",
+      await as(adminCtx, () =>
+        count("select * from app.partner_category_summary()"),
+      ),
+      0,
+    );
+    expectEq(
+      "所属のないユーザーは集計関数で0件",
+      await as({ userId: users.stranger, partnerId: partner }, () =>
+        count("select * from app.partner_category_summary()"),
+      ),
+      0,
+    );
+  }
+
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);
   process.exit(failures === 0 ? 0 : 1);
