@@ -1,102 +1,29 @@
 "use client";
 
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useSyncExternalStore,
-} from "react";
+import { createContext, useContext, useMemo } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   PARTNER,
   getTenantProfile,
   type TenantProfile,
 } from "@/constants/tenants";
+import { authClient } from "@/lib/auth-client";
 
 /**
- * ワークスペース（ログインセッション）のグローバル状態。
+ * ワークスペース（ログイン中の利用者が「どの会社／パートナーとして」使っているか）。
  *
  * - "tenant": 契約企業の管理者として、自社（tenantId）のデータだけを扱う。
- * - "oem":    監査事業者（OEMパートナー）として、全テナントを横断して扱う。
+ * - "oem":    監査事業者（OEMパートナー）として、担当テナントを横断して扱う。
  *
- * プロトタイプではログイン画面のデモアカウントでセッションをセットする。
- * 実運用ではセッション＝認証済みメンバーシップ（JWT クレーム）であり、
+ * 値はサーバー（app/admin/layout.tsx）が Better Auth のセッションと DB の
+ * memberships から決めて渡す。ブラウザ側では保存しない（T03 で localStorage を廃止）。
  * データ分離は DB の RLS で強制する。
  */
 export type WorkspaceMode = "tenant" | "oem";
 
+/** tenantId は会社の slug（例：smart-flow）。画面のデモデータ（constants）と同じキー */
 export type Session = { mode: "oem" } | { mode: "tenant"; tenantId: string };
-
-const STORAGE_KEY = "isms-edu:session";
-
-// --- tiny external store (memory first, localStorage as best-effort persistence) ---
-const listeners = new Set<() => void>();
-// undefined = not read yet; null = signed out.
-let currentSession: Session | null | undefined;
-
-function parseSession(raw: string | null): Session | null {
-  if (!raw) return null;
-  try {
-    const v = JSON.parse(raw) as Partial<Session> & { tenantId?: unknown };
-    if (v.mode === "oem") return { mode: "oem" };
-    if (
-      v.mode === "tenant" &&
-      typeof v.tenantId === "string" &&
-      getTenantProfile(v.tenantId)
-    ) {
-      return { mode: "tenant", tenantId: v.tenantId };
-    }
-  } catch {
-    /* corrupted value → treat as signed out */
-  }
-  return null;
-}
-
-function getSnapshot(): Session | null {
-  if (currentSession === undefined) {
-    try {
-      currentSession = parseSession(window.localStorage.getItem(STORAGE_KEY));
-    } catch {
-      currentSession = null;
-    }
-  }
-  return currentSession;
-}
-
-// The server cannot know the session. `undefined` means "still resolving", so
-// guards wait for the client snapshot instead of redirecting during hydration.
-function getServerSnapshot(): Session | null | undefined {
-  return undefined;
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  // Keep multiple tabs in sync (e.g. logging out in one tab).
-  const onStorage = (e: StorageEvent) => {
-    if (e.key !== STORAGE_KEY) return;
-    currentSession = parseSession(e.newValue);
-    listener();
-  };
-  window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(listener);
-    window.removeEventListener("storage", onStorage);
-  };
-}
-
-function writeSession(session: Session | null) {
-  currentSession = session;
-  try {
-    if (session) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
-  } catch {
-    /* storage may be blocked (private mode etc.); memory state still works */
-  }
-  listeners.forEach((l) => l());
-}
 
 // --- context ---
 interface WorkspaceBase {
@@ -111,13 +38,10 @@ export type Workspace = WorkspaceBase &
 
 export type TenantWorkspace = Extract<Workspace, { mode: "tenant" }>;
 
-export type SessionStatus = "loading" | "authenticated" | "unauthenticated";
-
 interface SessionContextValue {
-  status: SessionStatus;
   workspace: Workspace | null;
-  signIn: (session: Session) => void;
-  signOut: () => void;
+  /** ログアウトしてログイン画面に戻る */
+  signOut: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -143,34 +67,32 @@ function toWorkspace(session: Session): Workspace | null {
   };
 }
 
-export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
-  const session = useSyncExternalStore<Session | null | undefined>(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
+export function WorkspaceProvider({
+  session,
+  children,
+}: {
+  session: Session;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const value = useMemo<SessionContextValue>(
+    () => ({
+      workspace: toWorkspace(session),
+      signOut: async () => {
+        await authClient.signOut();
+        router.replace("/");
+        router.refresh();
+      },
+    }),
+    [session, router],
   );
-
-  const value = useMemo<SessionContextValue>(() => {
-    const workspace = session ? toWorkspace(session) : null;
-    return {
-      status:
-        session === undefined
-          ? "loading"
-          : workspace
-            ? "authenticated"
-            : "unauthenticated",
-      workspace,
-      signIn: writeSession,
-      signOut: () => writeSession(null),
-    };
-  }, [session]);
 
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
   );
 }
 
-/** ログイン状態と signIn / signOut。ログイン画面や認証ガードで使う。 */
+/** ワークスペースとログアウト。管理画面（WorkspaceProvider の内側）で使う。 */
 export function useSession(): SessionContextValue {
   const ctx = useContext(SessionContext);
   if (!ctx) {
@@ -180,8 +102,8 @@ export function useSession(): SessionContextValue {
 }
 
 /**
- * 認証済みワークスペース。管理画面は layout の認証ガード配下でのみ描画される
- * ため、ここでは必ずセッションが存在する。
+ * 認証済みワークスペース。管理画面はサーバーの認証ガード（app/admin/layout.tsx）の
+ * 内側でだけ描画されるため、ここでは必ず存在する。
  */
 export function useWorkspace(): Workspace {
   const { workspace } = useSession();

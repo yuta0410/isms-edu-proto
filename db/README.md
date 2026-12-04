@@ -52,3 +52,16 @@ npm run db:check
 ```
 
 受講者の人数・配信ごとの完了人数は `scripts/db/generate-seed.ts` の `TENANT_PLAN` と `constants/distribution.ts` で決まる。
+
+## 運営用スクリプト（T03）
+
+運営（プラットフォーム管理者）向けの画面と RLS ポリシーはまだないため、モニター期間は所有者ロールで動くスクリプトで運用する。
+
+| コマンド | 内容 |
+| --- | --- |
+| `npm run ops:tenant:create -- --slug acme --name "株式会社アクメ"` | 契約企業を登録 |
+| `npm run ops:invite -- --tenant acme --email <アドレス> --name "<氏名>"` | 管理者を招待（所属を登録し、72時間有効の初回パスワード設定リンクをメールで送る。`--no-send` で送らない） |
+| `npm run ops:demo-accounts` | デモ用アカウント3件を作成・パスワードを合わせ直す（`DEMO_ACCOUNT_PASSWORD`） |
+| `npm run mail:test -- <アドレス>` | 送信テスト |
+
+認証とメールの環境変数：`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`RESEND_API_KEY`、`MAIL_FROM_ADDRESS`、`MAIL_FROM_NAME`、`NEXT_PUBLIC_DEMO_MODE`（`true` のときだけデモ用ボタンを表示。ビルド時に決まる）、`DEMO_ACCOUNT_PASSWORD`、招待リンクの URL は `APP_BASE_URL`（なければ `BETTER_AUTH_URL`）。

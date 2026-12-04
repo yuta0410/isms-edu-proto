@@ -43,7 +43,16 @@ function getDb(): Db {
     reason = e;
   }
   const pool = new Pool(url ? { connectionString: url, max: 5 } : { max: 0 });
-  if (!url) pool.connect = (() => Promise.reject(reason)) as Pool["connect"];
+  if (!url) {
+    // pg の Pool はコールバック形式でも connect を呼ぶため、両方の形でエラーを返す
+    pool.connect = ((cb?: (err: unknown) => void) => {
+      if (cb) {
+        queueMicrotask(() => cb(reason));
+        return undefined;
+      }
+      return Promise.reject(reason);
+    }) as Pool["connect"];
+  }
   globalForDb.__ismsDb = drizzle(pool, { schema });
   return globalForDb.__ismsDb;
 }

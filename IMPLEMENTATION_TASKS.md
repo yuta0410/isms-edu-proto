@@ -94,12 +94,12 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 - **完了条件**：テストで「他社の行が0件」を確認できる
 
 ### T03. 認証（管理者ログイン・アカウント発行）
-- [ ] Better Auth（メール＋パスワード、Drizzle アダプター、`auth` スキーマ）を導入し、サーバー側でセッションを扱う
-- [ ] ログイン、ログアウト、パスワード再設定のメール送信
-- [ ] 招待フロー：運営側（SmartFlow Design）がテナントを作成 → テナント管理者へ招待メール → 初回にパスワードを設定
-- [ ] 運営用の最小管理画面（テナント作成・管理者招待）。モニター期間は手動運用でよい
-- [ ] 未認証で `/admin/*` にアクセスしたらログインへリダイレクトする（Next.js 16 の proxy / middleware の仕様を docs で確認）
-- [ ] **削除**：`app/page.tsx` のデモアカウントボタン、`lib/workspace.tsx` の localStorage セッション
+- [x] Better Auth（メール＋パスワード、Drizzle アダプター、`auth` スキーマ）を導入し、サーバー側でセッションを扱う
+- [x] ログイン、ログアウト、パスワード再設定のメール送信
+- [x] 招待フロー：運営側（SmartFlow Design）がテナントを作成 → テナント管理者へ招待メール → 初回にパスワードを設定
+- [x] 運営用の最小管理画面（テナント作成・管理者招待）。モニター期間は手動運用でよい → 画面の代わりにスクリプトで運用（`npm run ops:tenant:create` / `ops:invite`）。運営向けの画面は運営用の RLS ポリシーとあわせて後日
+- [x] 未認証で `/admin/*` にアクセスしたらログインへリダイレクトする（Next.js 16 の proxy / middleware の仕様を docs で確認）
+- [x] **変更**（2026-12-04 ユーザー指示）：デモアカウントボタンは削除せず、`NEXT_PUBLIC_DEMO_MODE=true` のときだけ表示。デモ用ログインも本物の認証を通す（`npm run ops:demo-accounts`）。`lib/workspace.tsx` の localStorage セッションは削除
 - **対象**：`app/page.tsx`、`lib/workspace.tsx`、新規 `lib/auth.ts`（サーバー）と `lib/auth-client.ts`（ブラウザ）、`app/api/auth/[...all]/route.ts`、`app/admin/layout.tsx`
 - **完了条件**：招待されたアカウントだけがログインでき、ログイン後のテナントは DB の `memberships` で決まる
 
@@ -400,3 +400,4 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 | 2026-12-04 | T21 | 完了条件を確認：林さんがスマホ実機で1教材を最後まで受講し、動きと機能に問題なし。T21 完了（Phase E 完了） |
 | 2026-12-04 | T01 | 開発用DB（Neon `isms-edu-dev`・PostgreSQL 18）にマイグレーション・`app_user` のログイン設定・シードを適用（受講者101名・受講記録220件・学習ログ1400件、配信ごとの完了人数はデモと同じ）。マイグレーションは `DATABASE_URL_UNPOOLED`、アプリは `DATABASE_URL` のホストに `app_user`＋`APP_DB_PASSWORD` で接続（方式A、`lib/db/url.ts`）。`APP_DB_PASSWORD` を Vercel の Preview・Development に登録（Production は別DBのため未登録）。`npm run db:verify` を追加。T01 完了 |
 | 2026-12-04 | T02 | `db/migrations/0001_rls_policies.sql` を追加（ポリシー71件・全18表を FORCE）。`set_config` の値は `memberships`／`members` と照合した「有効な文脈」（`app.active_tenant_id()` など）でだけ使う。OEM は企業・配信・教材と共有された規定だけ見え、受講者個人の行は0件（受講状況は集計関数 `app.partner_delivery_summary()`）。`npm run db:test:rls`（PGlite）で A社・B社・閲覧のみ・OEM・受講者・なりすましの44項目が通過し、他社の行は全16表で0件。Neon 開発用DBにも適用し、設定漏れなし。T04 の注意：OEM のダッシュボードにある受講者個人の一覧は、DB 化すると表示できなくなる（集計に置き換える） |
+| 2026-12-04 | T03 | Better Auth（メール＋パスワード、新規登録なし、12文字以上）と Resend のメール送信（送信元は `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME`）を導入。ログイン画面・パスワード再設定（依頼・設定）・ログアウトを本物の認証に。`proxy.ts` で未ログインの `/admin/*` をログインへ、`app/admin/layout.tsx`（サーバー）でセッションと `memberships` から会社／パートナーを決める。localStorage のセッションは削除。招待は `npm run ops:invite`（ユーザー・所属を登録し、72時間有効の初回パスワード設定リンクを送る）。デモ用ボタンは `NEXT_PUBLIC_DEMO_MODE=true` のときだけ表示し、`ops:demo-accounts` で作った実アカウントでログインする。開発用DBで確認：誤ったパスワード 401、新規登録は拒否、所属の会社が表示される、ログアウト後は `/admin` からログインへ、招待リンクは1回だけ有効、所属を無効にすると「権限がありません」。所属の状態は登録時から active（パスワード設定前はログインできないため） |
