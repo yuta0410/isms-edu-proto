@@ -68,3 +68,15 @@ npm run ops:standard -- approve security-policy --by <運営のメール>
 - `generate --by <メール>`：決まった8テーマのうち、AI下書きがないものを作る（1本 約1〜2分・約30〜40円）。`--only a,b` で絞れる
 - テーマは `scripts/ops/standard-courses.ts` の `THEMES`
 - 生成の費用は `ai_generations` に種類「標準教材の作成」（`standard_deck`）・運営のユーザー・会社なしの行で記録する（OEM や各社の月の生成回数には数えない）
+
+## DB を作り直したとき・本番 DB（T24〜T26）
+
+運営が確認して承認した版の中身は、`db/standard-courses/<slug>.json` に Git で保存してある（2026-12-05 に8本を確認。開発用 DB では運営ユーザーがいないため仮のアカウントで承認した）。DB を作り直したときや本番 DB を用意したときは、運営ユーザーを作ってから次を8本分行う：
+
+```
+npm run ops:standard -- import <slug> db/standard-courses/<slug>.json --by <運営のメール> --note "確認済みの版を取り込み"
+npm run ops:standard -- approve <slug> --by <運営のメール>
+npm run ops:standard -- list
+```
+
+slug：security-policy、personal-info、password-mfa、phishing、telework、incident-report、sns、outsourcing。監修で内容を変えたら、承認後に export で `db/standard-courses/` を書き出し直してコミットする（`npm run ops:standard -- export <slug> --out db/standard-courses`、HTML は消す）。
