@@ -31,6 +31,14 @@ export function publicSource(key: string): SlideSource | null {
 export const INSTRUCTION_SOURCE: SlideSource = { kind: "instruction", title: "管理者の追加指示（自社のルール）" };
 
 /** 画面に出す1行（例：IPA「情報セキュリティ10大脅威」／社内規定「情報セキュリティ基本規程」第12条） */
+/**
+ * 出典の見出し。事例のスライドの事例は架空（よくある手口をもとにした例）なので、
+ * 出典は事例そのものではなく手口の説明の根拠であることを示す
+ */
+export function sourceHeading(section?: string | null): string {
+  return section === "incident" ? "出典（手口の説明）" : "出典";
+}
+
 export function sourceLabel(s: SlideSource): string {
   if (s.kind === "policy") return `社内規定「${s.title}」${s.clause ? ` ${s.clause}` : ""}`;
   return s.title;

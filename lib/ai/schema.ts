@@ -3,7 +3,7 @@
  * API の構造化出力でスキーマに沿った JSON を受け取り、件数などスキーマで表せない条件はここで確かめる。
  * 合わなければ理由を添えて再試行する（lib/ai/generate.ts）。
  */
-import { charCount, type CompanyRuleMode, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
+import { charCount, type CompanyRuleMode, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, standardDeckProblems, structureProblems } from "@/lib/deck-rules";
 import { INSTRUCTION_SOURCE, PUBLIC_SOURCE_KEYS, publicSource } from "@/lib/sources";
 import type { QuizCategory, SlideDeck, SlideLayout, SlideSection, SlideSource } from "@/lib/types";
 
@@ -82,6 +82,7 @@ type Raw = {
 
 const str = (v: unknown): v is string => typeof v === "string" && v.trim().length > 0;
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
+const txt = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** 形式と分量を確かめる。問題があれば日本語の理由の一覧を返す（再試行のときモデルに伝える） */
 /** 生成に使った社内規定のルール（P1, P2 … の番号で AI に渡す） */
@@ -96,9 +97,9 @@ export interface DeckPolicyRule {
 export function validateDeck(
   raw: unknown,
   keyword: string,
-  opts: { hasInstruction: boolean; policyRules: DeckPolicyRule[] },
+  opts: { hasInstruction: boolean; policyRules: DeckPolicyRule[]; standard?: boolean },
 ): { ok: true; deck: SlideDeck } | { ok: false; problems: string[] } {
-  const mode: CompanyRuleMode = opts.hasInstruction ? "required" : opts.policyRules.length > 0 ? "optional" : "none";
+  const mode: CompanyRuleMode = opts.standard ? "none" : opts.hasInstruction ? "required" : opts.policyRules.length > 0 ? "optional" : "none";
   const refs = new Map(opts.policyRules.map((x) => [x.ref, x]));
   const p: string[] = [];
   const r = (raw ?? {}) as Raw;
@@ -110,7 +111,7 @@ export function validateDeck(
   const slides = Array.isArray(r.slides) ? r.slides : [];
   const keys = SECTIONS.map((x) => x.key) as string[];
   if (slides.every((x) => typeof x.section === "string" && keys.includes(x.section))) {
-    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), mode));
+    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), mode, { standard: opts.standard }));
   } else {
     p.push("各スライドの section を指定してください");
   }
@@ -121,6 +122,21 @@ export function validateDeck(
   // 正解の位置が偏りすぎない（全問同じ位置は不可）
   const pos = new Set(quiz.map((q) => q.answer_index));
   if (quiz.length >= 4 && pos.size === 1) p.push("正解の位置（answer_index）がすべて同じです。問題ごとにばらつかせてください");
+  if (opts.standard && p.length === 0) {
+    p.push(
+      ...standardDeckProblems({
+        title: txt(r.title),
+        description: txt(r.description),
+        slides: slides.map((s) => ({ title: txt(s.title), bullets: Array.isArray(s.bullets) ? s.bullets.map((x) => txt(x)) : [], narration: txt(s.narration), section: s.section as SlideSection })),
+        quiz: quiz.map((q) => ({
+          question: txt(q.question),
+          options: Array.isArray(q.options) ? q.options.map((x) => txt(x)) : [],
+          explanation: txt(q.explanation),
+          option_explanations: Array.isArray(q.option_explanations) ? q.option_explanations.map((x) => txt(x)) : [],
+        })),
+      }),
+    );
+  }
   if (p.length > 0) return { ok: false, problems: p.slice(0, 20) };
   return {
     ok: true,

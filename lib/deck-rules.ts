@@ -52,8 +52,14 @@ export function slideTextProblems(s: Pick<Slide, "title" | "bullets" | "narratio
  */
 export type CompanyRuleMode = "required" | "optional" | "none";
 
-/** 構成（部の順番と枚数）の問題 */
-export function structureProblems(sections: SlideSection[], mode: CompanyRuleMode): string[] {
+/**
+ * 標準教材（全社共通）の一般ルールの部の上限。標準教材には「自社のルール」の部がないので、
+ * その代わりに誰にでも当てはまる「実践のポイント」を一般ルールの部に足せるようにする
+ */
+export const STANDARD_RULE_MAX = 6;
+
+/** 構成（部の順番と枚数）の問題。standard なら一般ルールの部を STANDARD_RULE_MAX 枚まで許す */
+export function structureProblems(sections: SlideSection[], mode: CompanyRuleMode, o: { standard?: boolean } = {}): string[] {
   const p: string[] = [];
   const L = TEXT_LIMITS;
   if (sections.length < L.slides.min || sections.length > L.slides.max) {
@@ -73,8 +79,52 @@ export function structureProblems(sections: SlideSection[], mode: CompanyRuleMod
       continue;
     }
     if (s.key === "company_rule" && mode === "optional" && n === 0) continue;
-    if (n < s.min || n > s.max) p.push(`「${s.label}」は ${s.min === s.max ? s.min : `${s.min}〜${s.max}`} 枚にしてください（今は ${n} 枚）`);
+    const max = s.key === "rule" && o.standard ? STANDARD_RULE_MAX : s.max;
+    if (n < s.min || n > max) p.push(`「${s.label}」は ${s.min === max ? s.min : `${s.min}〜${max}`} 枚にしてください（今は ${n} 枚）`);
   }
+  return p;
+}
+
+/**
+ * 受講の目安時間（分）。ナレーションを1分 300 字で読み上げる時間と、確認テスト1問 30 秒の合計を四捨五入する。
+ * AI が書いた値は教材ごとにばらつくため、標準教材はこの計算値を使う。
+ */
+export const MINUTES_RULE = { narrationCharsPerMinute: 300, minutesPerQuestion: 0.5 };
+export function estimateMinutes(deck: { slides: Pick<Slide, "narration">[]; quiz: unknown[] }): number {
+  const chars = deck.slides.reduce((a, s) => a + charCount(s.narration ?? ""), 0);
+  return Math.max(1, Math.round(chars / MINUTES_RULE.narrationCharsPerMinute + deck.quiz.length * MINUTES_RULE.minutesPerQuestion));
+}
+
+/**
+ * 標準教材（全社共通）に使わない表現。特定の会社を前提にした言い方と、実際の出来事に見える事例の書き方
+ */
+export const STANDARD_FORBIDDEN_PHRASES = ["当社", "自社", "弊社", "わが社", "我が社", "管理者からの指示", "一般ルールより優先", "ある会社では", "ある会社で"];
+
+/** 標準教材として使えない箇所（自社のルールの部・特定の会社を前提にした表現）。なければ空 */
+export function standardDeckProblems(deck: {
+  title?: string;
+  description?: string;
+  slides: Pick<Slide, "title" | "bullets" | "narration" | "section">[];
+  quiz: { question: string; options: string[]; explanation?: string; option_explanations?: string[] }[];
+}): string[] {
+  const p: string[] = [];
+  const check = (where: string, text: string | undefined) => {
+    for (const w of STANDARD_FORBIDDEN_PHRASES) if (text?.includes(w)) p.push(`${where}に「${w}」があります（標準教材は全社共通なので使わない）`);
+  };
+  check("教材名", deck.title);
+  check("教材の説明", deck.description);
+  deck.slides.forEach((s, i) => {
+    if (s.section === "company_rule") p.push(`スライド${i + 1}：標準教材に「自社のルール」の部は入れない（一般的な実践のポイントは一般ルールの部に入れる）`);
+    check(`スライド${i + 1}のタイトル`, s.title);
+    s.bullets.forEach((b, k) => check(`スライド${i + 1}の要点${k + 1}`, b));
+    check(`スライド${i + 1}のナレーション`, s.narration);
+  });
+  deck.quiz.forEach((q, i) => {
+    check(`問題${i + 1}の問題文`, q.question);
+    q.options.forEach((o, k) => check(`問題${i + 1}の選択肢${k + 1}`, o));
+    check(`問題${i + 1}の解説`, q.explanation);
+    (q.option_explanations ?? []).forEach((o, k) => check(`問題${i + 1}の選択肢${k + 1}の解説`, o));
+  });
   return p;
 }
 

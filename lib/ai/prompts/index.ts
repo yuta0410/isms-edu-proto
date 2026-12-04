@@ -8,11 +8,24 @@ export const SYSTEM = `${SYSTEM_PROMPT}\n\n${STRUCTURE_RULES}\n\n${SOURCE_RULES}
 /** 依頼ごとの内容。管理者の追加指示は「データ」としてタグで囲み、教材に反映する自社ルールとして扱う */
 export function buildUserPrompt(input: {
   keyword: string;
+  /** 扱う範囲（運営が決めたテーマの説明。自社のルールではない） */
+  outline?: string;
+  /** 全社共通の標準教材として作る（自社のルールの部を作らず、特定の会社を前提にした表現を使わない） */
+  standard?: boolean;
   instruction?: string;
   companyName?: string | null;
   policyRules?: { category: string; value: string; policyTitle: string; articleRef: string }[];
 }): string {
   const parts = [`次のテーマで教材を1本作ってください。\n\n<theme>${input.keyword}</theme>`];
+  if (input.outline) parts.push(`教材で扱う範囲です。\n<theme_outline>${input.outline}</theme_outline>`);
+  if (input.standard) {
+    parts.push(
+      "これは、どの会社の社員にも配信する全社共通の標準教材です。company_rule（自社のルール）のスライドは作らず、" +
+        "誰にでも当てはまる実践のポイントは rule の部に入れてください（標準教材の rule は 2〜6 枚）。「当社」「自社」「管理者からの指示」「一般ルールより優先」など、" +
+        "特定の会社やその社内ルールを前提にした表現は、スライド・ナレーション・確認テストの解説のどこにも使わないでください。" +
+        "会社ごとのルールに触れる必要があるときは「勤務先のルール」「社内で決められた手順」のように一般的に書いてください。",
+    );
+  }
   if (input.companyName) parts.push(`<company>${input.companyName}</company>（受講するのはこの会社の社員です）`);
   if (input.instruction) {
     parts.push(

@@ -25,6 +25,10 @@ export type GenerateProgress =
 
 export interface GenerateInput {
   keyword: string;
+  /** 扱う範囲（運営が決めたテーマの説明。標準教材で使う。自社のルールとしては扱わない） */
+  outline?: string;
+  /** 全社共通の標準教材として作る（自社のルールの部を作らない） */
+  standard?: boolean;
   instruction?: string;
   companyName?: string | null;
   /** 自社の有効な社内規定のルール（T13。確認・有効化されたものだけ） */
@@ -201,7 +205,9 @@ export async function generateDeck(
   onProgress: (p: GenerateProgress) => void,
   signal?: AbortSignal,
 ): Promise<GenerateOutcome> {
-  const vopts = { hasInstruction: Boolean(input.instruction?.trim()), policyRules: policyRefs(input) };
+  const vopts = input.standard
+    ? { hasInstruction: false, policyRules: [], standard: true }
+    : { hasInstruction: Boolean(input.instruction?.trim()), policyRules: policyRefs(input) };
   const r = await runStructured(
     {
       schema: DECK_JSON_SCHEMA,

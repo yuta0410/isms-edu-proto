@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print/print-button";
 import { requireDalContext } from "@/lib/dal/context";
 import { getVersion } from "@/lib/dal/courses";
-import { sourceLabel } from "@/lib/sources";
+import { sourceHeading, sourceLabel } from "@/lib/sources";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,7 +54,7 @@ export default async function PrintCoursePage({ params }: { params: Promise<{ ve
             </ul>
             {s.narration && <p className="mt-6 border-l-2 border-slate-300 pl-3 text-sm leading-relaxed text-slate-600">{s.narration}</p>}
             <div className="mt-auto flex items-end justify-between gap-4 pt-4 text-xs text-slate-500">
-              <span>{(s.sources ?? []).length > 0 && `出典：${(s.sources ?? []).map(sourceLabel).join(" ／ ")}`}</span>
+              <span>{(s.sources ?? []).length > 0 && `${sourceHeading(s.section)}：${(s.sources ?? []).map(sourceLabel).join(" ／ ")}`}</span>
               <span className="shrink-0 tabular-nums">
                 {i + 1} / {d.slides.length}
               </span>

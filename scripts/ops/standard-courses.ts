@@ -27,22 +27,25 @@ import type { Client } from "pg";
 import { generateDeck } from "@/lib/ai/generate";
 import { aiConfig } from "@/lib/ai/config";
 import { deckSha256 } from "@/lib/deck-hash";
-import { SECTION_LABEL } from "@/lib/deck-rules";
-import { sourceLabel, toSources } from "@/lib/sources";
+import { estimateMinutes, MINUTES_RULE, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, standardDeckProblems, structureProblems } from "@/lib/deck-rules";
+import { sourceHeading, sourceLabel, toSources } from "@/lib/sources";
 import type { SlideDeck } from "@/lib/types";
 
 import { connectOwner, readArgs } from "./_ops";
 
-/** 標準教材のテーマ（slug はそのまま教材の識別子になる。既存の3本は同じ slug の新しい版として作る） */
-const THEMES: { slug: string; keyword: string; instruction: string }[] = [
-  { slug: "security-policy", keyword: "情報セキュリティ基本方針", instruction: "情報セキュリティ基本方針とは何か、従業員一人ひとりの役割と、守るべき基本（機密性・完全性・可用性）を、中小企業の従業員向けに説明する" },
-  { slug: "personal-info", keyword: "個人情報の取り扱い", instruction: "個人情報保護法の基本（取得・利用目的・第三者提供・安全管理）と、日常業務での取り扱いの注意点を説明する" },
-  { slug: "password-mfa", keyword: "パスワードと多要素認証", instruction: "推測されにくいパスワードの作り方、使い回しの危険、パスワード管理ツール、多要素認証の必要性を説明する" },
-  { slug: "phishing", keyword: "標的型メール攻撃への対策", instruction: "標的型メール・フィッシングの手口と見分け方、開いてしまったときの初動を説明する" },
-  { slug: "telework", keyword: "テレワークと情報の持ち出し", instruction: "テレワーク時の通信・端末・作業場所の注意点と、PC や書類・USB メモリの持ち出しのルールを説明する" },
-  { slug: "incident-report", keyword: "インシデントの報告", instruction: "情報セキュリティインシデント（紛失・誤送信・ウイルス感染など）に気づいたときの、すぐ報告する理由と報告の手順を説明する" },
-  { slug: "sns", keyword: "SNSの利用", instruction: "業務に関わる情報を SNS に書かない理由、私的利用での注意点、炎上・なりすましのリスクを説明する" },
-  { slug: "outsourcing", keyword: "委託先の管理", instruction: "業務を外部に委託するときの情報セキュリティ（委託先の選定・契約・監督）と、従業員が気をつけることを説明する" },
+/**
+ * 標準教材のテーマ（slug はそのまま教材の識別子になる。既存の3本は同じ slug の新しい版として作る）。
+ * outline は扱う範囲の説明で、AI には「自社のルール」ではなくテーマの範囲として渡す
+ */
+const THEMES: { slug: string; keyword: string; outline: string }[] = [
+  { slug: "security-policy", keyword: "情報セキュリティ基本方針", outline: "情報セキュリティ基本方針とは何か、従業員一人ひとりの役割と、守るべき基本（機密性・完全性・可用性）を、中小企業の従業員向けに説明する" },
+  { slug: "personal-info", keyword: "個人情報の取り扱い", outline: "個人情報保護法の基本（取得・利用目的・第三者提供・安全管理）と、日常業務での取り扱いの注意点を説明する" },
+  { slug: "password-mfa", keyword: "パスワードと多要素認証", outline: "推測されにくいパスワードの作り方、使い回しの危険、パスワード管理ツール、多要素認証の必要性を説明する" },
+  { slug: "phishing", keyword: "標的型メール攻撃への対策", outline: "標的型メール・フィッシングの手口と見分け方、開いてしまったときの初動を説明する" },
+  { slug: "telework", keyword: "テレワークと情報の持ち出し", outline: "テレワーク時の通信・端末・作業場所の注意点と、PC や書類・USB メモリの持ち出しのルールを説明する" },
+  { slug: "incident-report", keyword: "インシデントの報告", outline: "情報セキュリティインシデント（紛失・誤送信・ウイルス感染など）に気づいたときの、すぐ報告する理由と報告の手順を説明する" },
+  { slug: "sns", keyword: "SNSの利用", outline: "業務に関わる情報を SNS に書かない理由、私的利用での注意点、炎上・なりすましのリスクを説明する" },
+  { slug: "outsourcing", keyword: "委託先の管理", outline: "業務を外部に委託するときの情報セキュリティ（委託先の選定・契約・監督）と、従業員が気をつけることを説明する" },
 ];
 
 type Args = Record<string, string | true>;
@@ -100,7 +103,7 @@ async function readDeck(db: Client, versionId: string): Promise<SlideDeck> {
     [versionId],
   );
   const c = v.rows[0];
-  return {
+  const deck: SlideDeck = {
     keyword: c.keyword || c.title,
     title: c.title,
     description: c.description,
@@ -124,6 +127,10 @@ async function readDeck(db: Client, versionId: string): Promise<SlideDeck> {
       ...(q.category ? { category: q.category } : {}),
     })),
   };
+  // 標準教材の所要時間は中身から計算する（ナレーション 1分300字・1問30秒）。所要時間は教材ごとに1つなので、
+  // 承認済みの版がある教材の下書きでも、計算値で確認・承認できるようにする
+  deck.estimated_minutes = estimateMinutes(deck);
+  return deck;
 }
 
 /** 標準教材の下書きの版を作る（教材がなければ作る）か、既存の下書きの中身を置き換える。版の ID を返す */
@@ -221,7 +228,7 @@ async function cmdGenerate(db: Client, a: Args) {
     const genId = rows[0].id;
     const t0 = Date.now();
     process.stdout.write(`${t.slug}：生成中…`);
-    const out = await generateDeck({ keyword: t.keyword, instruction: t.instruction, companyName: null, policyRules: [] }, (p) => {
+    const out = await generateDeck({ keyword: t.keyword, outline: t.outline, standard: true, companyName: null, policyRules: [] }, (p) => {
       if (p.type === "retry") process.stdout.write("（作り直し）");
     });
     await db.query(
@@ -239,6 +246,7 @@ async function cmdGenerate(db: Client, a: Args) {
       keyword: t.keyword,
       slides: out.deck.slides.map((s) => ({ ...s, sources: (s.sources ?? []).filter((x) => x.kind === "public") })),
     };
+    deck.estimated_minutes = estimateMinutes(deck);
     const v = await writeDraft(db, t.slug, deck, userId, "AI下書き（標準教材）", "ai");
     await db.query("update public.ai_generations set course_version_id = $2 where id = $1", [genId, v.versionId]);
     console.log(` 第${v.versionNo}版の AI下書き（${deck.slides.length}枚・${deck.quiz.length}問・${Math.round((Date.now() - t0) / 1000)}秒・入力 ${out.inputTokens}／出力 ${out.outputTokens} トークン）`);
@@ -255,7 +263,7 @@ function reviewHtml(slug: string, versionNo: number, deck: SlideDeck): string {
       (s, i) => `<section class="slide"><p class="meta">${i + 1}枚目　${s.section ? esc(SECTION_LABEL[s.section] ?? s.section) : ""}</p>
 <h2>${esc(s.title)}</h2><ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
 <p class="narr"><b>ナレーション：</b>${esc(s.narration)}</p>
-<p class="src">出典：${(s.sources ?? []).map((x) => esc(sourceLabel(x))).join(" ／ ") || "（なし）"}</p></section>`,
+<p class="src">${sourceHeading(s.section)}：${(s.sources ?? []).map((x) => esc(sourceLabel(x))).join(" ／ ") || "（なし）"}</p></section>`,
     )
     .join("\n");
   const quiz = deck.quiz
@@ -271,7 +279,7 @@ function reviewHtml(slug: string, versionNo: number, deck: SlideDeck): string {
 h2{margin:4px 0}.narr{background:#f3f4f6;padding:8px;border-radius:4px;font-size:14px}.src{color:#6b7280;font-size:12px}
 .ok{font-weight:bold;color:#047857}small{color:#6b7280;font-weight:normal}.check{background:#fffbeb;border:1px solid #f59e0b;padding:8px 16px;border-radius:6px}</style>
 <h1>${esc(deck.title ?? slug)}　第${versionNo}版（AI下書き・確認用）</h1>
-<p>${esc(deck.description ?? "")}　目安 ${deck.estimated_minutes ?? "-"} 分・${deck.slides.length}枚・${deck.quiz.length}問</p>
+<p>${esc(deck.description ?? "")}　目安 ${deck.estimated_minutes ?? "-"} 分（ナレーション ${MINUTES_RULE.narrationCharsPerMinute}字＝1分・1問${MINUTES_RULE.minutesPerQuestion * 60}秒で計算）・${deck.slides.length}枚・${deck.quiz.length}問</p>
 <div class="check"><b>確認すること</b><ul>
 <li>内容が正しいか（法律・制度の説明、数値、用語）。最新の公開資料と食い違っていないか</li>
 <li>出典の資料が、そのスライドの根拠として適切か</li>
@@ -305,11 +313,22 @@ async function cmdImport(db: Client, slug: string, file: string, a: Args) {
   if (!Array.isArray(deck.slides) || deck.slides.length === 0 || !Array.isArray(deck.quiz) || deck.quiz.length === 0) {
     throw new Error("JSON に slides と quiz が必要です（export で書き出した形のまま編集してください）");
   }
+  const problems: string[] = [];
+  const categories = QUIZ_CATEGORIES.map((c) => c.key) as string[];
   for (const [i, q] of deck.quiz.entries()) {
-    if (!(q.answer_index >= 0 && q.answer_index < q.options.length)) throw new Error(`問${i + 1}：answer_index が選択肢の範囲外です`);
+    if (!(q.answer_index >= 0 && q.answer_index < q.options.length)) problems.push(`問${i + 1}：answer_index が選択肢の範囲外です`);
+    if (q.option_explanations && q.option_explanations.length !== q.options.length) problems.push(`問${i + 1}：選択肢の解説の数が選択肢と違います`);
+    if (!q.category || !categories.includes(q.category)) problems.push(`問${i + 1}：category が決まった10種類のどれでもありません`);
   }
+  deck.slides.forEach((s, i) => slideTextProblems(s).forEach((x) => problems.push(`スライド${i + 1}：${x}`)));
+  problems.push(...structureProblems(deck.slides.map((s) => s.section ?? "rule"), "none", { standard: true }));
+  problems.push(...standardDeckProblems(deck));
+  if (problems.length > 0) throw new Error(`取り込めません：\n- ${problems.slice(0, 30).join("\n- ")}`);
+  // 所要時間は計算値に揃える（ナレーション 1分300字・1問30秒）
+  const before = deck.estimated_minutes;
+  deck.estimated_minutes = estimateMinutes(deck);
   const v = await writeDraft(db, slug, deck, userId, arg(a, "note") ?? "運営が修正", "manual");
-  console.log(`${slug}：第${v.versionNo}版の下書きを置き換えました`);
+  console.log(`${slug}：第${v.versionNo}版の下書きを置き換えました（所要時間 ${before ?? "-"} → ${deck.estimated_minutes} 分）`);
 }
 
 async function cmdApprove(db: Client, slug: string, a: Args) {
