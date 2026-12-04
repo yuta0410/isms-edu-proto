@@ -78,9 +78,9 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 
 ### T01. Supabase プロジェクトとスキーマ作成
 - [ ] Supabase プロジェクトを作成し、`supabase/` ディレクトリ（CLI）でマイグレーションを管理する
-- [ ] テーブル作成：`partners` / `tenants` / `memberships`（ユーザー×テナント×ロール） / `members`（受講者） / `courses` / `course_versions` / `slides` / `quizzes` / `deliveries` / `delivery_targets` / `enrollments` / `learning_events` / `policies` / `policy_rules` / `evidence_reports` / `audit_events`
-- [ ] すべての業務テーブルに `tenant_id`（必要に応じて `partner_id`）を持たせる
-- [ ] 現在の `constants/*.ts` を `supabase/seed.sql` に移す（デモ用パートナー `demo` として）
+- [x] テーブル作成：`partners` / `tenants` / `memberships`（ユーザー×テナント×ロール） / `members`（受講者） / `courses` / `course_versions` / `slides` / `quizzes` / `deliveries` / `delivery_targets` / `enrollments` / `learning_events` / `policies` / `policy_rules` / `evidence_reports` / `audit_events`
+- [x] すべての業務テーブルに `tenant_id`（必要に応じて `partner_id`）を持たせる
+- [x] 現在の `constants/*.ts` を `supabase/seed.sql` に移す（デモ用パートナー `demo` として）
 - **対象**：新規 `supabase/migrations/*`、`supabase/seed.sql`
 - **完了条件**：ローカルの Supabase でマイグレーションとシード投入が通る。ER図（mermaid）を `SAAS_ARCHITECTURE_DESIGN.md` §4.4 と照合済み
 
@@ -384,3 +384,4 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 | 2026-12-04 | D1・Phase V | LLM を Claude API に決定。動画教材（Phase V）を並行トラックとして追加 |
 | 2026-12-04 | V05・V05b | 動画は2Dのスライドを基本とし、3D（Three.js）は効果が大きい場面だけ部分的に使う方針に決定 |
 | 2026-12-04 | V03 | ナレーション生成（TtsProvider・VOICEVOX）と読み替え辞書を追加。声は林さんが No.7（アナウンス）に決定。動画の最後に「VOICEVOX:No.7」を表示（受講画面での表示は V07）。No.7 個別の規約本文は未確認（`video/licenses/voicevox-No.7.md`） |
+| 2026-12-04 | T01 | DB を Neon・認証を Better Auth・ORM を Drizzle に変更して実装。`db/migrations`（業務18表＋auth 4表、app_user ロール、set_config 用の app.current_*()）と `db/seed.sql`（各社22〜48名・受講記録220件・学習ログ1400件、配信の完了人数は従来のデモと同じ）。PGlite で `npm run db:check` が通過。**Neon への適用は接続文字列待ち**（1つ目の項目は未完）。lib/supabase.ts を削除。lib/types.ts は変更なし |
