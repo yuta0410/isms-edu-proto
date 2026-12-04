@@ -1,0 +1,11 @@
+# @remotion/player
+- 名称：@remotion/player（4.0.546）
+- 入手元：https://www.remotion.dev/docs/player （npm）
+- 用途：管理画面の動画プレビュー（V06）と、受講画面で Player 方式を使う場合の再生（V07）
+- ライセンス：Remotion License（licenses/remotion.md と同じ条件）
+  - 個人・従業員3人以下の会社は無料（Free License）。機能の違いはない
+  - 4人以上の会社は Company License。公式の FAQ では、Player を組み込むことは「Remotion for Automators」に当たる（$0.01/レンダリング、最低 $100/月）。Player でのプレビュー・再生はレンダリングの回数に数えない（視聴回数では課金されない）
+  - 人数は Remotion を使う人だけでなく、会社全体の人数で数える
+- クレジット表記：不要
+- 注意：Player の props に `acknowledgeRemotionLicense` を付けて、ライセンスの確認メッセージを出さないようにしている（条件を確認したうえでの設定）。**会社が4人以上になる時点で最低 $100/月が発生する**（MP4 方式でも、書き出しに Remotion を使う時点で同じ）
+- 確認日：2026-12-04（remotion.dev の License・Pricing・FAQ）

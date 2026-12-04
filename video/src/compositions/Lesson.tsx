@@ -18,7 +18,18 @@ import type { LessonScene, LessonTimeline, TimedScene } from "../types.ts";
 export type LessonProps = {
   lessonId: string;
   timeline: LessonTimeline | null;
+  /**
+   * 音声ファイルの置き場所（URL の先頭。例：https://…/lessons/<動画ID>）。
+   * 省略時は public/ から読む（書き出し・Studio）。本線の画面に組み込むときに、保存先の URL を渡す
+   */
+  assetBase?: string | null;
 };
+
+/** timeline の音声パス（lessons/<動画ID>/audio/x.wav）を、読み込む URL にする */
+export const audioUrl = (path: string, assetBase?: string | null) =>
+  assetBase
+    ? `${assetBase.replace(/\/$/, "")}/${path.replace(/^lessons\/[^/]+\//, "")}`
+    : staticFile(path);
 
 export const calculateLessonMetadata: CalculateMetadataFunction<LessonProps> = async ({
   props,
@@ -143,7 +154,7 @@ const Scene: React.FC<{
   );
 };
 
-export const Lesson: React.FC<LessonProps> = ({ timeline }) => {
+export const Lesson: React.FC<LessonProps> = ({ timeline, assetBase }) => {
   const { fps } = useVideoConfig();
   if (!timeline) return null;
   return (
@@ -158,7 +169,7 @@ export const Lesson: React.FC<LessonProps> = ({ timeline }) => {
             {ts.segments.map((s) =>
               s.audio ? (
                 <Sequence key={s.id} from={Math.round(s.start * fps)} name={s.id} layout="none">
-                  <Audio src={staticFile(s.audio)} />
+                  <Audio src={audioUrl(s.audio, assetBase)} />
                 </Sequence>
               ) : null,
             )}

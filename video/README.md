@@ -5,6 +5,7 @@
 
 - 入力：本線の `constants/courses.ts`（教材）と `constants/local-rules.ts`（社内規定）を**読むだけ**
 - 見た目：パワーポイントのような2D（React・SVG・CSS）。Three.js は使わない
+- 本線に組み込む部品（V06 プレビュー・V07 受講用の再生）：`src/player/`。組み込み手順は `docs/integration-guide.md`、再生方式の比較は `docs/playback-options.md`
 - 流用元：`C:\Users\stein\Desktop\仕事\YouTube動画生成`（読むだけ。コピーして研修向けに書き換えた）
 
 ## 準備
@@ -27,6 +28,8 @@ npm install
 | 確認用の静止画だけ作り直す | `npm run render -- password-mfa --policy=d --stills-only` |
 | 語の読みを確かめる | `npm run reading -- ISMS 誤送信` |
 | 見た目を確認する（Remotion Studio。ポート 3001） | `npm run studio` |
+| 本線に組み込む部品の動作を確認する（ポート 3002） | `npm run player-demo` |
+| 視聴の記録の計算のテスト | `npm test` |
 
 - 教材ID：`personal-info`／`password-mfa`／`phishing`
 - `--policy=<規定ID>`：社内規定を反映する（`d`／`e`／`smart-flow`／`chiyoda`）。省略すると一般の教材
@@ -51,7 +54,9 @@ npm install
 | `src/visuals/Visuals.tsx` | 図解部品（不審メールの見本・パスワードの強さ・多要素認証の流れ・情報漏えいの経路・インシデント報告の流れ） |
 | `src/captions/Captions.tsx` | 字幕 |
 | `src/compositions/Lesson.tsx` | 研修動画のコンポジション |
-| `src/theme.ts` | 配色・フォント・画面の割り付け（ブランド色は本線の T17 で決まったら差し替える） |
+| `src/player/` | 本線に組み込む部品：`LessonPreview`（V06）、`LessonMp4Player`・`LessonPlayer`（V07）、視聴の記録の計算（`watch.ts`） |
+| `dev/` | 部品の動作確認ページ（`npm run player-demo`） |
+| `src/theme.ts` | 配色・フォント・画面の割り付け（ブランド色は本線の T17 の値） |
 | `pipeline/` | 台本づくり・ナレーション・書き出しのコマンド（`tts/` は音声合成の差し替え口） |
 | `data/voice.json` | 声の設定 |
 | `data/reading-dict.json` | 読み間違いを直す辞書 |
