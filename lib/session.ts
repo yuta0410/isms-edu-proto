@@ -8,6 +8,7 @@
 import "server-only";
 
 import { and, eq } from "drizzle-orm";
+import { cache } from "react";
 import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
@@ -33,7 +34,8 @@ const PRIORITY: MembershipRole[] = [
   "tenant_viewer",
 ];
 
-export async function getAdminContext(): Promise<AdminContext | null> {
+/** 1リクエストの中では1回だけ調べる（layout とページの両方から呼ばれるため） */
+export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
   const result = await auth.api.getSession({ headers: await headers() });
   if (!result) return null;
   const user = { id: result.user.id, name: result.user.name, email: result.user.email };
@@ -63,4 +65,4 @@ export async function getAdminContext(): Promise<AdminContext | null> {
     tenantDbId: m.tenantId,
     partnerDbId: null,
   };
-}
+});

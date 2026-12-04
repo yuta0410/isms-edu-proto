@@ -5,15 +5,16 @@ import { Sparkles, FileCheck2, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { StatRow } from "@/components/stat-row";
-import { ENROLLMENTS } from "@/constants/enrollments";
+import type { Enrollment } from "@/constants/enrollments";
 import { getWeakness } from "@/constants/evidence";
-import { scopeByTenant } from "@/lib/scope";
+import type { DeliverySummary } from "@/lib/dal/enrollments";
 import { useTenantWorkspace } from "@/lib/workspace";
 import {
   CourseSummaryCards,
   DashboardSection,
   EnrollmentTable,
   WeaknessMeters,
+  coursesOf,
   summarize,
 } from "@/components/dashboard/shared";
 
@@ -21,9 +22,14 @@ import {
  * テナント（契約企業）向けホーム。自社データのみを受け取り、他社情報・
  * 企業選択・アップセル導線は一切持たない。
  */
-export function TenantDashboard() {
+export function TenantDashboard({
+  rows,
+  summaries,
+}: {
+  rows: Enrollment[];
+  summaries: DeliverySummary[];
+}) {
   const ws = useTenantWorkspace();
-  const rows = scopeByTenant(ws, ENROLLMENTS, (r) => r.corp);
   const weakness = getWeakness(ws.tenantId);
   const s = summarize(rows);
   const pending = rows.filter((r) => r.status !== "completed").length;
@@ -84,7 +90,7 @@ export function TenantDashboard() {
           ]}
         />
 
-        <CourseSummaryCards rows={rows} />
+        <CourseSummaryCards summaries={summaries} />
 
         {/* 自社の理解度レポート（提案導線なし、自己解決型の導線のみ） */}
         <DashboardSection
@@ -106,6 +112,7 @@ export function TenantDashboard() {
 
         <EnrollmentTable
           rows={rows}
+          courses={coursesOf(summaries)}
           showCompany={false}
           description="自社社員の受講状況を教材ごとに確認できます。"
         />

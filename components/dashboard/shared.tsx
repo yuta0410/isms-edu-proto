@@ -18,11 +18,11 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { COURSES } from "@/constants/courses";
 import { tenantName } from "@/constants/tenants";
 import { cn } from "@/lib/utils";
 import type { Enrollment } from "@/constants/enrollments";
 import type { CompanyWeakness } from "@/constants/evidence";
+import type { DeliverySummary } from "@/lib/dal/enrollments";
 import type { CourseStatus } from "@/lib/types";
 
 const STATUS_META: Record<
@@ -38,8 +38,26 @@ const STATUS_META: Record<
   not_started: { label: "未着手", variant: "muted", icon: CircleDashed },
 };
 
-const courseTitle = (id: string) =>
-  COURSES.find((c) => c.id === id)?.title ?? id;
+/** 教材の一覧（slug と名前）。配信の集計から作る */
+export type CourseOption = { id: string; title: string };
+
+export function coursesOf(summaries: DeliverySummary[]): CourseOption[] {
+  const map = new Map<string, string>();
+  for (const s of summaries) if (!map.has(s.course_id)) map.set(s.course_id, s.title);
+  return [...map].map(([id, title]) => ({ id, title }));
+}
+
+/** 配信の集計を足し合わせる（平均点は完了人数で重み付け） */
+export function summarizeDeliveries(rows: DeliverySummary[]) {
+  const total = rows.reduce((a, r) => a + r.total, 0);
+  const completed = rows.reduce((a, r) => a + r.completed, 0);
+  const scored = rows.filter((r) => r.avg_score !== null && r.completed > 0);
+  const weight = scored.reduce((a, r) => a + r.completed, 0);
+  const avgScore = weight
+    ? Math.round(scored.reduce((a, r) => a + (r.avg_score ?? 0) * r.completed, 0) / weight)
+    : null;
+  return { total, completed, completionRate: total ? Math.round((completed / total) * 100) : 0, avgScore };
+}
 
 export function summarize(rows: Enrollment[]) {
   const total = rows.length;
@@ -83,13 +101,13 @@ export function DashboardSection({
   );
 }
 
-/** Per-course completion summary (one row per course) for the given (already scoped) rows. */
-export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
+/** 教材ごとの受講状況（1教材1行）。配信の集計（すでに見てよい範囲に絞られたもの）から作る */
+export function CourseSummaryCards({ summaries }: { summaries: DeliverySummary[] }) {
   return (
     <DashboardSection title="教材ごとの受講状況">
       <ul className="divide-y border-y">
-        {COURSES.map((course) => {
-          const s = summarize(rows.filter((r) => r.course_id === course.id));
+        {coursesOf(summaries).map((course) => {
+          const s = summarizeDeliveries(summaries.filter((r) => r.course_id === course.id));
           return (
             <li
               key={course.id}
@@ -179,13 +197,16 @@ export function WeaknessMeters({
 /** Enrollment status table with a course filter. */
 export function EnrollmentTable({
   rows,
+  courses,
   showCompany,
   description,
 }: {
   rows: Enrollment[];
+  courses: CourseOption[];
   showCompany: boolean;
   description: string;
 }) {
+  const courseTitle = (id: string) => courses.find((c) => c.id === id)?.title ?? id;
   const [filter, setFilter] = useState<string>("all");
   const filtered = useMemo(
     () =>
@@ -201,7 +222,7 @@ export function EnrollmentTable({
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
               <TabsTrigger value="all">すべて</TabsTrigger>
-              {COURSES.map((c) => (
+              {courses.map((c) => (
                 <TabsTrigger key={c.id} value={c.id}>
                   {c.title}
                 </TabsTrigger>
@@ -275,6 +296,64 @@ export function EnrollmentTable({
             </TableBody>
           </Table>
         </div>
+      </div>
+    </DashboardSection>
+  );
+}
+
+/**
+ * 配信ごとの受講状況（OEM 用）。受講者個人は出さず、人数と平均点だけを示す
+ * （OEM は RLS で受講者個人の行を見られない）。
+ */
+export function DeliverySummaryTable({
+  rows,
+  description,
+}: {
+  rows: DeliverySummary[];
+  description: string;
+}) {
+  return (
+    <DashboardSection title="配信ごとの受講状況" description={description}>
+      <div className="overflow-x-auto border-y">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>企業名</TableHead>
+              <TableHead>教材名</TableHead>
+              <TableHead>期限</TableHead>
+              <TableHead>完了</TableHead>
+              <TableHead className="text-right">平均点</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => {
+              const rate = r.total ? Math.round((r.completed / r.total) * 100) : 0;
+              return (
+                <TableRow key={r.delivery_id}>
+                  <TableCell className="font-medium">{tenantName(r.corp)}</TableCell>
+                  <TableCell>{r.title}</TableCell>
+                  <TableCell className="text-muted-foreground tabular-nums">{r.due_on}</TableCell>
+                  <TableCell className="tabular-nums">
+                    {rate}%
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      {r.completed}/{r.total} 名
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {r.avg_score !== null ? `${r.avg_score} 点` : "—"}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
+                  配信はまだありません。
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
     </DashboardSection>
   );

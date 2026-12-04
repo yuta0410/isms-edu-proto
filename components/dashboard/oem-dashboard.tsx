@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ENROLLMENTS } from "@/constants/enrollments";
+import type { DeliverySummary } from "@/lib/dal/enrollments";
 import { getWeakness } from "@/constants/evidence";
 import { visibleTenants } from "@/lib/scope";
 import { useWorkspace } from "@/lib/workspace";
@@ -31,16 +31,16 @@ import { cn } from "@/lib/utils";
 import {
   CourseSummaryCards,
   DashboardSection,
-  EnrollmentTable,
+  DeliverySummaryTable,
   WeaknessMeters,
-  summarize,
+  summarizeDeliveries,
 } from "@/components/dashboard/shared";
 
 /**
  * OEM（監査事業者）向け統括ダッシュボード。全テナントの健康状態を俯瞰し、
  * 選択した企業の弱点分析から追加コンサル提案（アップセル）へつなげる。
  */
-export function OemDashboard() {
+export function OemDashboard({ summaries }: { summaries: DeliverySummary[] }) {
   const ws = useWorkspace();
   const tenants = visibleTenants(ws);
   const [corp, setCorp] = useState<string>(tenants[0].id);
@@ -58,7 +58,7 @@ export function OemDashboard() {
 
   const weakness = getWeakness(corp);
   const companyName = tenants.find((t) => t.id === corp)?.name ?? "対象企業";
-  const tenantRows = ENROLLMENTS.filter((r) => r.corp === corp);
+  const tenantRows = summaries.filter((r) => r.corp === corp);
 
   async function copyUpsellEmail() {
     try {
@@ -134,8 +134,8 @@ export function OemDashboard() {
               </TableHeader>
               <TableBody>
                 {tenants.map((t) => {
-                  const s = summarize(
-                    ENROLLMENTS.filter((r) => r.corp === t.id),
+                  const s = summarizeDeliveries(
+                    summaries.filter((r) => r.corp === t.id),
                   );
                   const w = getWeakness(t.id);
                   const worst = Math.max(
@@ -191,7 +191,7 @@ export function OemDashboard() {
           </div>
         </DashboardSection>
 
-        <CourseSummaryCards rows={tenantRows} />
+        <CourseSummaryCards summaries={tenantRows} />
 
         {/* セキュリティ弱点・リスク分析（企業選択に連動） */}
         <DashboardSection
@@ -280,10 +280,9 @@ export function OemDashboard() {
           </div>
         </DashboardSection>
 
-        <EnrollmentTable
-          rows={ENROLLMENTS}
-          showCompany
-          description="全契約企業の受講状況です。教材名でフィルタできます。"
+        <DeliverySummaryTable
+          rows={summaries}
+          description="全契約企業の配信ごとの完了人数と平均点です。受講者個人の記録は各社の管理者だけが見られます。"
         />
       </div>
     </div>
