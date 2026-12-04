@@ -18,43 +18,12 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
 import { COURSES } from "@/constants/courses";
 import { tenantName } from "@/constants/tenants";
 import { cn } from "@/lib/utils";
 import type { Enrollment } from "@/constants/enrollments";
 import type { CompanyWeakness } from "@/constants/evidence";
 import type { CourseStatus } from "@/lib/types";
-
-// Severity styling for a category's quiz incorrect rate.
-export function severityOf(rate: number) {
-  if (rate >= 50)
-    return {
-      variant: "destructive" as const,
-      label: "危険",
-      bar: "bg-destructive",
-      text: "text-destructive",
-    };
-  if (rate >= 25)
-    return {
-      variant: "warning" as const,
-      label: "注意",
-      bar: "bg-warning",
-      text: "text-warning",
-    };
-  return {
-    variant: "success" as const,
-    label: "安全",
-    bar: "bg-success",
-    text: "text-success",
-  };
-}
 
 const STATUS_META: Record<
   CourseStatus,
@@ -86,11 +55,38 @@ export function summarize(rows: Enrollment[]) {
   return { total, completed, completionRate, avgScore };
 }
 
+/** ダッシュボードの区画。カードで囲まず、見出し＋説明＋中身だけにする */
+export function DashboardSection({
+  title,
+  description,
+  aside,
+  children,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="mb-6">
+      <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {description && (
+            <p className="text-xs text-muted-foreground">{description}</p>
+          )}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /** Per-course completion summary (one row per course) for the given (already scoped) rows. */
 export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
   return (
-    <section className="mb-6">
-      <h2 className="mb-2 text-sm font-semibold">教材ごとの受講状況</h2>
+    <DashboardSection title="教材ごとの受講状況">
       <ul className="divide-y border-y">
         {COURSES.map((course) => {
           const s = summarize(rows.filter((r) => r.course_id === course.id));
@@ -100,7 +96,7 @@ export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
               className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_12rem_6rem_5rem]"
             >
               <span className="truncate font-medium">{course.title}</span>
-              <div className="col-span-2 h-2 overflow-hidden rounded-sm bg-muted sm:col-span-1">
+              <div className="col-span-2 h-1.5 overflow-hidden rounded-sm bg-muted sm:col-span-1">
                 <div
                   className={cn(
                     "h-full rounded-sm transition-all",
@@ -122,7 +118,7 @@ export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
           );
         })}
       </ul>
-    </section>
+    </DashboardSection>
   );
 }
 
@@ -142,43 +138,41 @@ export function WeaknessMeters({
     ...weakness.categories.map((c) => c.incorrect_rate),
   );
   return (
-    <div className="flex flex-col gap-4">
+    <ul className="divide-y border-y">
       {weakness.categories.map((c) => {
-        const sev = severityOf(c.incorrect_rate);
-        const isWeakest = c.incorrect_rate === weakestRate;
+        const isWeakest = c.incorrect_rate === weakestRate && c.incorrect_rate >= 25;
         return (
-          <div key={c.category} className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="flex items-center gap-2 font-medium">
-                {c.category}
-                <Badge variant={sev.variant}>
-                  {sev.variant === "destructive" && (
-                    <AlertTriangle className="size-3" />
-                  )}
-                  {isWeakest && c.incorrect_rate >= 50
-                    ? "最弱点：要対策"
-                    : sev.label}
+          <li
+            key={c.category}
+            className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_12rem_7rem_10rem]"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium">{c.category}</span>
+              {isWeakest ? (
+                <Badge variant="destructive">
+                  <AlertTriangle className="size-3" />
+                  最弱点
                 </Badge>
-              </span>
-              <div className="flex items-center gap-4">
-                <span
-                  className={`text-sm font-semibold tabular-nums ${sev.text}`}
-                >
-                  不正解率 {c.incorrect_rate}%
-                </span>
-                {isWeakest && renderAction?.()}
-              </div>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-sm bg-muted">
+              ) : (
+                c.incorrect_rate >= 25 && <Badge variant="warning">注意</Badge>
+              )}
+            </span>
+            <div className="col-span-2 h-1.5 overflow-hidden rounded-sm bg-muted sm:col-span-1">
               <div
-                className={`h-full rounded-sm transition-all ${sev.bar}`}
+                className="h-full rounded-sm bg-primary transition-all"
                 style={{ width: `${c.incorrect_rate}%` }}
               />
             </div>
-          </div>
+            <span className="row-start-1 text-right tabular-nums sm:row-start-auto">
+              不正解率 {c.incorrect_rate}%
+            </span>
+            <span className="hidden justify-end sm:flex">
+              {isWeakest && renderAction?.()}
+            </span>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }
 
@@ -201,12 +195,8 @@ export function EnrollmentTable({
   const colSpan = showCompany ? 6 : 5;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>受講ステータス一覧</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <DashboardSection title="受講ステータス一覧" description={description}>
+      <div className="flex flex-col gap-2">
         <div className="overflow-x-auto">
           <Tabs value={filter} onValueChange={setFilter}>
             <TabsList>
@@ -220,7 +210,7 @@ export function EnrollmentTable({
           </Tabs>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto border-y">
           <Table>
             <TableHeader>
               <TableRow>
@@ -260,9 +250,7 @@ export function EnrollmentTable({
                       {r.score_rate !== null ? (
                         <span
                           className={
-                            r.score_rate === 100
-                              ? "font-medium text-success"
-                              : "font-medium"
+                            "tabular-nums"
                           }
                         >
                           {r.score_rate}%
@@ -287,7 +275,7 @@ export function EnrollmentTable({
             </TableBody>
           </Table>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </DashboardSection>
   );
 }

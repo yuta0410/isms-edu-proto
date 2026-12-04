@@ -5,14 +5,11 @@ import Link from "next/link";
 import {
   Sparkles,
   FileCheck2,
-  ShieldAlert,
-  AlertTriangle,
   Lightbulb,
   Mail,
   Copy,
   Check,
   X,
-  Building2,
   SquareKanban,
 } from "lucide-react";
 
@@ -26,13 +23,6 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
 import { ENROLLMENTS } from "@/constants/enrollments";
 import { getWeakness } from "@/constants/evidence";
 import { visibleTenants } from "@/lib/scope";
@@ -40,9 +30,9 @@ import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import {
   CourseSummaryCards,
+  DashboardSection,
   EnrollmentTable,
   WeaknessMeters,
-  severityOf,
   summarize,
 } from "@/components/dashboard/shared";
 
@@ -67,9 +57,6 @@ export function OemDashboard() {
   }
 
   const weakness = getWeakness(corp);
-  const weakestRate = Math.max(
-    ...weakness.categories.map((c) => c.incorrect_rate),
-  );
   const companyName = tenants.find((t) => t.id === corp)?.name ?? "対象企業";
   const tenantRows = ENROLLMENTS.filter((r) => r.corp === corp);
 
@@ -129,17 +116,11 @@ export function OemDashboard() {
 
       <div className="mx-auto max-w-6xl px-6 py-6">
         {/* ポートフォリオ：全テナントのヘルス */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="size-4 text-primary" />
-              契約企業ポートフォリオ
-            </CardTitle>
-            <CardDescription>
-              行をクリックすると、その企業の弱点分析・受講状況に切り替わります。
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="overflow-x-auto">
+        <DashboardSection
+          title="契約企業ポートフォリオ"
+          description="行をクリックすると、その企業の弱点分析・受講状況に切り替わります。"
+        >
+          <div className="overflow-x-auto border-y">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -160,7 +141,6 @@ export function OemDashboard() {
                   const worst = Math.max(
                     ...w.categories.map((c) => c.incorrect_rate),
                   );
-                  const sev = severityOf(worst);
                   const selected = t.id === corp;
                   return (
                     <TableRow
@@ -189,13 +169,11 @@ export function OemDashboard() {
                         {s.avgScore !== null ? `${s.avgScore} 点` : "—"}
                       </TableCell>
                       <TableCell>
-                        <span className={sev.text}>
-                          {w.upsell.weakest}（{worst}%）
-                        </span>
+                        {w.upsell.weakest}（{worst}%）
                       </TableCell>
                       <TableCell className="text-right">
                         {worst >= 50 ? (
-                          <Badge variant="destructive">
+                          <Badge variant="info">
                             <Lightbulb className="size-3" />
                             提案機会あり
                           </Badge>
@@ -210,37 +188,22 @@ export function OemDashboard() {
                 })}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
+          </div>
+        </DashboardSection>
 
         <CourseSummaryCards rows={tenantRows} />
 
         {/* セキュリティ弱点・リスク分析（企業選択に連動） */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldAlert className="size-4 text-destructive" />
-                  セキュリティ弱点・リスク分析
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  <span className="font-medium text-foreground">
-                    {companyName}
-                  </span>
-                  ｜カテゴリ別のクイズ不正解率から弱点を可視化します。
-                </CardDescription>
-              </div>
-              <Badge
-                variant={weakestRate >= 50 ? "destructive" : "warning"}
-                className="w-fit"
-              >
-                <AlertTriangle className="size-3" />
-                最弱点：{weakness.upsell.weakest}（{weakestRate}%）
-              </Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+        <DashboardSection
+          title="セキュリティ弱点・リスク分析"
+          description={
+            <>
+              <span className="font-medium text-foreground">{companyName}</span>
+              ｜カテゴリ別のクイズ不正解率から弱点を可視化します。
+            </>
+          }
+        >
+          <div className="flex flex-col gap-4">
             <WeaknessMeters
               weakness={weakness}
               renderAction={() => (
@@ -314,8 +277,8 @@ export function OemDashboard() {
                 </div>
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </DashboardSection>
 
         <EnrollmentTable
           rows={ENROLLMENTS}

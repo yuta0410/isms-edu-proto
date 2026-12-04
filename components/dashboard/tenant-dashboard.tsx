@@ -1,28 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import {
-  Sparkles,
-  FileCheck2,
-  ChartNoAxesColumn,
-  Send,
-} from "lucide-react";
+import { Sparkles, FileCheck2, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { StatRow } from "@/components/stat-row";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
 import { ENROLLMENTS } from "@/constants/enrollments";
 import { getWeakness } from "@/constants/evidence";
 import { scopeByTenant } from "@/lib/scope";
 import { useTenantWorkspace } from "@/lib/workspace";
 import {
   CourseSummaryCards,
+  DashboardSection,
   EnrollmentTable,
   WeaknessMeters,
   summarize,
@@ -98,30 +87,22 @@ export function TenantDashboard() {
         <CourseSummaryCards rows={rows} />
 
         {/* 自社の理解度レポート（提案導線なし、自己解決型の導線のみ） */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ChartNoAxesColumn className="size-4 text-primary" />
-              理解度レポート
-            </CardTitle>
-            <CardDescription>
-              確認テストのカテゴリ別不正解率です。数値が高い分野は、追加の教材配信で底上げできます。
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <WeaknessMeters
-              weakness={weakness}
-              renderAction={() => (
-                <Link href="/admin/courses">
-                  <Button variant="outline" size="sm" className="gap-2">
-                    <Send className="size-3.5" />
-                    おすすめ教材を配信
-                  </Button>
-                </Link>
-              )}
-            />
-          </CardContent>
-        </Card>
+        <DashboardSection
+          title="理解度レポート"
+          description="確認テストのカテゴリ別不正解率です。数値が高い分野は、追加の教材配信で底上げできます。"
+        >
+          <WeaknessMeters
+            weakness={weakness}
+            renderAction={() => (
+              <Link href="/admin/courses">
+                <Button variant="outline" size="sm" className="gap-2">
+                  <Send className="size-3.5" />
+                  おすすめ教材を配信
+                </Button>
+              </Link>
+            )}
+          />
+        </DashboardSection>
 
         <EnrollmentTable
           rows={rows}
