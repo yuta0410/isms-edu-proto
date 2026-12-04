@@ -14,6 +14,7 @@ import {
   updateMember,
   type WriteResult,
 } from "@/lib/dal/member-writes";
+import { issueLearnerLink } from "@/lib/dal/learner-links";
 import type { CsvParseResult, MemberInput } from "@/lib/members/csv";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,4 +70,12 @@ export async function renameGroupAction(id: string, name: string): Promise<Write
 export async function deleteGroupAction(id: string): Promise<WriteResult> {
   if (!UUID.test(id)) return { ok: false, error: "対象のグループが見つかりません" };
   return done(await deleteGroup(await requireDalContext(), id));
+}
+
+/** 受講者1人の受講リンクを発行する（メールのない職員に渡すため。有効期限は14日） */
+export async function issueLearnerLinkAction(
+  memberId: string,
+): Promise<{ ok: true; url: string; expiresAt: string } | { ok: false; error: string }> {
+  if (!UUID.test(memberId)) return { ok: false, error: "対象の受講者が見つかりません" };
+  return issueLearnerLink(await requireDalContext(), memberId, null);
 }

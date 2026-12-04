@@ -156,12 +156,12 @@ function AdminShell({
             </span>
           </div>
           <Link
-            href={tenant ? `/pages/course?corp=${tenant.id}` : "/pages/course"}
+            href="/learn/login"
             className="flex items-center justify-center gap-4 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:justify-start md:px-4"
-            title="受講ポータル"
+            title="受講者の画面"
           >
             <GraduationCap className="size-[1.15rem] shrink-0" />
-            <span className="hidden md:inline">受講ポータル</span>
+            <span className="hidden md:inline">受講者の画面</span>
           </Link>
           <button
             type="button"

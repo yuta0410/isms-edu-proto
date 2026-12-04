@@ -8,7 +8,6 @@ import {
   Loader2,
   CheckCircle2,
   Link2,
-  Copy,
   Check,
   MessageCircle,
   Hash,
@@ -116,7 +115,6 @@ export function DistributionModal({
     line: true,
     slack: false,
   });
-  const [copied, setCopied] = useState(false);
   // 受講期限（初期値：1ヶ月後）と、期限3日前の自動リマインド。
   const [minDue] = useState(() => toIsoDate(new Date()));
   const [dueOn, setDueOn] = useState(() => toIsoDate(addMonths(new Date(), 1)));
@@ -131,7 +129,6 @@ export function DistributionModal({
     if (open) {
       setPhase("config");
       setStep(0);
-      setCopied(false);
       // Drop targets that are not visible in the current mode.
       setCorps((prev) => {
         const kept = prev.filter((c) => companies.some((x) => x.corp === c));
@@ -139,14 +136,6 @@ export function DistributionModal({
       });
     }
   }
-
-  const primaryCorp = corps[0] ?? defaultCorps[0];
-  // Derive the base URL from the current origin so the issued link matches the
-  // running environment (localhost in dev, the Vercel URL in production). Falls
-  // back to an empty string during SSR; the link is only shown after the modal
-  // is opened client-side, so the origin is always available at that point.
-  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const magicLink = `${baseUrl}/pages/course?token=magic123&corp=${primaryCorp}`;
 
   function toggleCorp(corp: string) {
     setCorps((prev) =>
@@ -168,16 +157,6 @@ export function DistributionModal({
         return s + 1;
       });
     }, STEP_MS);
-  }
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(magicLink);
-    } catch {
-      /* clipboard may be unavailable; ignore in prototype */
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
   }
 
   const activeChannels = (Object.keys(channels) as NotifyChannel[]).filter(
@@ -459,37 +438,11 @@ export function DistributionModal({
               )}
             </div>
 
-            {/* Magic link with copy */}
-            <div>
-              <label className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                <Link2 className="size-3.5" />
-                受講用マジックリンク
-              </label>
-              <div className="flex items-center gap-2">
-                <Input readOnly value={magicLink} className="font-mono text-xs" />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={copyLink}
-                  className="shrink-0 gap-1"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="size-3.5 text-success" />
-                      コピー済み
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="size-3.5" />
-                      コピー
-                    </>
-                  )}
-                </Button>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                ※ このリンクを開くとログイン不要で「{companies.find((x) => x.corp === primaryCorp)?.name}」の専用ポータルが開きます。
-              </p>
-            </div>
+            {/* 受講リンクは受講者ごとに発行する（固定のリンクはない）。メールでの送信は T07 */}
+            <p className="flex items-start gap-2 text-xs text-muted-foreground">
+              <Link2 className="mt-0.5 size-3.5 shrink-0" />
+              受講リンクは受講者ごとに個別に発行され、本人にだけ届きます（他人のリンクでは受講できません）。
+            </p>
 
             <div className="flex justify-end gap-2 border-t pt-4">
               <Button variant="ghost" onClick={() => setPhase("config")}>

@@ -126,7 +126,9 @@ async function main() {
     "select app.current_tenant_id() as tenant, app.current_user_id() as user_id",
   );
   let leaked = 0;
-  for (const t of tables.filter((x) => x.startsWith("public."))) {
+  // 受講者のログインリンク・ログイン状態（T06）は関数経由だけで使い、app_user には権限がない
+  const FUNCTION_ONLY = ["public.learner_link_tokens", "public.learner_sessions"];
+  for (const t of tables.filter((x) => x.startsWith("public.") && !FUNCTION_ONLY.includes(x))) {
     const { rows } = await client.query<{ n: number }>(`select count(*)::int as n from ${t}`);
     leaked += rows[0].n;
   }
@@ -167,6 +169,9 @@ async function main() {
   await expectReject(client, "app_user が学習ログを更新する（権限なし）",
     "update learning_events set duration_sec = 0", "app_user");
   await expectReject(client, "app_user が証跡を削除する（権限なし）", "delete from evidence_reports", "app_user");
+  await expectReject(client, "app_user がログインリンクの表を直接読む（関数経由だけ）", "select * from learner_link_tokens", "app_user");
+  await expectReject(client, "app_user がログイン状態の表に直接書く（関数経由だけ）",
+    "insert into learner_sessions (partner_id, tenant_id, member_id, token_hash, expires_at) values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), repeat('a', 64), now())", "app_user");
   await expectReject(client, "完了なのに完了日時がない受講記録",
     "update enrollments set status = 'completed', completed_at = null where status = 'not_started'");
   await expectReject(client, "テナントスコープの教材に tenant_id がない",

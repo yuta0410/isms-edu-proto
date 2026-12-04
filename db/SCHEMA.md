@@ -51,6 +51,7 @@ erDiagram
 | EVIDENCE_REPORTS | `evidence_reports` | 同じ（スナップショット・SHA-256・検証用トークン） |
 | USERS / MEMBERSHIPS | `auth.users`（Better Auth）/ `memberships` | 管理者のみ。受講者は `members` で表し、T06 のマジックリンクで認証する |
 | — | `audit_events` | 設計書 §4.7 L6 の監査ログ（追記専用） |
+| — | `learner_link_tokens` / `learner_sessions` | T06。受講者の個別ログインリンクとログイン状態（`db/migrations/0002_learner_auth.sql`）。鍵はハッシュ値だけを保存し、アプリからは関数経由でだけ使う |
 | PARTNER_BRANDING | 作らない | ホワイトラベルは後回し（P2）。当面は `partners.brand_name` のみ |
 | AUDIT_ACCESS_SESSIONS | 作らない | 監査対応モードは後回し（P2） |
 | OPPORTUNITIES | 作らない | 提案パイプラインは後回し（P2）。当面は `constants/accounts.ts` のまま |
@@ -77,7 +78,20 @@ erDiagram
 | どれでもない | — | 0行 | なし |
 
 - OEM が受講状況を見るときは集計関数 `app.partner_delivery_summary()`（配信ごとの対象・完了人数・平均点）を使う
-- 受講者の文脈（member_id）はサーバーがマジックリンクを検証してから設定する前提（T06）
+- 受講者の文脈（member_id）は、サーバーが Cookie を `app.resolve_learner_session()` で確かめてから設定する（T06）
+
+## 受講者のログイン（T06）
+
+| 関数 | 呼ぶ人 | 内容 |
+| --- | --- | --- |
+| `app.issue_learner_link(受講者, 配信, 鍵のハッシュ)` | 会社の管理者（owner / admin） | 自社の有効な受講者にだけ発行。配信を指定するなら本人がその配信の対象であること。期限は受講期限の日の終わり（日本時間）、過ぎた配信・配信なしは14日 |
+| `app.issue_learner_links_by_email(メール, ハッシュの配列)` | ログイン前の受講者 | メールが一致する有効な受講者ごとに14日のリンクを発行。2分以内の再依頼は発行しない |
+| `app.peek_learner_link(ハッシュ)` | リンクを開いたとき（GET） | 状態（有効・使用済み・期限切れ・使えない）を返す。**使用済みにはしない**（メールのセキュリティ機能が先に開いても使える） |
+| `app.redeem_learner_link(ハッシュ, Cookie のハッシュ)` | 「受講を始める」（POST） | リンクを使用済みにし、30日のログイン状態を作る |
+| `app.resolve_learner_session(Cookie のハッシュ)` | 受講画面を開くたび | 有効なら本人を返し、期限を30日後に延ばす（書き込みは1時間に1回まで） |
+| `app.revoke_learner_session(Cookie のハッシュ)` | ログアウト | ログイン状態を取り消す |
+
+2つの表は RLS を有効にしてポリシーを置かず、`app_user` の権限も外している（直接は読み書きできない）。
 - テスト：`npm run db:test:rls`（PGlite。A社・B社・閲覧のみ・OEM・受講者・なりすましの各文脈で確認）
 
 ## シードの中身（`npm run db:seed:generate`）

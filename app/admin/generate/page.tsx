@@ -830,7 +830,7 @@ export default function GeneratePage() {
               </div>
               {added ? (
                 <div className="flex items-center gap-2">
-                  <Link href="/pages/course">
+                  <Link href="/learn/login">
                     <Button variant="outline" className="gap-2">
                       受講画面で確認する
                     </Button>

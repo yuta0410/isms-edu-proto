@@ -62,3 +62,22 @@ export function testMail(to: string, sentAt: string): MailMessage {
     html: layout(lines),
   };
 }
+
+/** 受講者のログインリンク（本人の再発行依頼。配信の案内は T07 で別の文面にする） */
+export function learnerLinkMail(
+  to: string,
+  opts: { memberName: string; tenantName: string; url: string; expiresAt: string },
+): MailMessage {
+  const lines = [
+    `${opts.memberName} 様`,
+    `${opts.tenantName} の情報セキュリティ教育の受講リンクをお送りします。`,
+    `次のリンクを開き、「受講を始める」を押してください（有効期限：${opts.expiresAt}）。一度使うと、同じ端末では30日間ログインしたままになります。`,
+    "お心当たりがない場合は、このメールを破棄してください。",
+  ];
+  return {
+    to,
+    subject: `【ISMS教育ツール】${opts.tenantName} 受講リンクのご案内`,
+    text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
+    html: layout(lines, { label: "受講画面を開く", url: opts.url }),
+  };
+}

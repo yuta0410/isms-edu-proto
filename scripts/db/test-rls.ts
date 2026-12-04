@@ -7,6 +7,7 @@
  * 追加し、app_user ＋ set_config の文脈ごとに「見える行・書ける行」を確かめる。
  * 1つでも失敗すると終了コード 1。
  */
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -97,6 +98,22 @@ async function main() {
       await db.exec("rollback");
     }
   }
+  /** as() と同じだが、成功したら確定する（発行・ログインの結果を次の確認で使うため） */
+  async function asCommit<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
+    await db.exec("begin; set local role app_user;");
+    try {
+      await db.query(
+        `select set_config('app.user_id', $1, true), set_config('app.partner_id', $2, true),
+                set_config('app.tenant_id', $3, true), set_config('app.member_id', $4, true)`,
+        [ctx.userId ?? "", ctx.partnerId ?? "", ctx.tenantId ?? "", ctx.memberId ?? ""]);
+      const r = await fn();
+      await db.exec("commit");
+      return r;
+    } catch (e) {
+      await db.exec("rollback");
+      throw e;
+    }
+  }
   const count = async (sql: string, params: unknown[] = []) => Number(await one(`select count(*)::int v from (${sql}) x`, params));
   /** 例外になれば true（RLS の WITH CHECK 違反など） */
   async function rejects(sql: string, params: unknown[] = []) {
@@ -120,8 +137,9 @@ async function main() {
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where n.nspname = 'public' and c.relkind = 'r'
        and (not c.relrowsecurity or not c.relforcerowsecurity
-            or not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname))`);
-  if (loose.rows.length === 0) ok("public の全表で RLS が有効・FORCE 済み・ポリシーあり");
+            or (not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)
+                and has_table_privilege('app_user', c.oid, 'select, insert, update, delete')))`);
+  if (loose.rows.length === 0) ok("public の全表で RLS が有効・FORCE 済み・ポリシーあり（関数経由だけの表は app_user の権限なし）");
   else ng("RLS の設定漏れ", loose.rows.map((r) => `${r.relname}(enabled=${r.enabled}, force=${r.forced}, policies=${r.policies})`).join(", "));
 
   // ---------------------------------------------------------------------------
@@ -227,6 +245,73 @@ async function main() {
     expectEq("他人の受講記録を更新 → 0行",
       await affected("update enrollments set last_slide_index = 1 where id = $1", [otherEnrollmentA]), 0);
   });
+
+  // ---------------------------------------------------------------------------
+  console.log("■ 受講者のログインリンクとログイン状態（T06）");
+  const hash = () => randomBytes(32).toString("hex");
+  const learnerB = await one("select member_id v from enrollments where tenant_id = $1 limit 1", [tenantB]);
+  const ownDeliveryA = await one("select delivery_id v from enrollments where id = $1", [ownEnrollmentA]);
+  const notMineDeliveryA = await one(
+    "select id v from deliveries where tenant_id = $1 and id not in (select delivery_id from enrollments where member_id = $2) limit 1",
+    [tenantA, learnerA]);
+  const issue = (ctx: Ctx, member: string, delivery: string | null, h = hash()) =>
+    asCommit(ctx, () => rejects("select app.issue_learner_link($1, $2, $3)", [member, delivery, h]));
+  const adminCtxA = { userId: users.adminA, partnerId: partner, tenantId: tenantA };
+  const linkA = hash();
+  expectEq("A社の管理者が自社の受講者に配信つきリンクを発行 → 成功", await issue(adminCtxA, learnerA, ownDeliveryA, linkA), false);
+  const due = await db.query<{ ok: boolean }>(
+    `select l.expires_at = case when ((d.due_on + 1)::timestamp at time zone 'Asia/Tokyo') > now()
+                                then ((d.due_on + 1)::timestamp at time zone 'Asia/Tokyo')
+                                else l.created_at + interval '14 days' end as ok
+       from learner_link_tokens l join deliveries d on d.id = l.delivery_id where l.token_hash = $1`, [linkA]);
+  expectEq("有効期限は受講期限の日の終わり（過ぎていれば14日）", due.rows[0]?.ok, true);
+  const plain = hash();
+  await issue(adminCtxA, learnerA, null, plain);
+  expectEq("配信なしのリンクは14日",
+    await one("select (expires_at = created_at + interval '14 days') v from learner_link_tokens where token_hash = $1", [plain]), true);
+  expectEq("A社の管理者が B社の受講者に発行 → 拒否", await issue(adminCtxA, learnerB, null), true);
+  expectEq("閲覧のみの管理者が発行 → 拒否", await issue({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, learnerA, null), true);
+  expectEq("OEM が発行 → 拒否", await issue({ userId: users.oem, partnerId: partner }, learnerA, null), true);
+  expectEq("対象でない配信のリンク → 拒否", await issue(adminCtxA, learnerA, notMineDeliveryA), true);
+  expectEq("文脈なし（ログイン前）で発行 → 拒否", await issue({}, learnerA, null), true);
+
+  const peek = (h: string) =>
+    as({}, async () => (await db.query<{ state: string; member_name: string | null }>(
+      "select * from app.peek_learner_link($1)", [h])).rows[0] ?? null);
+  const redeem = (h: string, sess = hash()) =>
+    asCommit({}, async () => (await db.query<{ member_id: string; tenant_id: string }>(
+      "select * from app.redeem_learner_link($1, $2)", [h, sess])).rows);
+  const resolve = (sess: string) =>
+    asCommit({}, async () => (await db.query<{ member_id: string }>("select * from app.resolve_learner_session($1)", [sess])).rows);
+  expectEq("リンクを開いただけ（確認）では使用済みにならない", [(await peek(linkA))?.state, (await peek(linkA))?.state], ["valid", "valid"]);
+  expectEq("存在しないリンク → 0件", await peek(hash()), null);
+  const sessA = hash();
+  const first = await redeem(linkA, sessA);
+  expectEq("「受講を始める」で本人としてログインできる", first.map((r) => [r.member_id, r.tenant_id]), [[learnerA, tenantA]]);
+  expectEq("同じリンクの2回目 → 使えない", (await redeem(linkA)).length, 0);
+  expectEq("使ったリンクの状態は「使用済み」・名前は出さない", [(await peek(linkA))?.state, (await peek(linkA))?.member_name], ["used", null]);
+  expectEq("ログイン状態から本人が分かる", (await resolve(sessA)).map((r) => r.member_id), [learnerA]);
+  expectEq("でたらめな Cookie → 0件", (await resolve(hash())).length, 0);
+  expectEq("ログイン状態は30日",
+    await one("select (expires_at = created_at + interval '30 days') v from learner_sessions where token_hash = $1", [sessA]), true);
+
+  await db.query("update learner_link_tokens set expires_at = now() - interval '1 second' where token_hash = $1", [plain]);
+  expectEq("期限切れのリンク → 状態は「期限切れ」で使えない", [(await peek(plain))?.state, (await redeem(plain)).length], ["expired", 0]);
+
+  await db.query("update members set status = 'inactive' where id = $1", [learnerA]);
+  expectEq("無効にした受講者はログイン状態も使えない", (await resolve(sessA)).length, 0);
+  await db.query("update members set status = 'active' where id = $1", [learnerA]);
+  await asCommit({}, () => db.query("select app.revoke_learner_session($1)", [sessA]));
+  expectEq("ログアウトした後は使えない", (await resolve(sessA)).length, 0);
+
+  await db.query("update members set email = 'learner-a@t06.example' where id = $1", [learnerA]);
+  const byEmail = (email: string) =>
+    asCommit({}, async () => (await db.query<{ tenant_name: string }>(
+      "select * from app.issue_learner_links_by_email($1, $2)", [email, [hash(), hash()]])).rows);
+  expectEq("メールアドレスで再発行（大文字でも一致）", (await byEmail(" Learner-A@T06.example ")).length, 1);
+  expectEq("2分以内の再依頼は発行しない", (await byEmail("learner-a@t06.example")).length, 0);
+  expectEq("登録のないアドレス → 0件", (await byEmail("nobody@t06.example")).length, 0);
+  expectEq("文脈なしでは表を直接読めない", await as({}, () => rejects("select * from learner_link_tokens")), true);
 
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);

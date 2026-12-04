@@ -404,3 +404,32 @@ export const auditEvents = pgTable("audit_events", {
   ip: inet("ip"),
   userAgent: text("user_agent"),
 });
+
+// ---------------------------------------------------------------------------
+// 受講者のログインリンクとログイン状態（T06）。アプリからは直接読み書きできず、
+// app.issue_learner_link() などの関数経由で使う（db/migrations/0002_learner_auth.sql）
+// ---------------------------------------------------------------------------
+export const learnerLinkTokens = pgTable("learner_link_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  deliveryId: uuid("delivery_id"),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: tstz("expires_at").notNull(),
+  usedAt: tstz("used_at"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+});
+
+export const learnerSessions = pgTable("learner_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  expiresAt: tstz("expires_at").notNull(),
+  lastSeenAt: tstz("last_seen_at").notNull().defaultNow(),
+  revokedAt: tstz("revoked_at"),
+  createdAt: createdAt(),
+});

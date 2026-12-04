@@ -32,6 +32,7 @@ import { MEMBER_STATUS_META, type Member } from "@/constants/members";
 import { setMemberActiveAction } from "@/app/admin/members/actions";
 import { CsvImportDialog } from "@/components/admin/members/csv-import-dialog";
 import { GroupsDialog } from "@/components/admin/members/groups-dialog";
+import { LinkDialog } from "@/components/admin/members/link-dialog";
 import { MemberDialog } from "@/components/admin/members/member-dialog";
 import type { GroupInfo } from "@/lib/dal/members";
 import { useTenantWorkspace } from "@/lib/workspace";
@@ -46,6 +47,7 @@ export function MembersView({ members, groups }: { members: Member[]; groups: Gr
   const [group, setGroup] = useState<string>("all");
   const [dialog, setDialog] = useState<"add" | "csv" | "groups" | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [linkFor, setLinkFor] = useState<Member | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -230,6 +232,14 @@ export function MembersView({ members, groups }: { members: Member[]; groups: Gr
                           <Button
                             size="sm"
                             variant="ghost"
+                            onClick={() => setLinkFor(m)}
+                            disabled={pending || m.status === "inactive"}
+                          >
+                            受講リンク
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
                             className={m.status === "inactive" ? undefined : "text-destructive"}
                             onClick={() => toggleActive(m)}
                             disabled={pending}
@@ -265,6 +275,7 @@ export function MembersView({ members, groups }: { members: Member[]; groups: Gr
           setEditing(null);
         }}
       />
+      <LinkDialog member={linkFor} onClose={() => setLinkFor(null)} />
       <CsvImportDialog open={dialog === "csv"} onClose={() => setDialog(null)} />
       <GroupsDialog open={dialog === "groups"} groups={groups} onClose={() => setDialog(null)} />
     </div>
