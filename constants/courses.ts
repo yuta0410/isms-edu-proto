@@ -28,6 +28,7 @@ export const COURSES: Course[] = [
       },
       {
         title: "個人情報に関する主なリスク",
+        visual: "leak_routes",
         bullets: [
           "外部からの攻撃（不正アクセス・フィッシング・マルウェア）",
           "内部要因（メール誤送信・端末の置き忘れ・権限管理の不備）",
@@ -106,6 +107,7 @@ export const COURSES: Course[] = [
       },
       {
         title: "多要素認証（MFA）で守りを固める",
+        visual: "mfa_flow",
         bullets: [
           "「知識（パスワード）」に「所持（スマホ等）」を加える",
           "パスワードが漏れても単独ではログインされにくくなる",
@@ -172,6 +174,7 @@ export const COURSES: Course[] = [
       },
       {
         title: "開いてしまったときの初動対応",
+        layout: "flow",
         bullets: [
           "ただちにネットワークから切断（LANケーブルを抜く/Wi-Fiオフ）",
           "自分で解決しようとせず、すぐに情報システム部門へ報告",

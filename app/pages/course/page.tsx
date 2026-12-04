@@ -147,7 +147,7 @@ function Portal() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between gap-4 border-b px-6 py-5">
+      <header className="flex items-center justify-between gap-4 border-b px-4 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <div
             className={`flex size-10 items-center justify-center rounded-md ${accent.icon}`}
@@ -180,7 +180,7 @@ function Portal() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-5xl px-6 py-10">
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
         {tenant && (
           <div className={`mb-6 rounded-md px-4 py-3 ${accent.badge}`}>
             <p className="text-sm font-medium">
@@ -214,7 +214,7 @@ function Portal() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {courses.map((course) => (
               <Card
                 key={course.id}
@@ -224,7 +224,7 @@ function Portal() {
                   <Badge variant="info" className="w-fit">
                     ISMS 教育
                   </Badge>
-                  <CardTitle className="mt-1 text-xl leading-snug">
+                  <CardTitle className="mt-1 text-lg leading-snug">
                     {course.title}
                   </CardTitle>
                   <CardDescription className="flex items-center gap-1.5 text-sm">
@@ -233,12 +233,12 @@ function Portal() {
                     {course.slides.length} 枚
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="flex-1 px-6 text-[0.95rem] leading-relaxed text-muted-foreground">
+                <CardContent className="flex-1 px-6 text-sm leading-relaxed text-muted-foreground">
                   {course.description}
                 </CardContent>
                 <CardFooter className="px-6">
                   <Link href={courseHref(course.id)} className="w-full">
-                    <Button size="lg" className="w-full gap-2 text-base">
+                    <Button size="lg" className="h-12 w-full gap-2 text-base sm:h-10">
                       受講を開始する
                       <ArrowRight className="size-4" />
                     </Button>

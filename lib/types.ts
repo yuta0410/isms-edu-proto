@@ -1,10 +1,19 @@
 // Shared data structures for the ISMS education materials tool.
 // Keys are snake_case to stay n8n / Structured-Output friendly.
 
+/** スライドの見せ方。bullets＝箇条書き / flow＝手順の流れ / compare＝「ラベル：内容」の対比 */
+export type SlideLayout = "bullets" | "flow" | "compare";
+
 export interface Slide {
   title: string;
   bullets: string[];
   narration: string;
+  /** 見せ方。省略時は bullets（受講画面・動画で共通） */
+  layout?: SlideLayout;
+  /** 図解の部品の指定（例：mfa_flow / leak_routes）。省略時は図解なし */
+  visual?: string;
+  /** 画面で強調する語 */
+  emphasis?: string[];
 }
 
 export interface QuizQuestion {
@@ -69,6 +78,7 @@ export interface Tenant {
   portal_label: string; // ヘッダー見出し
   logo_label: string; // ロゴエリアの文言
   accent: "sky" | "violet" | "emerald"; // テナント別アクセントカラー
+  logo_url?: string; // 修了証・ポータルに出すロゴ画像。未登録なら頭文字のマークで代替
   course_ids: string[]; // 配信中の教材ID
 }
 
