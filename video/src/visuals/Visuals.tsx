@@ -1,14 +1,20 @@
 // セキュリティ教育向けの図解部品（V05）。React・SVG・CSS だけで描く（Three.js は使わない）
 // - 図はスライドの右側（幅 VW × 高さ VH）に置く。左側には箇条書きが並ぶ（Slides.tsx の Visual レイアウト）
+// - 図の中に箇条書きと同じ説明を持つ図（FULL_VISUALS）は、左の箇条書きを外し、内容の幅いっぱい（FULL_W）に大きく出す
 // - 図の中の強調は、箇条書きの i 番目を読む区切り（cue）に合わせて順に出す
 // - 画面に出すドメイン・アドレスは、実在しない例示用のもの（example.com など）だけを使う
 import type React from "react";
 import { interpolate, useCurrentFrame } from "remotion";
-import { FONT, THEME, alpha } from "../theme.ts";
+import { FONT, FRAME, THEME, alpha } from "../theme.ts";
 
 export const VW = 940;
 /** 図の高さ：内容の下端（FRAME.contentBottom）までに収め、字幕の帯との間をあける */
 export const VH = 590;
+/** 左の箇条書きを外したときの図の幅（内容の幅いっぱい） */
+export const FULL_W = 1920 - FRAME.padX * 2;
+
+/** 図の部品が受け取るもの。w は図の幅（VW か FULL_W） */
+export type VisualProps = { t: VisualTiming; labels?: string[]; w: number };
 
 /** 図の部品が受け取る時間の情報（Slides.tsx の SceneTiming の一部） */
 export type VisualTiming = {
@@ -55,65 +61,79 @@ const Txt: React.FC<{
 );
 
 // ---------- 1. 不審メールの見本画面 ----------
-/** 文中の強調（枠と番号）。見分けるポイントの番号と対応させる */
-const Hl: React.FC<{ n: number; p: number; on: boolean; children: React.ReactNode }> = ({
-  n,
-  p,
-  on,
-  children,
-}) => (
+/**
+ * 文中の強調（枠と番号）。番号は右端の説明の番号と対応させる
+ * 番号の丸は枠の外側（右）に置き、枠の中の文字にかからないようにする（強調する語の右には文字がない並びにしている）
+ */
+const Hl: React.FC<{
+  n: number;
+  p: number;
+  on: boolean;
+  badge?: boolean;
+  children: React.ReactNode;
+}> = ({ n, p, on, badge = true, children }) => (
   <span
     style={{
       position: "relative",
       outline: `3px solid ${alpha(THEME.rule, p)}`,
-      outlineOffset: 2,
+      outlineOffset: 3,
       borderRadius: 2,
       background: on ? alpha(THEME.rule, 0.12) : "transparent",
     }}
   >
     {children}
-    <span
-      style={{
-        position: "absolute",
-        right: -18,
-        top: -18,
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        background: THEME.rule,
-        color: "#ffffff",
-        fontFamily: FONT,
-        fontSize: 20,
-        fontWeight: 700,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: p,
-      }}
-    >
-      {n}
-    </span>
+    {badge && (
+      <span
+        style={{
+          position: "absolute",
+          left: "100%",
+          marginLeft: 14,
+          top: "50%",
+          transform: "translateY(-50%)",
+          width: 34,
+          height: 34,
+          borderRadius: 17,
+          background: THEME.rule,
+          color: "#ffffff",
+          fontFamily: FONT,
+          fontSize: 22,
+          fontWeight: 700,
+          lineHeight: 1,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: p,
+        }}
+      >
+        {n}
+      </span>
+    )}
   </span>
 );
 
-const MAIL_W = 610;
-
-export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
+/**
+ * 不審メールの見本。左にメール、右に見分けるポイントの説明（番号で対応）
+ * 説明を図の中に持つので、スライドの箇条書きは外して全幅（FULL_W）で出す（FULL_VISUALS）
+ */
+export const PhishingMail: React.FC<VisualProps> = ({ t, w }) => {
   const p = [useStep(t, 0), useStep(t, 1), useStep(t, 2)];
   const on = [useOn(t, 0), useOn(t, 1), useOn(t, 2)];
+  const wide = w > VW;
+  const mailW = wide ? 1040 : 610;
+  const fs = wide ? 27 : 23;
   const row = (label: string, value: React.ReactNode) => (
     <div
       style={{
         display: "flex",
-        gap: 14,
+        gap: 16,
         padding: "12px 0",
         borderBottom: `1px solid ${THEME.border}`,
       }}
     >
-      <Txt size={22} color={THEME.muted} style={{ width: 78, flex: "0 0 auto" }}>
+      <Txt size={fs - 2} color={THEME.muted} style={{ width: wide ? 90 : 78, flex: "0 0 auto" }}>
         {label}
       </Txt>
-      <Txt size={23}>{value}</Txt>
+      <Txt size={fs}>{value}</Txt>
     </div>
   );
   const notes = [
@@ -122,14 +142,14 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
     { title: "リンク先・添付", body: ["URLの本当の行き先と", "拡張子（.exe）を確認"] },
   ];
   return (
-    <div style={{ position: "relative", width: VW, height: VH }}>
+    <div style={{ position: "relative", width: w, height: VH }}>
       <div
         style={{
           position: "absolute",
           left: 0,
           top: 0,
-          width: MAIL_W,
-          height: VH - 20,
+          width: mailW,
+          height: VH - 10,
           background: "#ffffff",
           border: `2px solid ${THEME.border}`,
           borderRadius: 6,
@@ -139,7 +159,7 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
       >
         <div
           style={{
-            height: 42,
+            height: 44,
             background: THEME.surface,
             borderBottom: `1px solid ${THEME.border}`,
             display: "flex",
@@ -158,7 +178,7 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
             受信メール（見本）
           </Txt>
         </div>
-        <div style={{ padding: "6px 26px" }}>
+        <div style={{ padding: "6px 30px" }}>
           {row(
             "差出人",
             <>
@@ -176,9 +196,9 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
             </Hl>,
           )}
           <div style={{ paddingTop: 16 }}>
-            <Txt size={23}>不正なログインを検知しました。</Txt>
-            <Txt size={23}>下記から本人確認を行ってください。</Txt>
-            <Txt size={23} style={{ marginTop: 6 }}>
+            <Txt size={fs}>不正なログインを検知しました。</Txt>
+            <Txt size={fs}>下記から本人確認を行ってください。</Txt>
+            <Txt size={fs} style={{ marginTop: 8 }}>
               <Hl n={2} p={p[1]} on={on[1]}>
                 確認がない場合、本日17時に停止します。
               </Hl>
@@ -190,7 +210,7 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
                 background: THEME.primary,
                 color: "#ffffff",
                 fontFamily: FONT,
-                fontSize: 22,
+                fontSize: fs - 1,
                 fontWeight: 700,
                 padding: "8px 24px",
                 borderRadius: 4,
@@ -198,12 +218,12 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
             >
               本人確認はこちら
             </div>
-            <Txt size={19} color={THEME.sub} style={{ marginTop: 10 }}>
+            <Txt size={fs - 3} color={THEME.sub} style={{ marginTop: 12 }}>
               <Hl n={3} p={p[2]} on={on[2]}>
                 https://examp1e.com.login-check.example/
               </Hl>
             </Txt>
-            <div style={{ marginTop: 18, display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 10 }}>
               <svg width={24} height={28} viewBox="0 0 26 30">
                 <path
                   d="M3 2 H17 L23 8 V28 H3 Z"
@@ -212,7 +232,7 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
                   strokeWidth={2.5}
                 />
               </svg>
-              <Txt size={22}>
+              <Txt size={fs - 1}>
                 添付：
                 <Hl n={3} p={p[2]} on={on[2]}>
                   請求書.pdf.exe
@@ -222,38 +242,65 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
           </div>
         </div>
       </div>
-      {/* 右：見分けるポイントの説明 */}
+      {/* 右：見分けるポイントの説明（メールの中の番号と対応） */}
       <div
         style={{
           position: "absolute",
-          left: MAIL_W + 30,
+          left: mailW + (wide ? 44 : 30),
           right: 0,
           top: 0,
           display: "flex",
           flexDirection: "column",
-          gap: 18,
+          gap: wide ? 22 : 18,
         }}
       >
+        {wide && (
+          <Txt size={26} weight={700} color={THEME.sub}>
+            見分けるポイント
+          </Txt>
+        )}
         {notes.map((n, i) => (
           <div
             key={i}
             style={{
+              display: "flex",
+              gap: 16,
               borderLeft: `6px solid ${THEME.rule}`,
               background: on[i] ? THEME.ruleSoft : THEME.surface,
               borderRadius: 4,
-              padding: "14px 18px",
+              padding: wide ? "18px 22px" : "14px 18px",
               opacity: p[i],
               transform: `translateY(${(1 - p[i]) * 10}px)`,
             }}
           >
-            <Txt size={24} weight={700} color={THEME.rule}>
-              {i + 1}　{n.title}
-            </Txt>
-            <Txt size={21} color={THEME.text} style={{ marginTop: 4 }}>
-              {n.body.map((line) => (
-                <div key={line}>{line}</div>
-              ))}
-            </Txt>
+            <div
+              style={{
+                flex: "0 0 auto",
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                background: THEME.rule,
+                color: "#ffffff",
+                fontFamily: FONT,
+                fontSize: 24,
+                fontWeight: 700,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {i + 1}
+            </div>
+            <div>
+              <Txt size={wide ? 30 : 24} weight={700} color={THEME.rule}>
+                {n.title}
+              </Txt>
+              <Txt size={wide ? 25 : 21} color={THEME.text} style={{ marginTop: 4 }}>
+                {n.body.map((line) => (
+                  <div key={line}>{line}</div>
+                ))}
+              </Txt>
+            </div>
           </div>
         ))}
       </div>
@@ -262,7 +309,7 @@ export const PhishingMail: React.FC<{ t: VisualTiming }> = ({ t }) => {
 };
 
 // ---------- 2. パスワードの強さの比較 ----------
-export const PasswordStrength: React.FC<{ t: VisualTiming }> = ({ t }) => {
+export const PasswordStrength: React.FC<VisualProps> = ({ t }) => {
   const frame = useCurrentFrame();
   const p0 = useStep(t, 0, 20);
   const p1 = useStep(t, 1);
@@ -435,7 +482,7 @@ const Arrow: React.FC<{ p: number; blocked?: boolean }> = ({ p, blocked }) => (
     )}
   </svg>
 );
-export const MfaFlow: React.FC<{ t: VisualTiming }> = ({ t }) => {
+export const MfaFlow: React.FC<VisualProps> = ({ t }) => {
   const p0 = useStep(t, 0);
   const p1 = useStep(t, 1);
   const p2 = useStep(t, 2);
@@ -493,26 +540,36 @@ export const MfaFlow: React.FC<{ t: VisualTiming }> = ({ t }) => {
 };
 
 // ---------- 4. 情報漏えいの経路図 ----------
-export const LeakRoutes: React.FC<{ t: VisualTiming; labels?: string[] }> = ({ t, labels }) => {
+/** 情報漏えいの経路。経路の名前と例を図の中に持つので、箇条書きは外して全幅で出す（FULL_VISUALS） */
+export const LeakRoutes: React.FC<VisualProps> = ({ t, labels, w }) => {
   const frame = useCurrentFrame();
   const names = labels?.length ? labels : ["外部からの攻撃", "内部要因", "委託先"];
   const p = [useStep(t, 0), useStep(t, 1), useStep(t, 2)];
   const on = [useOn(t, 0), useOn(t, 1), useOn(t, 2)];
-  const cx = VW / 2;
+  const wide = w > VW;
+  const bw = wide ? 560 : 300;
+  const bh = wide ? 140 : 120;
+  const cx = w / 2;
   const cy = 285;
   const pos = [
-    { x: 150, y: 70 },
-    { x: VW - 150, y: 70 },
-    { x: cx, y: VH - 62 },
+    { x: bw / 2 + (wide ? 20 : 0), y: 76 },
+    { x: w - bw / 2 - (wide ? 20 : 0), y: 76 },
+    { x: cx, y: VH - bh / 2 - 2 },
   ];
   const short = (s: string) => s.replace(/[（(].*$/, "").replace(/・.*$/, "");
-  const examples = [
-    ["不正アクセス", "フィッシング"],
-    ["誤送信", "置き忘れ"],
-    ["再委託", "管理の不備"],
-  ];
+  const examples = wide
+    ? [
+        ["不正アクセス", "フィッシング", "マルウェア"],
+        ["メール誤送信", "端末の置き忘れ", "権限管理の不備"],
+        ["再委託先", "サプライチェーン経由"],
+      ]
+    : [
+        ["不正アクセス", "フィッシング"],
+        ["誤送信", "置き忘れ"],
+        ["再委託", "管理の不備"],
+      ];
   return (
-    <svg width={VW} height={VH}>
+    <svg width={w} height={VH}>
       {pos.map((q, i) => (
         <line
           key={i}
@@ -550,27 +607,34 @@ export const LeakRoutes: React.FC<{ t: VisualTiming; labels?: string[] }> = ({ t
         守るべき情報資産
       </text>
       {pos.map((q, i) => (
-        <g key={i} opacity={p[i]} transform={`translate(${q.x - 150}, ${q.y - 60})`}>
+        <g key={i} opacity={p[i]} transform={`translate(${q.x - bw / 2}, ${q.y - bh / 2})`}>
           <rect
-            width={300}
-            height={120}
+            width={bw}
+            height={bh}
             rx={4}
             fill={on[i] ? THEME.ruleSoft : "#ffffff"}
             stroke={on[i] ? THEME.rule : THEME.sub}
             strokeWidth={2.5}
           />
           <text
-            x={150}
-            y={48}
+            x={bw / 2}
+            y={wide ? 56 : 48}
             textAnchor="middle"
             fontFamily={FONT}
             fontWeight={700}
-            fontSize={28}
+            fontSize={wide ? 32 : 28}
             fill={THEME.text}
           >
             {short(names[i] ?? "")}
           </text>
-          <text x={150} y={88} textAnchor="middle" fontFamily={FONT} fontSize={20} fill={THEME.sub}>
+          <text
+            x={bw / 2}
+            y={wide ? 102 : 88}
+            textAnchor="middle"
+            fontFamily={FONT}
+            fontSize={wide ? 22 : 20}
+            fill={THEME.sub}
+          >
             {examples[i].join("・")}
           </text>
         </g>
@@ -627,7 +691,8 @@ const IconClock = () => (
     <path d="M35 20 V35 L46 42" />
   </svg>
 );
-export const IncidentReport: React.FC<{ t: VisualTiming }> = ({ t }) => {
+/** インシデント報告の流れ。手順の説明を図の中に持つので、箇条書きは外して全幅で出す（FULL_VISUALS） */
+export const IncidentReport: React.FC<VisualProps> = ({ t, w }) => {
   const steps = [
     { icon: <IconUnplug />, title: "ネットワークから切断", sub: "LANケーブルを抜く／Wi-Fiを切る" },
     { icon: <IconReport />, title: "すぐに報告", sub: "情報システム部門へ。自分で直さない" },
@@ -636,7 +701,7 @@ export const IncidentReport: React.FC<{ t: VisualTiming }> = ({ t }) => {
   return (
     <div
       style={{
-        width: VW,
+        width: w,
         height: VH,
         display: "flex",
         flexDirection: "column",
@@ -645,7 +710,7 @@ export const IncidentReport: React.FC<{ t: VisualTiming }> = ({ t }) => {
       }}
     >
       {steps.map((s, i) => (
-        <IncidentStep key={i} i={i} t={t} {...s} last={i === steps.length - 1} />
+        <IncidentStep key={i} i={i} t={t} {...s} wide={w > VW} last={i === steps.length - 1} />
       ))}
     </div>
   );
@@ -656,8 +721,9 @@ const IncidentStep: React.FC<{
   icon: React.ReactNode;
   title: string;
   sub: string;
+  wide: boolean;
   last: boolean;
-}> = ({ i, t, icon, title, sub }) => {
+}> = ({ i, t, icon, title, sub, wide }) => {
   const p = useStep(t, i);
   const on = useOn(t, i);
   return (
@@ -665,8 +731,8 @@ const IncidentStep: React.FC<{
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 26,
-        padding: "20px 28px",
+        gap: wide ? 34 : 26,
+        padding: wide ? "26px 40px" : "20px 28px",
         border: `2px solid ${on ? THEME.primary : THEME.border}`,
         borderLeft: `8px solid ${THEME.primary}`,
         borderRadius: 4,
@@ -680,10 +746,10 @@ const IncidentStep: React.FC<{
       </Txt>
       {icon}
       <div>
-        <Txt size={32} weight={700}>
+        <Txt size={wide ? 38 : 32} weight={700}>
           {title}
         </Txt>
-        <Txt size={24} color={THEME.sub}>
+        <Txt size={wide ? 28 : 24} color={THEME.sub}>
           {sub}
         </Txt>
       </div>
@@ -692,10 +758,23 @@ const IncidentStep: React.FC<{
 };
 
 /** 図の登録表（台本の visual の値 → 部品） */
-export const VISUALS: Record<string, React.FC<{ t: VisualTiming; labels?: string[] }>> = {
+export const VISUALS: Record<string, React.FC<VisualProps>> = {
   phishing_mail: PhishingMail,
   password_strength: PasswordStrength,
   mfa_flow: MfaFlow,
   leak_routes: LeakRoutes,
   incident_report: IncidentReport,
 };
+
+/**
+ * 図の中に、スライドの箇条書きと同じ説明を持つ図。左の箇条書きを外し、全幅で大きく出す（重複をなくすため）
+ * - phishing_mail：右端の「見分けるポイント」の説明と同じ
+ * - incident_report：手順の3段（切断・報告・隠さない）と同じ
+ * - leak_routes：経路の名前と例（外部・内部・委託先）と同じ
+ * password_strength・mfa_flow は、箇条書きにない比較・流れを図で補うので、箇条書きと並べる
+ */
+export const FULL_VISUALS: ReadonlySet<string> = new Set([
+  "phishing_mail",
+  "incident_report",
+  "leak_routes",
+]);

@@ -7,7 +7,7 @@ import type React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import type { PolicyEmphasis, SlideLayout } from "../types.ts";
 import { FONT, FRAME, THEME } from "../theme.ts";
-import { VH, VISUALS, VW } from "../visuals/Visuals.tsx";
+import { FULL_VISUALS, FULL_W, VH, VISUALS, VW } from "../visuals/Visuals.tsx";
 
 /** 場面の中での時間の情報（フレームは場面の先頭から） */
 export type SceneTiming = {
@@ -755,12 +755,15 @@ const Credits: React.FC<PartProps> = ({ props, timing }) => {
 };
 
 // ---------- 9. 図解つき（左に箇条書き、右に図。V05） ----------
+// 図の中に箇条書きと同じ説明がある図（FULL_VISUALS）は、箇条書きを出さずに図を全幅で出す。
+// 箇条書きを読むナレーションの区切り（cue）は、図の中の強調（番号の枠など）を順に出すのに使う
 const Visual: React.FC<PartProps> = ({ props, timing }) => {
   const items = strs(props.items);
   const Fig = VISUALS[str(props.visual)];
   if (!Fig) throw new Error(`未登録の図解: ${str(props.visual)}`);
   const withRule = timing.emphasisAt != null && timing.emphasis.length > 0;
   const frame = useCurrentFrame();
+  const full = FULL_VISUALS.has(str(props.visual));
   // 当社ルールを出すときは、図を薄くして下に重ねる
   const dim = withRule
     ? interpolate(frame, [timing.emphasisAt!, timing.emphasisAt! + 12], [1, 0.25], clamp)
@@ -768,32 +771,34 @@ const Visual: React.FC<PartProps> = ({ props, timing }) => {
   return (
     <>
       <Heading text={str(props.heading)} label={chapterLabel(props)} />
-      <div
-        style={{
-          position: "absolute",
-          left: FRAME.padX,
-          width: 1920 - FRAME.padX * 2 - VW - 40,
-          top: FRAME.contentTop + 20,
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-        }}
-      >
-        {items.map((t, i) => (
-          <VisualRow key={i} i={i} text={t} timing={timing} />
-        ))}
-      </div>
+      {!full && (
+        <div
+          style={{
+            position: "absolute",
+            left: FRAME.padX,
+            width: 1920 - FRAME.padX * 2 - VW - 40,
+            top: FRAME.contentTop + 20,
+            display: "flex",
+            flexDirection: "column",
+            gap: 16,
+          }}
+        >
+          {items.map((t, i) => (
+            <VisualRow key={i} i={i} text={t} timing={timing} />
+          ))}
+        </div>
+      )}
       <div
         style={{
           position: "absolute",
           right: FRAME.padX,
           top: FRAME.contentTop + 10,
-          width: VW,
+          width: full ? FULL_W : VW,
           height: VH,
           opacity: dim,
         }}
       >
-        <Fig t={timing} labels={items} />
+        <Fig t={timing} labels={items} w={full ? FULL_W : VW} />
       </div>
       <Rules timing={timing} />
     </>
