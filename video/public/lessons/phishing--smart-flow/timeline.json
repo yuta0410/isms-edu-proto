@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "draft": true,
+  "draft": false,
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "total_seconds": 196.429,
+  "total_seconds": 198.654,
   "script": {
     "version": 1,
     "course_id": "phishing",
@@ -451,265 +451,265 @@
     {
       "id": "opening",
       "start": 0,
-      "duration": 18.329,
+      "duration": 18.51,
       "segments": [
         {
           "id": "opening-0",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/opening-0.wav",
           "start": 0.6,
-          "duration": 3.871
+          "duration": 3.947
         },
         {
           "id": "opening-1",
-          "audio": null,
-          "start": 4.821,
-          "duration": 7.258
+          "audio": "lessons/phishing--smart-flow/audio/opening-1.wav",
+          "start": 4.897,
+          "duration": 7.499
         },
         {
           "id": "opening-z",
-          "audio": null,
-          "start": 12.429,
-          "duration": 5
+          "audio": "lessons/phishing--smart-flow/audio/opening-z.wav",
+          "start": 12.746,
+          "duration": 4.864
         }
       ]
     },
     {
       "id": "agenda",
-      "start": 18.329,
-      "duration": 13.679,
+      "start": 18.51,
+      "duration": 15.105,
       "segments": [
         {
           "id": "agenda-0",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/agenda-0.wav",
           "start": 0.6,
-          "duration": 3.387
+          "duration": 3.691
         },
         {
           "id": "agenda-1",
-          "audio": null,
-          "start": 4.337,
-          "duration": 2.097
+          "audio": "lessons/phishing--smart-flow/audio/agenda-1.wav",
+          "start": 4.641,
+          "duration": 2.805
         },
         {
           "id": "agenda-2",
-          "audio": null,
-          "start": 6.784,
-          "duration": 2.903
+          "audio": "lessons/phishing--smart-flow/audio/agenda-2.wav",
+          "start": 7.796,
+          "duration": 3.051
         },
         {
           "id": "agenda-3",
-          "audio": null,
-          "start": 10.037,
-          "duration": 2.742
+          "audio": "lessons/phishing--smart-flow/audio/agenda-3.wav",
+          "start": 11.197,
+          "duration": 3.008
         }
       ]
     },
     {
       "id": "slide-0",
-      "start": 32.008,
-      "duration": 34.863,
+      "start": 33.615,
+      "duration": 36.593,
       "segments": [
         {
           "id": "s0-intro",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/s0-intro.wav",
           "start": 0.6,
-          "duration": 3.226
+          "duration": 3.093
         },
         {
           "id": "s0-b0",
-          "audio": null,
-          "start": 4.176,
-          "duration": 5
+          "audio": "lessons/phishing--smart-flow/audio/s0-b0.wav",
+          "start": 4.043,
+          "duration": 6.187
         },
         {
           "id": "s0-b1",
-          "audio": null,
-          "start": 9.526,
-          "duration": 4.677
+          "audio": "lessons/phishing--smart-flow/audio/s0-b1.wav",
+          "start": 10.58,
+          "duration": 4.992
         },
         {
           "id": "s0-b2",
-          "audio": null,
-          "start": 14.553,
-          "duration": 4.516
+          "audio": "lessons/phishing--smart-flow/audio/s0-b2.wav",
+          "start": 15.922,
+          "duration": 4.725
         },
         {
           "id": "s0-n0",
-          "audio": null,
-          "start": 19.419,
-          "duration": 8.226
+          "audio": "lessons/phishing--smart-flow/audio/s0-n0.wav",
+          "start": 20.997,
+          "duration": 8.309
         },
         {
           "id": "s0-n1",
-          "audio": null,
-          "start": 27.995,
-          "duration": 5.968
+          "audio": "lessons/phishing--smart-flow/audio/s0-n1.wav",
+          "start": 29.656,
+          "duration": 6.037
         }
       ]
     },
     {
       "id": "slide-1",
-      "start": 66.871,
-      "duration": 34.863,
+      "start": 70.208,
+      "duration": 33.99,
       "segments": [
         {
           "id": "s1-intro",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/s1-intro.wav",
           "start": 0.6,
-          "duration": 4.032
+          "duration": 3.189
         },
         {
           "id": "s1-b0",
-          "audio": null,
-          "start": 4.982,
-          "duration": 5
+          "audio": "lessons/phishing--smart-flow/audio/s1-b0.wav",
+          "start": 4.139,
+          "duration": 4.789
         },
         {
           "id": "s1-b1",
-          "audio": null,
-          "start": 10.332,
-          "duration": 3.871
+          "audio": "lessons/phishing--smart-flow/audio/s1-b1.wav",
+          "start": 9.278,
+          "duration": 4.192
         },
         {
           "id": "s1-b2",
-          "audio": null,
-          "start": 14.553,
-          "duration": 5
+          "audio": "lessons/phishing--smart-flow/audio/s1-b2.wav",
+          "start": 13.82,
+          "duration": 5.088
         },
         {
           "id": "s1-n0",
-          "audio": null,
-          "start": 19.903,
-          "duration": 3.548
+          "audio": "lessons/phishing--smart-flow/audio/s1-n0.wav",
+          "start": 19.258,
+          "duration": 3.637
         },
         {
           "id": "s1-n1",
-          "audio": null,
-          "start": 23.802,
-          "duration": 10.161
+          "audio": "lessons/phishing--smart-flow/audio/s1-n1.wav",
+          "start": 23.245,
+          "duration": 9.845
         }
       ]
     },
     {
       "id": "slide-2",
-      "start": 101.734,
-      "duration": 44.111,
+      "start": 104.198,
+      "duration": 43.919,
       "segments": [
         {
           "id": "s2-intro",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/s2-intro.wav",
           "start": 0.6,
-          "duration": 3.871
+          "duration": 3.328
         },
         {
           "id": "s2-b0",
-          "audio": null,
-          "start": 4.821,
-          "duration": 5.323
+          "audio": "lessons/phishing--smart-flow/audio/s2-b0.wav",
+          "start": 4.278,
+          "duration": 5.312
         },
         {
           "id": "s2-b1",
-          "audio": null,
-          "start": 10.494,
-          "duration": 4.355
+          "audio": "lessons/phishing--smart-flow/audio/s2-b1.wav",
+          "start": 9.94,
+          "duration": 5.227
         },
         {
           "id": "s2-b2",
-          "audio": null,
-          "start": 15.198,
-          "duration": 3.871
+          "audio": "lessons/phishing--smart-flow/audio/s2-b2.wav",
+          "start": 15.517,
+          "duration": 4.48
         },
         {
           "id": "s2-n0",
-          "audio": null,
-          "start": 19.419,
-          "duration": 4.516
+          "audio": "lessons/phishing--smart-flow/audio/s2-n0.wav",
+          "start": 20.347,
+          "duration": 4.235
         },
         {
           "id": "s2-n1",
-          "audio": null,
-          "start": 24.285,
-          "duration": 6.129
+          "audio": "lessons/phishing--smart-flow/audio/s2-n1.wav",
+          "start": 24.932,
+          "duration": 5.632
         },
         {
           "id": "s2-n2",
-          "audio": null,
-          "start": 30.765,
-          "duration": 3.226
+          "audio": "lessons/phishing--smart-flow/audio/s2-n2.wav",
+          "start": 30.914,
+          "duration": 3.52
         },
         {
           "id": "s2-r0",
-          "audio": null,
-          "start": 34.34,
-          "duration": 8.871
+          "audio": "lessons/phishing--smart-flow/audio/s2-r0.wav",
+          "start": 34.784,
+          "duration": 8.235
         }
       ]
     },
     {
       "id": "summary",
-      "start": 145.845,
-      "duration": 34.513,
+      "start": 148.117,
+      "duration": 34.836,
       "segments": [
         {
           "id": "summary-0",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/summary-0.wav",
           "start": 0.6,
-          "duration": 2.742
+          "duration": 3.275
         },
         {
           "id": "summary-1",
-          "audio": null,
-          "start": 3.692,
-          "duration": 9.839
+          "audio": "lessons/phishing--smart-flow/audio/summary-1.wav",
+          "start": 4.225,
+          "duration": 10.368
         },
         {
           "id": "summary-2",
-          "audio": null,
-          "start": 13.881,
-          "duration": 5.968
+          "audio": "lessons/phishing--smart-flow/audio/summary-2.wav",
+          "start": 14.943,
+          "duration": 5.877
         },
         {
           "id": "summary-3",
-          "audio": null,
-          "start": 20.198,
-          "duration": 8.387
+          "audio": "lessons/phishing--smart-flow/audio/summary-3.wav",
+          "start": 21.17,
+          "duration": 7.957
         },
         {
           "id": "summary-r",
-          "audio": null,
-          "start": 28.935,
-          "duration": 4.677
+          "audio": "lessons/phishing--smart-flow/audio/summary-r.wav",
+          "start": 29.477,
+          "duration": 4.459
         }
       ]
     },
     {
       "id": "quiz",
-      "start": 180.358,
-      "duration": 11.071,
+      "start": 182.953,
+      "duration": 10.701,
       "segments": [
         {
           "id": "quiz-0",
-          "audio": null,
+          "audio": "lessons/phishing--smart-flow/audio/quiz-0.wav",
           "start": 0.6,
-          "duration": 1.774
+          "duration": 1.664
         },
         {
           "id": "quiz-1",
-          "audio": null,
-          "start": 2.724,
-          "duration": 3.387
+          "audio": "lessons/phishing--smart-flow/audio/quiz-1.wav",
+          "start": 2.614,
+          "duration": 3.541
         },
         {
           "id": "quiz-2",
-          "audio": null,
-          "start": 6.461,
-          "duration": 3.71
+          "audio": "lessons/phishing--smart-flow/audio/quiz-2.wav",
+          "start": 6.505,
+          "duration": 3.296
         }
       ]
     },
     {
       "id": "credits",
-      "start": 191.429,
+      "start": 193.654,
       "duration": 5,
       "segments": []
     }
@@ -719,224 +719,224 @@
       "scene": 0,
       "text": "これから「標的型メール攻撃への対策」\nの研修を始めます。",
       "start": 0.6,
-      "end": 4.471,
+      "end": 4.547,
       "emphasis": []
     },
     {
       "scene": 0,
       "text": "業務を装った標的型攻撃メールの見分け方と、",
-      "start": 4.821,
-      "end": 8.047,
+      "start": 4.897,
+      "end": 8.23,
       "emphasis": []
     },
     {
       "scene": 0,
       "text": "開封・クリックしてしまった場合の初動対応を学びます。",
-      "start": 8.047,
-      "end": 12.079,
+      "start": 8.23,
+      "end": 12.396,
       "emphasis": []
     },
     {
       "scene": 0,
       "text": "最後に2問の確認テストがあります。\n要点を意識しながらご覧ください。",
-      "start": 12.429,
-      "end": 17.429,
+      "start": 12.746,
+      "end": 17.61,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "この研修では、次の三つのテーマを順に学びます。",
-      "start": 18.929,
-      "end": 22.316,
+      "start": 19.11,
+      "end": 22.801,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "一つ目、標的型攻撃メールとは。",
-      "start": 22.666,
-      "end": 24.763,
+      "start": 23.151,
+      "end": 25.956,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "二つ目、怪しいメールを見分けるポイント。",
-      "start": 25.113,
-      "end": 28.016,
+      "start": 26.306,
+      "end": 29.357,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "三つ目、開いてしまったときの初動対応。",
-      "start": 28.366,
-      "end": 31.108,
+      "start": 29.707,
+      "end": 32.715,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "一つ目のテーマは「標的型攻撃メールとは」です。",
-      "start": 32.608,
-      "end": 35.834,
+      "start": 34.215,
+      "end": 37.308,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "特定の組織・個人を狙い、業務メールを巧妙に偽装する",
-      "start": 36.184,
-      "end": 41.184,
+      "start": 37.658,
+      "end": 43.845,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "添付ファイルやリンクからマルウェア感染・\n情報窃取を狙う",
-      "start": 41.534,
-      "end": 46.211,
+      "start": 44.195,
+      "end": 49.187,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "取引先や経営層になりすます「ビジ\nネスメール詐欺(BEC)」も増加",
-      "start": 46.561,
-      "end": 51.077,
+      "start": 49.537,
+      "end": 54.262,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "標的型攻撃メールは、\n不特定多数にばらまく迷惑メールとは異なり、",
-      "start": 51.427,
-      "end": 56.105,
+      "start": 54.612,
+      "end": 59.337,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "あなたの組織を狙って巧妙に作り込まれています。",
-      "start": 56.105,
-      "end": 59.653,
+      "start": 59.337,
+      "end": 62.921,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "実在の取引先や上司を装うため、\n一見しただけでは見分けがつきにくいのが特徴です。",
-      "start": 60.003,
-      "end": 65.971,
+      "start": 63.271,
+      "end": 69.308,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "二つ目のテーマは「怪しいメー\nルを見分けるポイント」です。",
-      "start": 67.471,
-      "end": 71.503,
+      "start": 70.808,
+      "end": 73.997,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "差出人アドレスのドメインが正規のものか確認する",
-      "start": 71.853,
-      "end": 76.853,
+      "start": 74.347,
+      "end": 79.136,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "「至急」「アカウント停止」など不安を煽る表現に注意",
-      "start": 77.203,
-      "end": 81.074,
+      "start": 79.486,
+      "end": 83.678,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "リンクURLや添付ファイルの\n拡張子をクリック前に確認する",
-      "start": 81.424,
-      "end": 86.424,
+      "start": 84.028,
+      "end": 89.116,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "見分けるコツは、慌てずに細部を確認することです。",
-      "start": 86.774,
-      "end": 90.323,
+      "start": 89.466,
+      "end": 93.103,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "差出人のドメインが微妙に違う、過度に急かす、",
-      "start": 90.673,
-      "end": 93.898,
+      "start": 93.453,
+      "end": 96.578,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "心当たりのない添付がある——こうした兆候があれば、",
-      "start": 93.898,
-      "end": 97.769,
+      "start": 96.578,
+      "end": 100.329,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "リンクを押す前に一度立ち止まりましょう。",
-      "start": 97.769,
-      "end": 100.834,
+      "start": 100.329,
+      "end": 103.298,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "三つ目のテーマは「開いてしま\nったときの初動対応」です。",
-      "start": 102.334,
-      "end": 106.205,
+      "start": 104.798,
+      "end": 108.126,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "ただちにネットワークから切断（LA\nNケーブルを抜く/Wi-Fiオフ）",
-      "start": 106.555,
-      "end": 111.878,
+      "start": 108.476,
+      "end": 113.788,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "自分で解決しようとせず、すぐに情報システム部門へ報告",
-      "start": 112.228,
-      "end": 116.582,
+      "start": 114.138,
+      "end": 119.365,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "隠さず迅速に報告することが被害拡大を防ぐ鍵",
-      "start": 116.932,
-      "end": 120.803,
+      "start": 119.715,
+      "end": 124.195,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "もしクリックや開封をしてしまっても、\n最悪なのは隠すことです。",
-      "start": 121.153,
-      "end": 125.669,
+      "start": 124.545,
+      "end": 128.78,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "まず端末をネットワークから切り離し、\nただちに情報システム部門へ報告してください。",
-      "start": 126.019,
-      "end": 132.149,
+      "start": 129.13,
+      "end": 134.762,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "早い初動こそが、被害を最小限に食い止めます。",
-      "start": 132.499,
-      "end": 135.724,
+      "start": 135.112,
+      "end": 138.632,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "株式会社スマートフローのルール：",
-      "start": 136.074,
-      "end": 138.967,
+      "start": 138.982,
+      "end": 141.667,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "不審なメールは開かずにただちに情\n報システム部へ報告してください",
-      "start": 138.967,
-      "end": 144.945,
+      "start": 141.667,
+      "end": 147.217,
       "emphasis": [
         "ただちに情報システム部へ報告"
       ]
@@ -944,71 +944,71 @@
     {
       "scene": 5,
       "text": "最後に、この研修の要点を振り返ります。",
-      "start": 146.445,
-      "end": 149.187,
+      "start": 148.717,
+      "end": 151.992,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "標的型攻撃メールとは。標的型攻撃メールは、\n不特定多数にばらまく迷惑メールとは異なり、",
-      "start": 149.537,
-      "end": 155.827,
+      "start": 152.342,
+      "end": 158.971,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "あなたの組織を狙って巧妙に作り込まれています。",
-      "start": 155.827,
-      "end": 159.376,
+      "start": 158.971,
+      "end": 162.71,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "怪しいメールを見分けるポイント。\n見分けるコツは、慌てずに細部を確認することです。",
-      "start": 159.726,
-      "end": 165.693,
+      "start": 163.06,
+      "end": 168.937,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "開いてしまったときの初動対応。\nまず端末をネットワークから切り離し、",
-      "start": 166.043,
-      "end": 171.043,
+      "start": 169.287,
+      "end": 174.031,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "ただちに情報システム部門へ報告してください。",
-      "start": 171.043,
-      "end": 174.43,
+      "start": 174.031,
+      "end": 177.244,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "あわせて、株式会社スマートフロー\nのルールも必ず守ってください。",
-      "start": 174.78,
-      "end": 179.458,
+      "start": 177.594,
+      "end": 182.053,
       "emphasis": []
     },
     {
       "scene": 6,
       "text": "以上で動画は終わりです。",
-      "start": 180.958,
-      "end": 182.732,
+      "start": 183.553,
+      "end": 185.217,
       "emphasis": []
     },
     {
       "scene": 6,
       "text": "このあと、全2問の確認テストに進んでください。",
-      "start": 183.082,
-      "end": 186.469,
+      "start": 185.567,
+      "end": 189.108,
       "emphasis": []
     },
     {
       "scene": 6,
       "text": "動画で学んだ要点を思い出しながら回答しましょう。",
-      "start": 186.819,
-      "end": 190.529,
+      "start": 189.458,
+      "end": 192.754,
       "emphasis": []
     }
   ],
@@ -1017,32 +1017,37 @@
       "index": 0,
       "title": "はじめに",
       "start": 0,
-      "end": 32.008
+      "end": 33.615
     },
     {
       "index": 1,
       "title": "標的型攻撃メールとは",
-      "start": 32.008,
-      "end": 66.871
+      "start": 33.615,
+      "end": 70.208
     },
     {
       "index": 2,
       "title": "怪しいメールを見分けるポイント",
-      "start": 66.871,
-      "end": 101.734
+      "start": 70.208,
+      "end": 104.198
     },
     {
       "index": 3,
       "title": "開いてしまったときの初動対応",
-      "start": 101.734,
-      "end": 145.845
+      "start": 104.198,
+      "end": 148.117
     },
     {
       "index": 4,
       "title": "まとめ",
-      "start": 145.845,
-      "end": 196.429
+      "start": 148.117,
+      "end": 198.654
     }
   ],
-  "voice": null
+  "voice": {
+    "provider": "voicevox",
+    "name": "No.7",
+    "style": "アナウンス",
+    "credit": "VOICEVOX:No.7"
+  }
 }

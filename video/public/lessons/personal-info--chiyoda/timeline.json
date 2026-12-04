@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "draft": true,
+  "draft": false,
   "fps": 30,
   "width": 1920,
   "height": 1080,
-  "total_seconds": 207.346,
+  "total_seconds": 217.783,
   "script": {
     "version": 1,
     "course_id": "personal-info",
@@ -499,289 +499,289 @@
     {
       "id": "opening",
       "start": 0,
-      "duration": 19.647,
+      "duration": 20.374,
       "segments": [
         {
           "id": "opening-0",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/opening-0.wav",
           "start": 0.6,
-          "duration": 3.871
+          "duration": 3.936
         },
         {
           "id": "opening-1",
-          "audio": null,
-          "start": 4.821,
-          "duration": 5.645
+          "audio": "lessons/personal-info--chiyoda/audio/opening-1.wav",
+          "start": 4.886,
+          "duration": 6.315
         },
         {
           "id": "opening-2",
-          "audio": null,
-          "start": 10.816,
-          "duration": 2.581
+          "audio": "lessons/personal-info--chiyoda/audio/opening-2.wav",
+          "start": 11.551,
+          "duration": 2.709
         },
         {
           "id": "opening-z",
-          "audio": null,
-          "start": 13.747,
-          "duration": 5
+          "audio": "lessons/personal-info--chiyoda/audio/opening-z.wav",
+          "start": 14.61,
+          "duration": 4.864
         }
       ]
     },
     {
       "id": "agenda",
-      "start": 19.647,
-      "duration": 13.195,
+      "start": 20.374,
+      "duration": 15.211,
       "segments": [
         {
           "id": "agenda-0",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/agenda-0.wav",
           "start": 0.6,
-          "duration": 3.387
+          "duration": 3.691
         },
         {
           "id": "agenda-1",
-          "audio": null,
-          "start": 4.337,
-          "duration": 1.774
+          "audio": "lessons/personal-info--chiyoda/audio/agenda-1.wav",
+          "start": 4.641,
+          "duration": 2.517
         },
         {
           "id": "agenda-2",
-          "audio": null,
-          "start": 6.461,
-          "duration": 2.581
+          "audio": "lessons/personal-info--chiyoda/audio/agenda-2.wav",
+          "start": 7.508,
+          "duration": 3.157
         },
         {
           "id": "agenda-3",
-          "audio": null,
-          "start": 9.392,
-          "duration": 2.903
+          "audio": "lessons/personal-info--chiyoda/audio/agenda-3.wav",
+          "start": 11.015,
+          "duration": 3.296
         }
       ]
     },
     {
       "id": "slide-0",
-      "start": 32.842,
-      "duration": 36.181,
+      "start": 35.585,
+      "duration": 39.739,
       "segments": [
         {
           "id": "s0-intro",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/s0-intro.wav",
           "start": 0.6,
-          "duration": 2.903
+          "duration": 2.763
         },
         {
           "id": "s0-b0",
-          "audio": null,
-          "start": 3.853,
-          "duration": 4.516
+          "audio": "lessons/personal-info--chiyoda/audio/s0-b0.wav",
+          "start": 3.713,
+          "duration": 5.301
         },
         {
           "id": "s0-b1",
-          "audio": null,
-          "start": 8.719,
-          "duration": 4.677
+          "audio": "lessons/personal-info--chiyoda/audio/s0-b1.wav",
+          "start": 9.364,
+          "duration": 5.291
         },
         {
           "id": "s0-b2",
-          "audio": null,
-          "start": 13.747,
-          "duration": 4.839
+          "audio": "lessons/personal-info--chiyoda/audio/s0-b2.wav",
+          "start": 15.005,
+          "duration": 6.795
         },
         {
           "id": "s0-n0",
-          "audio": null,
-          "start": 18.935,
-          "duration": 3.387
+          "audio": "lessons/personal-info--chiyoda/audio/s0-n0.wav",
+          "start": 22.15,
+          "duration": 3.168
         },
         {
           "id": "s0-n1",
-          "audio": null,
-          "start": 22.673,
-          "duration": 7.742
+          "audio": "lessons/personal-info--chiyoda/audio/s0-n1.wav",
+          "start": 25.668,
+          "duration": 8.053
         },
         {
           "id": "s0-n2",
-          "audio": null,
-          "start": 30.765,
-          "duration": 4.516
+          "audio": "lessons/personal-info--chiyoda/audio/s0-n2.wav",
+          "start": 34.071,
+          "duration": 4.768
         }
       ]
     },
     {
       "id": "slide-1",
-      "start": 69.023,
-      "duration": 45.079,
+      "start": 75.324,
+      "duration": 47.576,
       "segments": [
         {
           "id": "s1-intro",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/s1-intro.wav",
           "start": 0.6,
-          "duration": 3.71
+          "duration": 3.413
         },
         {
           "id": "s1-b0",
-          "audio": null,
-          "start": 4.66,
-          "duration": 5.161
+          "audio": "lessons/personal-info--chiyoda/audio/s1-b0.wav",
+          "start": 4.363,
+          "duration": 6.08
         },
         {
           "id": "s1-b1",
-          "audio": null,
-          "start": 10.171,
-          "duration": 4.355
+          "audio": "lessons/personal-info--chiyoda/audio/s1-b1.wav",
+          "start": 10.793,
+          "duration": 6.357
         },
         {
           "id": "s1-b2",
-          "audio": null,
-          "start": 14.876,
-          "duration": 3.548
+          "audio": "lessons/personal-info--chiyoda/audio/s1-b2.wav",
+          "start": 17.5,
+          "duration": 4.427
         },
         {
           "id": "s1-n0",
-          "audio": null,
-          "start": 18.774,
-          "duration": 4.032
+          "audio": "lessons/personal-info--chiyoda/audio/s1-n0.wav",
+          "start": 22.277,
+          "duration": 3.701
         },
         {
           "id": "s1-n1",
-          "audio": null,
-          "start": 23.156,
-          "duration": 7.581
+          "audio": "lessons/personal-info--chiyoda/audio/s1-n1.wav",
+          "start": 26.328,
+          "duration": 6.539
         },
         {
           "id": "s1-n2",
-          "audio": null,
-          "start": 31.087,
+          "audio": "lessons/personal-info--chiyoda/audio/s1-n2.wav",
+          "start": 33.217,
           "duration": 4.032
         },
         {
           "id": "s1-r0",
-          "audio": null,
-          "start": 35.469,
-          "duration": 8.71
+          "audio": "lessons/personal-info--chiyoda/audio/s1-r0.wav",
+          "start": 37.599,
+          "duration": 9.077
         }
       ]
     },
     {
       "id": "slide-2",
-      "start": 114.102,
-      "duration": 46.047,
+      "start": 122.9,
+      "duration": 47.438,
       "segments": [
         {
           "id": "s2-intro",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/s2-intro.wav",
           "start": 0.6,
-          "duration": 4.032
+          "duration": 3.595
         },
         {
           "id": "s2-b0",
-          "audio": null,
-          "start": 4.982,
-          "duration": 4.677
+          "audio": "lessons/personal-info--chiyoda/audio/s2-b0.wav",
+          "start": 4.545,
+          "duration": 4.917
         },
         {
           "id": "s2-b1",
-          "audio": null,
-          "start": 10.01,
-          "duration": 4.032
+          "audio": "lessons/personal-info--chiyoda/audio/s2-b1.wav",
+          "start": 9.812,
+          "duration": 4.843
         },
         {
           "id": "s2-b2",
-          "audio": null,
-          "start": 14.392,
-          "duration": 4.355
+          "audio": "lessons/personal-info--chiyoda/audio/s2-b2.wav",
+          "start": 15.005,
+          "duration": 5.024
         },
         {
           "id": "s2-n0",
-          "audio": null,
-          "start": 19.097,
-          "duration": 3.548
+          "audio": "lessons/personal-info--chiyoda/audio/s2-n0.wav",
+          "start": 20.379,
+          "duration": 3.808
         },
         {
           "id": "s2-n1",
-          "audio": null,
-          "start": 22.995,
-          "duration": 6.935
+          "audio": "lessons/personal-info--chiyoda/audio/s2-n1.wav",
+          "start": 24.537,
+          "duration": 7.04
         },
         {
           "id": "s2-n2",
-          "audio": null,
-          "start": 30.281,
-          "duration": 6.613
+          "audio": "lessons/personal-info--chiyoda/audio/s2-n2.wav",
+          "start": 31.927,
+          "duration": 6.336
         },
         {
           "id": "s2-r0",
-          "audio": null,
-          "start": 37.244,
-          "duration": 7.903
+          "audio": "lessons/personal-info--chiyoda/audio/s2-r0.wav",
+          "start": 38.613,
+          "duration": 7.925
         }
       ]
     },
     {
       "id": "summary",
-      "start": 160.149,
-      "duration": 31.126,
+      "start": 170.338,
+      "duration": 31.744,
       "segments": [
         {
           "id": "summary-0",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/summary-0.wav",
           "start": 0.6,
-          "duration": 2.742
+          "duration": 3.275
         },
         {
           "id": "summary-1",
-          "audio": null,
-          "start": 3.692,
-          "duration": 4.677
+          "audio": "lessons/personal-info--chiyoda/audio/summary-1.wav",
+          "start": 4.225,
+          "duration": 4.939
         },
         {
           "id": "summary-2",
-          "audio": null,
-          "start": 8.719,
-          "duration": 6.129
+          "audio": "lessons/personal-info--chiyoda/audio/summary-2.wav",
+          "start": 9.514,
+          "duration": 6.187
         },
         {
           "id": "summary-3",
-          "audio": null,
-          "start": 15.198,
-          "duration": 9.355
+          "audio": "lessons/personal-info--chiyoda/audio/summary-3.wav",
+          "start": 16.051,
+          "duration": 9.664
         },
         {
           "id": "summary-r",
-          "audio": null,
-          "start": 24.903,
-          "duration": 5.323
+          "audio": "lessons/personal-info--chiyoda/audio/summary-r.wav",
+          "start": 26.065,
+          "duration": 4.779
         }
       ]
     },
     {
       "id": "quiz",
-      "start": 191.275,
-      "duration": 11.071,
+      "start": 202.082,
+      "duration": 10.701,
       "segments": [
         {
           "id": "quiz-0",
-          "audio": null,
+          "audio": "lessons/personal-info--chiyoda/audio/quiz-0.wav",
           "start": 0.6,
-          "duration": 1.774
+          "duration": 1.664
         },
         {
           "id": "quiz-1",
-          "audio": null,
-          "start": 2.724,
-          "duration": 3.387
+          "audio": "lessons/personal-info--chiyoda/audio/quiz-1.wav",
+          "start": 2.614,
+          "duration": 3.541
         },
         {
           "id": "quiz-2",
-          "audio": null,
-          "start": 6.461,
-          "duration": 3.71
+          "audio": "lessons/personal-info--chiyoda/audio/quiz-2.wav",
+          "start": 6.505,
+          "duration": 3.296
         }
       ]
     },
     {
       "id": "credits",
-      "start": 202.346,
+      "start": 212.783,
       "duration": 5,
       "segments": []
     }
@@ -791,182 +791,182 @@
       "scene": 0,
       "text": "これから「個人情報の適切な取り扱い」\nの研修を始めます。",
       "start": 0.6,
-      "end": 4.471,
+      "end": 4.536,
       "emphasis": []
     },
     {
       "scene": 0,
       "text": "IPAガイドラインに基づき、個人情報の定義・\nリスク・実務ルールを学びます。",
-      "start": 4.821,
-      "end": 10.466,
+      "start": 4.886,
+      "end": 11.201,
       "emphasis": []
     },
     {
       "scene": 0,
       "text": "日常業務での漏えい防止が目的です。",
-      "start": 10.816,
-      "end": 13.397,
+      "start": 11.551,
+      "end": 14.26,
       "emphasis": []
     },
     {
       "scene": 0,
       "text": "最後に2問の確認テストがあります。\n要点を意識しながらご覧ください。",
-      "start": 13.747,
-      "end": 18.747,
+      "start": 14.61,
+      "end": 19.474,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "この研修では、次の三つのテーマを順に学びます。",
-      "start": 20.247,
-      "end": 23.634,
+      "start": 20.974,
+      "end": 24.665,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "一つ目、個人情報とは何か。",
-      "start": 23.984,
-      "end": 25.758,
+      "start": 25.015,
+      "end": 27.532,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "二つ目、個人情報に関する主なリスク。",
-      "start": 26.108,
-      "end": 28.689,
+      "start": 27.882,
+      "end": 31.039,
       "emphasis": []
     },
     {
       "scene": 1,
       "text": "三つ目、個人情報を守るための実務ルール。",
-      "start": 29.039,
-      "end": 31.942,
+      "start": 31.389,
+      "end": 34.685,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "一つ目のテーマは「個人情報とは何か」です。",
-      "start": 33.442,
-      "end": 36.345,
+      "start": 36.185,
+      "end": 38.948,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "個人情報の定義と、\nISMS（ISO/IEC 27001）における位置づけ",
-      "start": 36.695,
-      "end": 41.211,
+      "start": 39.298,
+      "end": 44.599,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "なぜ個人情報を保護する必要が\nあるのか（事業リスクの観点）",
-      "start": 41.561,
-      "end": 46.239,
+      "start": 44.949,
+      "end": 50.24,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "関連する法令・ガイドライン（個人情報保護法、\nIPAの手引き等）",
-      "start": 46.589,
-      "end": 51.427,
+      "start": 50.59,
+      "end": 57.385,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "このスライドでは「個人情報」の基本を確認します。",
-      "start": 51.777,
-      "end": 55.165,
+      "start": 57.735,
+      "end": 60.903,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "個人情報は組織の情報資産の一つであり、",
-      "start": 55.515,
-      "end": 58.418,
+      "start": 61.253,
+      "end": 64.273,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "漏えいや改ざんが起きると顧客の信\n頼や事業継続に直接影響します。",
-      "start": 58.418,
-      "end": 63.257,
+      "start": 64.273,
+      "end": 69.306,
       "emphasis": []
     },
     {
       "scene": 2,
       "text": "まずは全員が共通の定義を持つことが、\n適切な管理の第一歩です。",
-      "start": 63.607,
-      "end": 68.123,
+      "start": 69.656,
+      "end": 74.424,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "二つ目のテーマは「個人情報に関する主なリスク」です。",
-      "start": 69.623,
-      "end": 73.333,
+      "start": 75.924,
+      "end": 79.337,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "外部からの攻撃（不正アクセス・\nフィッシング・マルウェア）",
-      "start": 73.683,
-      "end": 78.844,
+      "start": 79.687,
+      "end": 85.767,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "内部要因（メール誤送信・\n端末の置き忘れ・権限管理の不備）",
-      "start": 79.194,
-      "end": 83.549,
+      "start": 86.117,
+      "end": 92.474,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "委託先・サプライチェーン経由での情報流出",
-      "start": 83.899,
-      "end": 87.447,
+      "start": 92.824,
+      "end": 97.251,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "個人情報を脅かすリスクは外部攻撃だけではありません。",
-      "start": 87.797,
-      "end": 91.829,
+      "start": 97.601,
+      "end": 101.302,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "実際のインシデントの多くは、",
-      "start": 92.179,
-      "end": 94.276,
+      "start": 101.652,
+      "end": 103.461,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "メールの誤送信や端末の紛失といった内\n部のヒューマンエラーに起因します。",
-      "start": 94.276,
-      "end": 99.76,
+      "start": 103.461,
+      "end": 108.191,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "技術的対策と運用ルールの両面で備えることが重要です。",
-      "start": 100.11,
-      "end": 104.142,
+      "start": 108.541,
+      "end": 112.573,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "千代田コンサルティング株式会社のルール：",
-      "start": 104.492,
-      "end": 108.17,
+      "start": 112.923,
+      "end": 116.756,
       "emphasis": []
     },
     {
       "scene": 3,
       "text": "離席時は書類・\n端末を必ず施錠してください（クリアデスク）",
-      "start": 108.17,
-      "end": 113.202,
+      "start": 116.756,
+      "end": 122,
       "emphasis": [
         "書類・端末を必ず施錠"
       ]
@@ -974,64 +974,64 @@
     {
       "scene": 4,
       "text": "三つ目のテーマは「個人情報を\n守るための実務ルール」です。",
-      "start": 114.702,
-      "end": 118.734,
+      "start": 123.5,
+      "end": 127.095,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "アクセスは「必要最小限の原則」に基づき付与する",
-      "start": 119.084,
-      "end": 123.762,
+      "start": 127.445,
+      "end": 132.362,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "持ち出し・共有時は暗号化と承認フローを徹底する",
-      "start": 124.112,
-      "end": 128.144,
+      "start": 132.712,
+      "end": 137.555,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "インシデント発生時はただちに責任者へ報告（隠さない）",
-      "start": 128.494,
-      "end": 132.849,
+      "start": 137.905,
+      "end": 142.929,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "最後に、私たちが日々守るべきルールを確認します。",
-      "start": 133.199,
-      "end": 136.747,
+      "start": 143.279,
+      "end": 147.087,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "アクセス権は必要な人だけに最小限で付与し、",
-      "start": 137.097,
-      "end": 140.323,
+      "start": 147.437,
+      "end": 150.711,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "データの持ち出しには必ず暗号化と承認を行います。",
-      "start": 140.323,
-      "end": 144.033,
+      "start": 150.711,
+      "end": 154.477,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "もし問題が起きたときは、\n隠さず即座に報告することが被害を最小化する最大のポイントです。",
-      "start": 144.383,
-      "end": 150.996,
+      "start": 154.827,
+      "end": 161.163,
       "emphasis": []
     },
     {
       "scene": 4,
       "text": "千代田コンサルティング株式会社のルール：\n情報の持ち出しは部門長の事前承認が必要です",
-      "start": 151.346,
-      "end": 159.249,
+      "start": 161.513,
+      "end": 169.438,
       "emphasis": [
         "部門長の事前承認"
       ]
@@ -1039,64 +1039,64 @@
     {
       "scene": 5,
       "text": "最後に、この研修の要点を振り返ります。",
-      "start": 160.749,
-      "end": 163.491,
+      "start": 170.938,
+      "end": 174.213,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "個人情報とは何か。このスライドでは「個人情報」\nの基本を確認します。",
-      "start": 163.841,
-      "end": 168.518,
+      "start": 174.563,
+      "end": 179.502,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "個人情報に関する主なリスク。\n個人情報を脅かすリスクは外部攻撃だけではありません。",
-      "start": 168.868,
-      "end": 174.997,
+      "start": 179.852,
+      "end": 186.039,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "個人情報を守るための実務ルール。\nアクセス権は必要な人だけに最小限で付与し、",
-      "start": 175.347,
-      "end": 180.993,
+      "start": 186.389,
+      "end": 192.221,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "データの持ち出しには必ず暗号化と承認を行います。",
-      "start": 180.993,
-      "end": 184.702,
+      "start": 192.221,
+      "end": 196.053,
       "emphasis": []
     },
     {
       "scene": 5,
       "text": "あわせて、千代田コンサルティング株式\n会社のルールも必ず守ってください。",
-      "start": 185.052,
-      "end": 190.375,
+      "start": 196.403,
+      "end": 201.182,
       "emphasis": []
     },
     {
       "scene": 6,
       "text": "以上で動画は終わりです。",
-      "start": 191.875,
-      "end": 193.649,
+      "start": 202.682,
+      "end": 204.346,
       "emphasis": []
     },
     {
       "scene": 6,
       "text": "このあと、全2問の確認テストに進んでください。",
-      "start": 193.999,
-      "end": 197.386,
+      "start": 204.696,
+      "end": 208.237,
       "emphasis": []
     },
     {
       "scene": 6,
       "text": "動画で学んだ要点を思い出しながら回答しましょう。",
-      "start": 197.736,
-      "end": 201.446,
+      "start": 208.587,
+      "end": 211.883,
       "emphasis": []
     }
   ],
@@ -1105,32 +1105,37 @@
       "index": 0,
       "title": "はじめに",
       "start": 0,
-      "end": 32.842
+      "end": 35.585
     },
     {
       "index": 1,
       "title": "個人情報とは何か",
-      "start": 32.842,
-      "end": 69.023
+      "start": 35.585,
+      "end": 75.324
     },
     {
       "index": 2,
       "title": "個人情報に関する主なリスク",
-      "start": 69.023,
-      "end": 114.102
+      "start": 75.324,
+      "end": 122.9
     },
     {
       "index": 3,
       "title": "個人情報を守るための実務ルール",
-      "start": 114.102,
-      "end": 160.149
+      "start": 122.9,
+      "end": 170.338
     },
     {
       "index": 4,
       "title": "まとめ",
-      "start": 160.149,
-      "end": 207.346
+      "start": 170.338,
+      "end": 217.783
     }
   ],
-  "voice": null
+  "voice": {
+    "provider": "voicevox",
+    "name": "No.7",
+    "style": "アナウンス",
+    "credit": "VOICEVOX:No.7"
+  }
 }

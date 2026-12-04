@@ -20,12 +20,25 @@ npm install
 
 | やること | コマンド |
 | --- | --- |
-| 動画台本を作る（音声なしの仮の長さで、見た目を確認できる） | `node pipeline/script.ts password-mfa --policy=d` |
+| **まとめて作る（台本 → ナレーション → MP4）** | `npm run lesson -- password-mfa --policy=d` |
+| 動画台本だけ作る（音声なしの仮の長さで、見た目を確認できる） | `npm run script -- password-mfa --policy=d` |
+| ナレーションを作る（VOICEVOX が必要） | `npm run narrate -- password-mfa --policy=d` |
+| MP4 に書き出す | `npm run render -- password-mfa --policy=d` |
+| 確認用の静止画だけ作り直す | `npm run render -- password-mfa --policy=d --stills-only` |
+| 語の読みを確かめる | `npm run reading -- ISMS 誤送信` |
 | 見た目を確認する（Remotion Studio。ポート 3001） | `npm run studio` |
 
 - 教材ID：`personal-info`／`password-mfa`／`phishing`
 - `--policy=<規定ID>`：社内規定を反映する（`d`／`e`／`smart-flow`／`chiyoda`）。省略すると一般の教材
-- 出力：`public/lessons/<教材ID>--<規定ID>/script.json`（動画台本）・`timeline.json`（場面の時刻・字幕・チャプター）
+- 途中の出力：`public/lessons/<動画ID>/script.json`（動画台本）・`narration.json`（区切りごとの音声の長さと読み）・`timeline.json`（場面の時刻・字幕・チャプター）・`audio/`（音声。git には入れない）
+- 最終の出力：`out/<動画ID>.mp4`（チャプター入り）・`.chapters.json`（受講画面用のチャプター一覧）・`.render.json`（書き出し時間・音量）・`-start/-mid/-end.png`（確認用の静止画）
+- 書き出しは同時実行数 1・`--gl=angle`。区間ごとに分けて書き出し、止まっても続きから再開する
+
+## 声と読み
+
+- 声の設定：`data/voice.json`（今は VOICEVOX の No.7「アナウンス」）。音声合成は `pipeline/tts/` の `TtsProvider` を実装すれば差し替えられる
+- クレジット：`VOICEVOX:No.7` を動画の最後に表示する（`data/voice.json` の credit）
+- 読み間違いの辞書：`data/reading-dict.json`（音声合成に渡す文だけを置き換える。字幕は変わらない）
 
 ## フォルダ
 
@@ -37,7 +50,9 @@ npm install
 | `src/captions/Captions.tsx` | 字幕 |
 | `src/compositions/Lesson.tsx` | 研修動画のコンポジション |
 | `src/theme.ts` | 配色・フォント・画面の割り付け（ブランド色は本線の T17 で決まったら差し替える） |
-| `pipeline/` | 台本づくり・ナレーション・書き出しのコマンド |
+| `pipeline/` | 台本づくり・ナレーション・書き出しのコマンド（`tts/` は音声合成の差し替え口） |
+| `data/voice.json` | 声の設定 |
+| `data/reading-dict.json` | 読み間違いを直す辞書 |
 | `formats/training.json` | 16:9 の設定（大きさ・fps・間の長さ・分割書き出しのコマ数） |
 | `data/layout-overrides.json` | スライドごとの見せ方の上書き（任意） |
 | `licenses/` | 使っているライブラリ・フォント・音声のライセンスの記録 |

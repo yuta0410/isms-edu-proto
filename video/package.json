@@ -10,9 +10,10 @@
   "scripts": {
     "studio": "remotion studio --port=3001",
     "script": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON pipeline/script.ts",
-    "narrate": "node pipeline/narrate.ts",
-    "render": "node pipeline/render.ts",
-    "lesson": "node pipeline/lesson.ts",
+    "narrate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON pipeline/narrate.ts",
+    "render": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON pipeline/render.ts",
+    "lesson": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON pipeline/lesson.ts",
+    "reading": "node pipeline/reading.ts",
     "lint": "tsc"
   },
   "dependencies": {
