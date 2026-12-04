@@ -1,5 +1,5 @@
 /**
- * db/seed.sql（デモ用パートナー demo のデータ）を DATABASE_URL_OWNER の DB に投入する。
+ * db/seed.sql（デモ用パートナー demo のデータ）を DATABASE_URL_UNPOOLED（Neon の直接接続）の DB に投入する。
  * すでに demo パートナーがある DB には投入しない（二重投入の防止）。
  *
  *   npm run db:seed

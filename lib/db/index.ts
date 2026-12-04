@@ -1,8 +1,9 @@
 /**
  * アプリ（リクエスト処理）用の DB 接続。
  *
- * - 接続先は DATABASE_URL。RLS を無視できない専用ロール `app_user` で接続する
- *   （所有者ロール・BYPASSRLS を持つロールで接続していたら最初の利用時に停止する）。
+ * - 接続先は DATABASE_URL（Neon のプール接続）のホストに、RLS を無視できない専用ロール
+ *   `app_user`（パスワードは APP_DB_PASSWORD）で接続する（./url.ts の方式A）。
+ *   所有者ロール・BYPASSRLS を持つロールで接続していたら最初の利用時に停止する。
  * - 業務データへのアクセスは必ず withDbContext() の中で行う。トランザクションの
  *   先頭で set_config(..., true) により「誰が・どのテナントとして」を渡し、
  *   RLS ポリシー（T02）はその値で行を絞り込む。値はトランザクション終了で消える。
@@ -15,6 +16,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 import * as schema from "./schema";
+import { appDatabaseUrl } from "./url";
 
 export type Db = NodePgDatabase<typeof schema>;
 export type DbTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -31,9 +33,7 @@ const globalForDb = globalThis as unknown as { __ismsDb?: Db; __ismsDbChecked?: 
 
 function getDb(): Db {
   if (globalForDb.__ismsDb) return globalForDb.__ismsDb;
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
-  const pool = new Pool({ connectionString: url, max: 5 });
+  const pool = new Pool({ connectionString: appDatabaseUrl(), max: 5 });
   globalForDb.__ismsDb = drizzle(pool, { schema });
   return globalForDb.__ismsDb;
 }
@@ -51,7 +51,7 @@ function assertRestrictedRole(db: Db): Promise<void> {
     if (!row || row.bypass || row.owner) {
       globalForDb.__ismsDbChecked = undefined;
       throw new Error(
-        `DATABASE_URL のロール (${row?.role}) は RLS を無視できます。app_user で接続してください`,
+        `接続ロール (${row?.role}) は RLS を無視できます。app_user で接続してください`,
       );
     }
   })();

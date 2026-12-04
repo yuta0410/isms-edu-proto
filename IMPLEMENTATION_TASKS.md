@@ -78,7 +78,7 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 ## Phase A：基盤（DB・認証・データ分離）【P0】
 
 ### T01. Neon のスキーマ作成（Drizzle・マイグレーション・シード）
-- [ ] Neon プロジェクトを作成し、`db/migrations/*.sql`（手書き SQL、Drizzle の migrator で適用）でマイグレーションを管理する
+- [x] Neon プロジェクトを作成し、`db/migrations/*.sql`（手書き SQL、Drizzle の migrator で適用）でマイグレーションを管理する
 - [x] テーブル作成：`partners` / `tenants` / `memberships`（ユーザー×テナント×ロール） / `members`（受講者） / `groups` / `group_members` / `courses` / `course_versions` / `slides` / `quizzes` / `deliveries` / `delivery_targets` / `enrollments` / `learning_events` / `policies` / `policy_rules` / `evidence_reports` / `audit_events`。認証用に `auth` スキーマ（Better Auth の users / sessions / accounts / verifications）
 - [x] すべての業務テーブルに `tenant_id`（必要に応じて `partner_id`）を持たせ、複合外部キーで他テナントの行を参照できないようにする
 - [x] 現在の `constants/*.ts` から `db/seed.sql` を生成する（デモ用パートナー `demo`、各社22〜48名の受講者と受講記録）
@@ -398,3 +398,4 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 | 2026-12-04 | V01・V02 | `video/` に Remotion プロジェクトを作成。教材→動画台本の変換、2Dのスライド部品・字幕・研修テーマを用意（コミット 44435ad。表の書き換えで消えていた記録を戻した）。`lib/types.ts` の `layout`・`visual`・`emphasis` は本線の T21 で追加済み |
 | 2026-12-04 | V02 | 動画の配色を T17 の確定値に変更（紺 #1f4371、完了 #1f744f／注意 #a46311／期限超過 #c22826）。図解・当社ルールは y=820 までにして字幕の帯との間をあけた。クレジット画面を3秒に。書き出し・Studio のポートは 3001 を明示 |
 | 2026-12-04 | T21 | 完了条件を確認：林さんがスマホ実機で1教材を最後まで受講し、動きと機能に問題なし。T21 完了（Phase E 完了） |
+| 2026-12-04 | T01 | 開発用DB（Neon `isms-edu-dev`・PostgreSQL 18）にマイグレーション・`app_user` のログイン設定・シードを適用（受講者101名・受講記録220件・学習ログ1400件、配信ごとの完了人数はデモと同じ）。マイグレーションは `DATABASE_URL_UNPOOLED`、アプリは `DATABASE_URL` のホストに `app_user`＋`APP_DB_PASSWORD` で接続（方式A、`lib/db/url.ts`）。`APP_DB_PASSWORD` を Vercel の Preview・Development に登録（Production は別DBのため未登録）。`npm run db:verify` を追加。T01 完了 |

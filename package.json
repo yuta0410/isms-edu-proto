@@ -11,7 +11,8 @@
     "db:check": "tsx scripts/db/check.ts",
     "db:migrate": "tsx scripts/db/migrate.ts",
     "db:seed": "tsx scripts/db/seed.ts",
-    "db:setup-app-role": "tsx scripts/db/setup-app-role.ts"
+    "db:setup-app-role": "tsx scripts/db/setup-app-role.ts",
+    "db:verify": "tsx scripts/db/verify.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.29",

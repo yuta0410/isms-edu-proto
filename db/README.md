@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| DB | Neon（PostgreSQL 17） |
+| DB | Neon（PostgreSQL 18。開発用 `isms-edu-dev`、シンガポール） |
 | ORM | Drizzle（問い合わせ用の定義：`lib/db/schema.ts`） |
 | 認証 | Better Auth（`auth` スキーマ：users / sessions / accounts / verifications） |
 | マイグレーション | `db/migrations/*.sql`（手書き SQL。これが DB 構造の正） |
@@ -11,24 +11,27 @@
 
 ## 接続とロール
 
-| 環境変数 | ロール | 使う場所 |
-| --- | --- | --- |
-| `DATABASE_URL_OWNER` | 表の所有者（Neon の `neondb_owner` など） | マイグレーション・シード・ロール設定のスクリプトだけ |
-| `DATABASE_URL` | `app_user`（RLS を無視できない専用ロール） | アプリ（`lib/db/index.ts`） |
-| `APP_DB_PASSWORD` | `app_user` のパスワード | `npm run db:setup-app-role` |
+| 環境変数 | 置き場所 | ロール | 使う場所 |
+| --- | --- | --- | --- |
+| `DATABASE_URL_UNPOOLED` | Vercel の Neon 連携（`.env.development.local` に取り込む） | `neondb_owner`（表の所有者） | マイグレーション・シード・ロール設定のスクリプトだけ（直接接続） |
+| `DATABASE_URL` | 同上 | `neondb_owner` | **ホスト名だけ**をアプリが使う（プール接続） |
+| `APP_DB_PASSWORD` | `.env.local` と Vercel の Preview / Development（Production には入れない） | `app_user` のパスワード | アプリの接続・`npm run db:setup-app-role` |
 
-- アプリは `withDbContext({ userId, partnerId, tenantId, memberId }, tx => ...)` の中でだけ DB を使う。トランザクションの先頭で `set_config('app.tenant_id', ..., true)` などを実行し、RLS ポリシーが `app.current_tenant_id()` などで行を絞り込む。値はトランザクションが終わると消える。
+- アプリは `DATABASE_URL` の接続先に、ユーザーを `app_user`・パスワードを `APP_DB_PASSWORD` に差し替えて接続する（`lib/db/url.ts`、方式A）。`neondb_owner` は BYPASSRLS を持つため、そのままではアプリに使わない。
+- アプリは `withDbContext({ userId, partnerId, tenantId, memberId }, tx => ...)` の中でだけ DB を使う。トランザクションの先頭で `set_config('app.tenant_id', ..., true)` などを実行し、RLS ポリシーが `app.current_tenant_id()` などで行を絞り込む。値はトランザクションが終わると消える（Neon のプール接続＝トランザクション単位でも安全）。
 - `lib/db/index.ts` は、接続ロールが表の所有者・SUPERUSER・BYPASSRLS のどれかなら最初の利用時に止まる。
 - `auth` スキーマは、Better Auth がログイン前に読むため RLS の対象外にしている。
 
 ## 初回セットアップ（Neon）
 
 ```bash
-# .env.local に DATABASE_URL_OWNER と APP_DB_PASSWORD を書いてから
+npx vercel link                                                        # このフォルダを Vercel の isms-edu-proto に紐づけ
+npx vercel env pull .env.development.local --environment=development    # 接続情報を取り込む
+# .env.local に APP_DB_PASSWORD（24文字以上）を書いてから
 npm run db:migrate            # 表・関数・app_user ロールを作る
 npm run db:setup-app-role     # app_user にログインとパスワードを付ける
 npm run db:seed               # デモ用データ（demo パートナー）を入れる（デモ・検証環境のみ）
-# 表示された例をもとに DATABASE_URL（app_user）を .env.local に書く
+npm run db:verify             # 件数と、app_user で見える行（RLS の効き目）を確かめる
 ```
 
 ## 変更の手順

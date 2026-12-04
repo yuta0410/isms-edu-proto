@@ -1,5 +1,5 @@
 /**
- * db/migrations を DATABASE_URL_OWNER の DB に適用する（適用済みは飛ばす）。
+ * db/migrations を DATABASE_URL_UNPOOLED（Neon の直接接続）の DB に適用する（適用済みは飛ばす）。
  *
  *   npm run db:migrate
  */
