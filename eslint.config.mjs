@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 動画教材は独立した Remotion プロジェクト（別の lint / 型チェック設定を持つ）
+    "video/**",
   ]),
 ]);
 
