@@ -1,0 +1,406 @@
+/**
+ * Drizzle のテーブル定義（問い合わせ用）。
+ *
+ * DB 構造の「正」は db/migrations/*.sql（手書き SQL）。制約・トリガー・RLS は
+ * SQL 側にだけ書き、ここでは列名と型を一致させる。ずれは `npm run db:check`
+ * が検出する。drizzle-kit の自動生成（generate）は使わない（db/README.md）。
+ */
+import {
+  bigint,
+  boolean,
+  date,
+  inet,
+  integer,
+  jsonb,
+  pgSchema,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+
+const tstz = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const createdAt = () => tstz("created_at").notNull().defaultNow();
+const updatedAt = () => tstz("updated_at").notNull().defaultNow();
+
+// ---------------------------------------------------------------------------
+// 認証（Better Auth）
+// ---------------------------------------------------------------------------
+
+export const authSchema = pgSchema("auth");
+
+export const users = authSchema.table("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const sessions = authSchema.table("sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  expiresAt: tstz("expires_at").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const accounts = authSchema.table("accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: tstz("access_token_expires_at"),
+  refreshTokenExpiresAt: tstz("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const verifications = authSchema.table("verifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: tstz("expires_at").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ---------------------------------------------------------------------------
+// 組織
+// ---------------------------------------------------------------------------
+
+export const partners = pgTable("partners", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull(),
+  displayName: text("display_name").notNull(),
+  brandName: text("brand_name").notNull(),
+  isDemo: boolean("is_demo").notNull().default(false),
+  status: text("status", { enum: ["active", "suspended", "terminated"] }).notNull().default("active"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const tenants = pgTable("tenants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  slug: text("slug").notNull(),
+  displayName: text("display_name").notNull(),
+  industry: text("industry"),
+  planCode: text("plan_code", { enum: ["light", "standard", "premium"] }).notNull().default("standard"),
+  status: text("status", { enum: ["trial", "active", "suspended", "offboarding", "deleted"] })
+    .notNull()
+    .default("active"),
+  employeeCount: integer("employee_count"),
+  contractStartedOn: date("contract_started_on"),
+  contractRenewalOn: date("contract_renewal_on"),
+  auditDueOn: date("audit_due_on"),
+  auditType: text("audit_type"),
+  passRate: smallint("pass_rate").notNull().default(80),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const MEMBERSHIP_ROLES = [
+  "platform_admin",
+  "platform_support",
+  "partner_owner",
+  "partner_consultant",
+  "tenant_owner",
+  "tenant_admin",
+  "tenant_viewer",
+] as const;
+export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
+
+export const memberships = pgTable("memberships", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  scopeType: text("scope_type", { enum: ["platform", "partner", "tenant"] }).notNull(),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  role: text("role", { enum: MEMBERSHIP_ROLES }).notNull(),
+  status: text("status", { enum: ["invited", "active", "disabled"] }).notNull().default("invited"),
+  invitedBy: uuid("invited_by"),
+  invitedAt: tstz("invited_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ---------------------------------------------------------------------------
+// 受講者・グループ
+// ---------------------------------------------------------------------------
+
+export const members = pgTable("members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  userId: uuid("user_id"),
+  name: text("name").notNull(),
+  email: text("email"),
+  employeeCode: text("employee_code"),
+  department: text("department"),
+  status: text("status", { enum: ["invited", "active", "inactive"] }).notNull().default("invited"),
+  invitedAt: tstz("invited_at"),
+  lastAccessAt: tstz("last_access_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const groups = pgTable("groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  name: text("name").notNull(),
+  kind: text("kind", { enum: ["all", "custom"] }).notNull().default("custom"),
+  createdAt: createdAt(),
+});
+
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    partnerId: uuid("partner_id").notNull(),
+    tenantId: uuid("tenant_id").notNull(),
+    groupId: uuid("group_id").notNull(),
+    memberId: uuid("member_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.memberId] })],
+);
+
+// ---------------------------------------------------------------------------
+// 教材
+// ---------------------------------------------------------------------------
+
+export const courses = pgTable("courses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  scope: text("scope", { enum: ["standard", "partner", "tenant"] }).notNull(),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  slug: text("slug").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull().default(""),
+  keyword: text("keyword").notNull().default(""),
+  estimatedMinutes: smallint("estimated_minutes").notNull().default(10),
+  sourceCourseId: uuid("source_course_id"),
+  sourceVersionId: uuid("source_version_id"),
+  currentVersionId: uuid("current_version_id"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  archivedAt: tstz("archived_at"),
+});
+
+export const courseVersions = pgTable("course_versions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  courseId: uuid("course_id").notNull(),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  versionNo: integer("version_no").notNull(),
+  status: text("status", { enum: ["draft", "approved", "retired"] }).notNull().default("draft"),
+  changeNote: text("change_note").notNull().default(""),
+  generatedBy: text("generated_by", { enum: ["ai", "manual", "seed"] }).notNull().default("manual"),
+  appliedPolicyId: uuid("applied_policy_id"),
+  contentSha256: text("content_sha256"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  approvedBy: uuid("approved_by"),
+  approvedAt: tstz("approved_at"),
+});
+
+export const slides = pgTable("slides", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  courseVersionId: uuid("course_version_id").notNull(),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  position: smallint("position").notNull(),
+  title: text("title").notNull(),
+  bullets: text("bullets").array().notNull().default([]),
+  narration: text("narration").notNull().default(""),
+  layout: text("layout"),
+  visual: jsonb("visual"),
+  emphasis: jsonb("emphasis"),
+  sources: jsonb("sources").notNull().default([]),
+});
+
+export const quizzes = pgTable("quizzes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  courseVersionId: uuid("course_version_id").notNull(),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  position: smallint("position").notNull(),
+  question: text("question").notNull(),
+  options: text("options").array().notNull(),
+  answerIndex: smallint("answer_index").notNull(),
+  explanation: text("explanation"),
+  optionExplanations: text("option_explanations").array(),
+  category: text("category"),
+});
+
+// ---------------------------------------------------------------------------
+// 社内規定
+// ---------------------------------------------------------------------------
+
+export const policies = pgTable("policies", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  fileName: text("file_name").notNull(),
+  storagePath: text("storage_path"),
+  fileSha256: text("file_sha256"),
+  status: text("status", {
+    enum: ["uploaded", "extracting", "review", "active", "archived", "failed"],
+  })
+    .notNull()
+    .default("uploaded"),
+  sharedWithPartner: boolean("shared_with_partner").notNull().default(false),
+  extractedText: text("extracted_text"),
+  uploadedBy: uuid("uploaded_by"),
+  uploadedAt: tstz("uploaded_at").notNull().defaultNow(),
+  activatedAt: tstz("activated_at"),
+  updatedAt: updatedAt(),
+});
+
+export const policyRules = pgTable("policy_rules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  policyId: uuid("policy_id").notNull(),
+  position: smallint("position").notNull().default(1),
+  category: text("category").notNull(),
+  value: text("value").notNull(),
+  articleRef: text("article_ref"),
+  matchKeywords: text("match_keywords").array().notNull().default([]),
+  highlight: text("highlight"),
+  sourceExcerpt: text("source_excerpt"),
+  status: text("status", { enum: ["pending", "active", "disabled"] }).notNull().default("pending"),
+  reviewedBy: uuid("reviewed_by"),
+  reviewedAt: tstz("reviewed_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+// ---------------------------------------------------------------------------
+// 配信・受講
+// ---------------------------------------------------------------------------
+
+export const deliveries = pgTable("deliveries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  courseVersionId: uuid("course_version_id").notNull(),
+  title: text("title").notNull(),
+  dueOn: date("due_on").notNull(),
+  autoRemind: boolean("auto_remind").notNull().default(true),
+  channels: text("channels", { enum: ["email", "line", "slack"] })
+    .array()
+    .notNull()
+    .default(["email"]),
+  status: text("status", { enum: ["scheduled", "active", "closed", "cancelled"] })
+    .notNull()
+    .default("active"),
+  distributedAt: tstz("distributed_at").notNull().defaultNow(),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const deliveryTargets = pgTable("delivery_targets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  deliveryId: uuid("delivery_id").notNull(),
+  groupId: uuid("group_id").notNull(),
+});
+
+export const ENROLLMENT_STATUSES = ["not_started", "in_progress", "completed"] as const;
+
+export const enrollments = pgTable("enrollments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  deliveryId: uuid("delivery_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  status: text("status", { enum: ENROLLMENT_STATUSES }).notNull().default("not_started"),
+  lastSlideIndex: smallint("last_slide_index").notNull().default(0),
+  attemptCount: smallint("attempt_count").notNull().default(0),
+  scoreRate: smallint("score_rate"),
+  passed: boolean("passed"),
+  startedAt: tstz("started_at"),
+  completedAt: tstz("completed_at"),
+  lastRemindedAt: tstz("last_reminded_at"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const LEARNING_EVENT_TYPES = [
+  "course_start",
+  "slide_view",
+  "quiz_answer",
+  "quiz_submit",
+  "course_complete",
+  "video_play",
+  "video_pause",
+  "video_progress",
+] as const;
+
+export const learningEvents = pgTable("learning_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  enrollmentId: uuid("enrollment_id").notNull(),
+  eventType: text("event_type", { enum: LEARNING_EVENT_TYPES }).notNull(),
+  slideIndex: smallint("slide_index"),
+  durationSec: integer("duration_sec"),
+  payload: jsonb("payload").notNull().default({}),
+  occurredAt: tstz("occurred_at").notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------------------
+// 証跡・監査ログ
+// ---------------------------------------------------------------------------
+
+export const evidenceReports = pgTable("evidence_reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  reportNo: text("report_no").notNull(),
+  title: text("title").notNull(),
+  filters: jsonb("filters").notNull().default({}),
+  snapshot: jsonb("snapshot").notNull(),
+  snapshotSha256: text("snapshot_sha256").notNull(),
+  pdfSha256: text("pdf_sha256"),
+  pdfStoragePath: text("pdf_storage_path"),
+  verifyToken: text("verify_token")
+    .notNull()
+    .default(sql`replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')`),
+  issuedBy: uuid("issued_by"),
+  issuedAt: tstz("issued_at").notNull().defaultNow(),
+});
+
+export const auditEvents = pgTable("audit_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  occurredAt: tstz("occurred_at").notNull().defaultNow(),
+  actorUserId: uuid("actor_user_id"),
+  actorLabel: text("actor_label"),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  action: text("action").notNull(),
+  targetType: text("target_type"),
+  targetId: text("target_id"),
+  metadata: jsonb("metadata").notNull().default({}),
+  ip: inet("ip"),
+  userAgent: text("user_agent"),
+});

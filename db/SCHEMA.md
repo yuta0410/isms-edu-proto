@@ -1,0 +1,86 @@
+# DBスキーマ（T01）
+
+定義の本体は `db/migrations/0000_initial_schema.sql`。運用手順は `db/README.md`。
+
+## ER図
+
+```mermaid
+erDiagram
+    PARTNERS ||--o{ TENANTS : "契約"
+    PARTNERS ||--o{ COURSES : "監修教材 (scope=partner)"
+    TENANTS ||--o{ COURSES : "自社版教材 (scope=tenant)"
+    COURSES ||--o{ COURSES : "系譜 source_course_id"
+    COURSES ||--o{ COURSE_VERSIONS : "版"
+    COURSE_VERSIONS ||--o{ SLIDES : "含む"
+    COURSE_VERSIONS ||--o{ QUIZZES : "含む"
+    TENANTS ||--o{ POLICIES : "社内規定PDF"
+    POLICIES ||--o{ POLICY_RULES : "抽出ルール"
+    POLICIES |o--o{ COURSE_VERSIONS : "反映 applied_policy_id"
+    TENANTS ||--o{ MEMBERS : "受講者"
+    TENANTS ||--o{ GROUPS : "グループ"
+    GROUPS ||--o{ GROUP_MEMBERS : ""
+    MEMBERS ||--o{ GROUP_MEMBERS : ""
+    TENANTS ||--o{ DELIVERIES : "配信"
+    COURSE_VERSIONS ||--o{ DELIVERIES : "承認済みの版だけ"
+    DELIVERIES ||--o{ DELIVERY_TARGETS : "対象グループ"
+    GROUPS ||--o{ DELIVERY_TARGETS : ""
+    DELIVERIES ||--o{ ENROLLMENTS : "受講割当"
+    MEMBERS ||--o{ ENROLLMENTS : ""
+    ENROLLMENTS ||--o{ LEARNING_EVENTS : "学習ログ（追記専用）"
+    TENANTS ||--o{ EVIDENCE_REPORTS : "証跡"
+    TENANTS ||--o{ AUDIT_EVENTS : "監査ログ（追記専用）"
+    AUTH_USERS ||--o{ AUTH_SESSIONS : "Better Auth"
+    AUTH_USERS ||--o{ AUTH_ACCOUNTS : "Better Auth（パスワード）"
+    AUTH_USERS ||--o{ MEMBERSHIPS : "管理者の所属と役割"
+    MEMBERSHIPS }o--o| PARTNERS : ""
+    MEMBERSHIPS }o--o| TENANTS : ""
+    AUTH_USERS |o--o{ MEMBERS : "管理者が受講者を兼ねる場合"
+```
+
+## 設計書 §4.4 との照合
+
+| 設計書 §4.4 | このスキーマ | 理由 |
+| --- | --- | --- |
+| PARTNERS / TENANTS | `partners` / `tenants` | 同じ。`tenants` に契約・審査予定・合格基準（`pass_rate`）を持たせた |
+| STANDARD_COURSES / PARTNER_COURSES / COURSES | `courses` 1表（`scope` = standard / partner / tenant） | 3表に分けると版・スライド・配信の参照先が3通りになるため。`scope` と ID の組み合わせは CHECK 制約で固定 |
+| COURSE_VERSIONS | `course_versions` ＋ `slides` / `quizzes` | 同じ。版ごとにスライドとクイズを持つ（改訂しても旧版の記録が残る） |
+| POLICY_DOCUMENTS / LOCAL_RULES | `policies` / `policy_rules` | 名前のみ変更（タスク一覧の表名に合わせた） |
+| LEARNERS | `members` ＋ `groups` / `group_members` | 名前のみ変更。グループ（全社員・新入社員・管理職＋任意）を表にした |
+| DELIVERIES / ENROLLMENTS | `deliveries` / `delivery_targets` / `enrollments` | 配信先グループを `delivery_targets` に分けた |
+| SLIDE_VIEW_LOGS / QUIZ_ATTEMPTS | `learning_events`（1表・追記専用） | スライド閲覧・回答・修了・動画の視聴を同じ形で記録する。集計結果は `enrollments` に持つ |
+| EVIDENCE_REPORTS | `evidence_reports` | 同じ（スナップショット・SHA-256・検証用トークン） |
+| USERS / MEMBERSHIPS | `auth.users`（Better Auth）/ `memberships` | 管理者のみ。受講者は `members` で表し、T06 のマジックリンクで認証する |
+| — | `audit_events` | 設計書 §4.7 L6 の監査ログ（追記専用） |
+| PARTNER_BRANDING | 作らない | ホワイトラベルは後回し（P2）。当面は `partners.brand_name` のみ |
+| AUDIT_ACCESS_SESSIONS | 作らない | 監査対応モードは後回し（P2） |
+| OPPORTUNITIES | 作らない | 提案パイプラインは後回し（P2）。当面は `constants/accounts.ts` のまま |
+
+設計書 §4.7 の「JWT カスタムクレーム（Supabase）」は、「トランザクションごとの `set_config` ＋ `app.current_*()`」に置き換えた（DB を Neon に変更したため）。
+
+## DBで守っていること
+
+- テナントの表は `(partner_id, tenant_id)` → `tenants(partner_id, id)` の複合外部キーを持ち、別テナントの受講者・配信・グループを参照できない
+- 配信できるのは承認済みの版で、そのテナントが使える教材（標準・同じパートナーの監修・自社）だけ（トリガー）
+- `learning_events` と `audit_events` は UPDATE / DELETE 禁止、`evidence_reports` は DELETE 禁止（トリガー＋ `app_user` の権限）
+- `course_versions` / `slides` / `quizzes` の `partner_id` / `tenant_id` は親の教材から自動で入る
+- public の全表で RLS を有効化済み（ポリシーは T02 で追加。それまで `app_user` からは全拒否）
+
+## シードの中身（`npm run db:seed:generate`）
+
+| 会社 | 受講者 | グループ | 配信（完了 / 対象） |
+| --- | --- | --- | --- |
+| 株式会社スマートフロー | 30名（＋無効1名） | 管理職8・新入社員4 | 標的型メール 9/30、パスワード（管理職）8/8、個人情報 26/30 |
+| 千代田コンサルティング | 22名 | 管理職4・新入社員3 | 個人情報 5/22、パスワード 19/22 |
+| A株式会社 | 48名 | 管理職6・新入社員12 | 個人情報 41/48、パスワード（新入社員）7/12、標的型メール 41/48 |
+
+- constants にある配信は、対象人数と完了人数を constants の値（これまでのデモ画面の数字）に合わせた
+- constants の受講記録（名前付き12件）はそのまま入れ、配信がない組み合わせは「全社員向け・完了率85%」の配信を補った
+- 完了者には学習ログ（スライドごとの滞在秒数・クイズの回答・合否）を入れた
+
+## シードに入れなかったデモデータ
+
+| データ | 扱い |
+| --- | --- |
+| サンプル規定「D社」「E社」（`POLICY_PROFILES.d / e`） | テナントではないため。教材生成画面のデモ用に constants に残す |
+| 証跡の固定データ（`EVIDENCE_REPORTS`）・弱点の集計（`COMPANY_WEAKNESS`） | T15・T16 で実データから作るため |
+| 提案パイプライン・審査スケジュール | P2 のため constants のまま |
