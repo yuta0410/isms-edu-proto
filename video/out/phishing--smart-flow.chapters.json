@@ -1,0 +1,38 @@
+{
+  "lesson_id": "phishing--smart-flow",
+  "title": "標的型メール攻撃への対策",
+  "total_seconds": 196.654,
+  "chapters": [
+    {
+      "index": 0,
+      "title": "はじめに",
+      "start": 0,
+      "end": 33.615
+    },
+    {
+      "index": 1,
+      "title": "標的型攻撃メールとは",
+      "start": 33.615,
+      "end": 70.208
+    },
+    {
+      "index": 2,
+      "title": "怪しいメールを見分けるポイント",
+      "start": 70.208,
+      "end": 104.198
+    },
+    {
+      "index": 3,
+      "title": "開いてしまったときの初動対応",
+      "start": 104.198,
+      "end": 148.117
+    },
+    {
+      "index": 4,
+      "title": "まとめ",
+      "start": 148.117,
+      "end": 196.654
+    }
+  ],
+  "voice_credit": "VOICEVOX:No.7"
+}

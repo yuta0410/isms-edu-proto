@@ -1,0 +1,54 @@
+{
+  "lesson_id": "phishing--smart-flow",
+  "rendered_at": "2026-12-04T12:53:50.548Z",
+  "video_seconds": 196.654,
+  "render_seconds": 717.821,
+  "loudnorm_seconds": 32.255,
+  "seconds_per_video_second": 3.65,
+  "settings": {
+    "concurrency": 1,
+    "gl": "指定なし（2Dのみ）",
+    "codec": "h264",
+    "chunk_frames": 600,
+    "parts": 10,
+    "reused": 0
+  },
+  "machine": {
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13620H",
+    "threads": 16,
+    "memory_gb": 16
+  },
+  "loudness": {
+    "before_lufs": -20.08,
+    "before_true_peak": -7.7,
+    "after_lufs": -15,
+    "after_true_peak": -2.7,
+    "pre_limiter_db": -7.67,
+    "gain_db": 0,
+    "limiter_ceiling_db": -1.8,
+    "retries": 0,
+    "attempts": [
+      {
+        "n": 1,
+        "method": "1回目（loudnorm＋仕上げのリミッター）",
+        "gain_db": 0,
+        "limiter_ceiling_db": -1.8,
+        "after_lufs": -15,
+        "after_true_peak": -2.7,
+        "ok": true
+      }
+    ],
+    "method_version": 2,
+    "target_lufs": -15,
+    "target_true_peak": -2
+  },
+  "memory": {
+    "peak_video_mb": 1808,
+    "min_free_gb": 0.72,
+    "samples": 205,
+    "attempts": 1,
+    "resumes": 0,
+    "min_free_condition_gb": 2,
+    "note": "peak_video_mb は video/ の処理（node・書き出し用ブラウザ・ffmpeg）の合計の最大値。min_free_gb は書き出し中のPC全体の空きメモリの最小値"
+  }
+}
