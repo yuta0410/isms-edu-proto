@@ -58,4 +58,4 @@ npm run ops:standard -- approve security-policy --by <運営のメール>
 
 - `generate --by <メール>`：決まった8テーマのうち、AI下書きがないものを作る（1本 約1〜2分・約30〜40円）。`--only a,b` で絞れる
 - テーマは `scripts/ops/standard-courses.ts` の `THEMES`
-- 生成の費用は `ai_generations` に「運営のユーザー・パートナー・会社なし」の行で記録する（OEM の月の生成回数に数えられる）
+- 生成の費用は `ai_generations` に種類「標準教材の作成」（`standard_deck`）・運営のユーザー・会社なしの行で記録する（OEM や各社の月の生成回数には数えない）

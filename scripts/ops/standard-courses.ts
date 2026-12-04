@@ -16,8 +16,8 @@
  *                                         下書きを承認する（確認済み・監修前）。--supervised なら監修済みとして承認
  *   supervise <slug> --by <メール>          承認済みの版を、内容を変えずに「監修済み」にする（監修で修正がなかったとき）
  *
- * DB の所有者ロールで直接操作する（scripts/ops/_ops.ts）。生成の費用は ai_generations に
- * 運営のユーザー・パートナー（--partner、既定はパートナーが1社ならその会社）・会社なしの行として記録する。
+ * DB の所有者ロールで直接操作する（scripts/ops/_ops.ts）。生成の費用は ai_generations に種類「標準教材の作成」（standard_deck）、
+ * 運営のユーザー・パートナー（--partner、既定はパートナーが1社ならその会社）・会社なしの行として記録する（月の生成回数には数えない）。
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -215,7 +215,7 @@ async function cmdGenerate(db: Client, a: Args) {
     }
     const { rows } = await db.query<{ id: string }>(
       `insert into public.ai_generations (partner_id, tenant_id, user_id, keyword, model, kind)
-       values ($1, null, $2, $3, $4, 'deck') returning id`,
+       values ($1, null, $2, $3, $4, 'standard_deck') returning id`,
       [partner, userId, `標準教材：${t.keyword}`, cfg.model],
     );
     const genId = rows[0].id;

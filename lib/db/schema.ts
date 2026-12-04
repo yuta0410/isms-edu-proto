@@ -476,6 +476,6 @@ export const aiGenerations = pgTable("ai_generations", {
   createdAt: createdAt(),
   finishedAt: tstz("finished_at"),
   /** 種類（T14）：教材生成／規定の抽出／本文の書き起こし。月の上限は教材生成だけを数える */
-  kind: text("kind", { enum: ["deck", "policy_extract", "policy_transcribe"] }).notNull().default("deck"),
+  kind: text("kind", { enum: ["deck", "standard_deck", "policy_extract", "policy_transcribe"] }).notNull().default("deck"),
   policyId: uuid("policy_id"),
 });

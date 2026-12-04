@@ -146,7 +146,7 @@ erDiagram
 - 解析中のまま10分たった規定は、画面では「解析に失敗」と表示する
 - 登録・確認・有効化は会社の管理者（編集権限あり）だけ（RLS）。OEM は共有を許可された規定を見るだけ
 
-## 教材の承認・版・標準教材（T14、マイグレーション 0007・0008）
+## 教材の承認・版・標準教材（T14、マイグレーション 0007〜0009）
 
 - 状態：生成 → 編集（`course_versions.status = draft`）→ 承認（`approved`、`courses.current_version_id`）→ 配信。配信できるのは承認済みの版だけ（既存のトリガー）
 - 改訂は次の版（`version_no + 1`）の下書きを作り、承認すると前の版は `retired` になる。配信・受講記録は前の版に紐づいたまま残る
@@ -156,7 +156,7 @@ erDiagram
 - 標準教材の3段階：下書き＝AI下書き（配信不可・一覧に出ない）、承認済み＋監修前＝確認済み（監修前）、承認済み＋監修済み＝監修済み。手順は `docs/standard-courses.md`
 - 標準教材＋自社規定の差し込み：自社版（`scope = tenant`）を作り、`source_course_id`・`source_version_id` に元の教材と版を残す
 - `slides.section`：構成の中での役割（導入・事例・リスク・一般ルール・自社のルール・まとめ）
-- `ai_generations.kind`：`deck`（教材の生成・差し込み）/ `policy_extract`（規定の抽出）/ `policy_transcribe`（本文の書き起こし）。月の生成回数に数えるのは `deck` だけ。`policy_id` で規定とつなぐ。規定の費用は `app.record_ai_usage()` で記録する
+- `ai_generations.kind`：`deck`（教材の生成・差し込み）/ `standard_deck`（運営による標準教材の作成。会社なしの行だけ。0009）/ `policy_extract`（規定の抽出）/ `policy_transcribe`（本文の書き起こし）。月の生成回数に数えるのは `deck` だけ。種類は変えられない（例外：運営が会社なしの `deck` を `standard_deck` に付け替えるときだけ）。`policy_id` で規定とつなぐ。規定の費用は `app.record_ai_usage()` で記録する
 - 保存した版は `app.link_ai_generation()` で生成履歴に書き込む（一度だけ）
 
 ## シードの中身（`npm run db:seed:generate`）

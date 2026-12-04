@@ -563,6 +563,27 @@ async function main() {
   expectEq("閲覧のみの権限では記録できない", await recUsage({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, "policy_extract", policyA), true);
   expectEq("教材生成（deck）の種類では記録できない", await recUsage(adminCtx, "deck", policyA), true);
 
+  // 標準教材の作成（運営）：会社なしの行。OEM の月の回数に数えない。付け替えは運営だけ・会社なしの教材生成だけ
+  const oemCtx = { userId: users.oem, partnerId: partner };
+  const ownerRejects = async (q: string, params: unknown[]) => {
+    await db.exec("begin");
+    const r = await rejects(q, params);
+    await db.exec("rollback");
+    return r;
+  };
+  const oemBefore = Number(await one("select app.ai_generations_this_month($1, null) v", [partner]));
+  const std = await one("insert into ai_generations (partner_id, tenant_id, user_id, keyword, model, kind, status) values ($1, null, $2, '標準教材：確認', 'm', 'standard_deck', 'succeeded') returning id v", [partner, users.oem]);
+  expectEq("標準教材の作成は OEM の月の回数に数えない", Number(await one("select app.ai_generations_this_month($1, null) v", [partner])), oemBefore);
+  expectEq("標準教材の作成を会社つきで記録 → 拒否",
+    await ownerRejects("insert into ai_generations (partner_id, tenant_id, user_id, keyword, model, kind) values ($1, $2, $3, 'x', 'm', 'standard_deck')", [partner, tenantA, users.adminA]), true);
+  const oldDeck = await one("insert into ai_generations (partner_id, tenant_id, user_id, keyword, model, status) values ($1, null, $2, '標準教材：旧', 'm', 'succeeded') returning id v", [partner, users.oem]);
+  expectEq("アプリの接続（OEM）は種類を付け替えられない", await as(oemCtx, async () =>
+    (await rejects("update ai_generations set kind = 'standard_deck' where id = $1", [oldDeck])) || (await affected("update ai_generations set kind = 'standard_deck' where id = $1", [oldDeck])) === 0), true);
+  expectEq("運営は会社なしの教材生成を標準教材の作成に付け替えられる", await affected("update ai_generations set kind = 'standard_deck' where id = $1", [oldDeck]), 1);
+  expectEq("付け替えで回数が減る", Number(await one("select app.ai_generations_this_month($1, null) v", [partner])), oemBefore);
+  expectEq("運営でも会社の教材生成は付け替えられない", await ownerRejects("update ai_generations set kind = 'standard_deck' where id = $1", [g1]), true);
+  expectEq("運営でも付け替えと同時にほかの列は変えられない", await ownerRejects("update ai_generations set kind = 'deck', input_tokens = 1 where id = $1", [std]), true);
+
   // 自社の教材を作り、下書き → 承認 → 保護
   const course = await asCommit(adminCtx, async () =>
     (await db.query<{ id: string }>("insert into courses (scope, partner_id, tenant_id, slug, title) values ('tenant', $1, $2, 't14-check', '確認') returning id", [partner, tenantA])).rows[0].id);

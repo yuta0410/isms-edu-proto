@@ -64,6 +64,13 @@
       "when": 1796950800000,
       "tag": "0008_slide_section",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796954400000,
+      "tag": "0009_standard_deck_kind",
+      "breakpoints": true
     }
   ]
 }
