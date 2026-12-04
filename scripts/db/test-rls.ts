@@ -31,8 +31,7 @@ function expectEq(label: string, actual: unknown, expected: unknown) {
 const TENANT_TABLES = [
   "memberships", "members", "groups", "group_members", "courses", "course_versions", "slides",
   "quizzes", "policies", "policy_rules", "deliveries", "delivery_targets", "enrollments",
-  "learning_events", "evidence_reports", "audit_events", "mail_logs",
-];
+  "learning_events", "evidence_reports", "audit_events", "mail_logs", "ai_generations"];
 
 type Ctx = { userId?: string; partnerId?: string; tenantId?: string; memberId?: string };
 
@@ -433,6 +432,56 @@ async function main() {
     expectEq("管理者は受講者の関数を使えない（受講者として確認できない）",
       await rejects("select app.learner_record_slide($1, 1, 10)", [t8.delivery_id]), true);
   });
+
+  // ---------------------------------------------------------------------------
+  console.log("■ 教材生成の履歴と月の上限（T09）");
+  const adminCtx = { userId: users.adminA, partnerId: partner, tenantId: tenantA };
+  const start = (ctx: Ctx, limit = 100, burst = 100) =>
+    asCommit(ctx, async () =>
+      (await db.query<{ id: string }>("select app.start_ai_generation('テスト', 'model-x', $1, $2, 10) as id", [limit, burst])).rows[0].id);
+  const startRejects = (ctx: Ctx, limit = 100, burst = 100) =>
+    as(ctx, () => rejects("select app.start_ai_generation('テスト', 'model-x', $1, $2, 10)", [limit, burst]));
+  const finish = (ctx: Ctx, id: string, status = "succeeded") =>
+    asCommit(ctx, async () =>
+      (await db.query<{ ok: boolean }>("select app.finish_ai_generation($1, $2, 'model-y', 1, 100, 200, 1500, null) as ok", [id, status])).rows[0].ok);
+  const g1 = await start(adminCtx);
+  expectEq("会社の管理者が生成を始める → 実行中の行ができる",
+    await one("select status v from ai_generations where id = $1", [g1]), "running");
+  expectEq("実行中の生成があるときに同じ会社で始める → 拒否", await startRejects(adminCtx), true);
+  expectEq("ほかの人が結果を書き込む → 書き込まれない", await finish({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, g1), false);
+  expectEq("本人が結果を書き込む → 成功", await finish(adminCtx, g1), true);
+  expectEq("結果は1回だけ（2回目は書き込まれない）", await finish(adminCtx, g1, "failed"), false);
+  expectEq("書き込んだ結果", (await db.query("select status, model, input_tokens, output_tokens from ai_generations where id = $1", [g1])).rows[0],
+    { status: "succeeded", model: "model-y", input_tokens: 100, output_tokens: 200 });
+  expectEq("今月の上限（1回）に達したら始められない", await startRejects(adminCtx, 1), true);
+  const g2 = await start(adminCtx, 2);
+  await finish(adminCtx, g2, "failed");
+  expectEq("失敗した生成は回数に数えない", Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantA])), 1);
+  expectEq("同じ人が短時間に続けて生成 → 拒否", await startRejects(adminCtx, 100, 2), true);
+  expectEq("閲覧のみの権限 → 拒否", await startRejects({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }), true);
+  expectEq("所属のない人 → 拒否", await startRejects({ userId: users.stranger, partnerId: partner, tenantId: tenantA }), true);
+  const g3 = await start({ userId: users.oem, partnerId: partner });
+  await finish({ userId: users.oem, partnerId: partner }, g3);
+  expectEq("OEM の生成は会社を指定しない行になる", await one("select tenant_id v from ai_generations where id = $1", [g3]), null);
+  await as(adminCtx, async () => {
+    expectEq("会社の管理者に見えるのは自社の生成だけ", await count("select 1 from ai_generations"), 2);
+    expectEq("直接追記 → 拒否",
+      await rejects("insert into ai_generations (partner_id, tenant_id, user_id, keyword, model) values ($1, $2, $3, 'x', 'm')", [partner, tenantA, users.adminA]), true);
+    expectEq("直接書き換え → 0行または拒否",
+      await rejects("update ai_generations set status = 'running' where id = $1", [g1]) || (await affected("update ai_generations set status = 'running' where id = $1", [g1])) === 0, true);
+  });
+  await as({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, async () => {
+    expectEq("他社の管理者には0件", await count("select 1 from ai_generations"), 0);
+  });
+  await as({ userId: users.oem, partnerId: partner }, async () => {
+    expectEq("OEM に見えるのは OEM 自身の生成だけ（会社の生成は見えない）", await count("select 1 from ai_generations"), 1);
+  });
+  expectEq("所有者でも削除できない（トリガー）", await (async () => {
+    await db.exec("begin");
+    const r = await rejects("delete from ai_generations where id = $1", [g1]);
+    await db.exec("rollback");
+    return r;
+  })(), true);
 
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);

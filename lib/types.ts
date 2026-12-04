@@ -14,6 +14,8 @@ export interface Slide {
   visual?: string;
   /** 画面で強調する語 */
   emphasis?: string[];
+  /** 根拠にした公開資料の名称（AI 生成。T09。画面への表示は T12） */
+  sources?: string[];
 }
 
 export interface QuizQuestion {
@@ -26,6 +28,10 @@ export interface QuizQuestion {
 
 export interface SlideDeck {
   keyword: string;
+  /** 以下3つは AI 生成で付く（T09）。デモのデータにはない */
+  title?: string;
+  description?: string;
+  estimated_minutes?: number;
   slides: Slide[];
   quiz: QuizQuestion[];
 }

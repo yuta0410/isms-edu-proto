@@ -450,3 +450,25 @@ export const mailLogs = pgTable("mail_logs", {
   error: text("error"),
   createdAt: createdAt(),
 });
+
+// ---------------------------------------------------------------------------
+// 教材生成（Claude API）の履歴（T09）。結果の書き込みは1回だけ、削除は不可
+// ---------------------------------------------------------------------------
+
+export const aiGenerations = pgTable("ai_generations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id"),
+  userId: uuid("user_id").notNull(),
+  keyword: text("keyword").notNull(),
+  model: text("model").notNull(),
+  status: text("status", { enum: ["running", "succeeded", "failed", "invalid_output"] }).notNull().default("running"),
+  attempts: smallint("attempts").notNull().default(0),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  durationMs: integer("duration_ms"),
+  error: text("error"),
+  courseVersionId: uuid("course_version_id"),
+  createdAt: createdAt(),
+  finishedAt: tstz("finished_at"),
+});

@@ -11,14 +11,10 @@ import {
   ListChecks,
   CheckCircle2,
   Presentation,
-  FileSearch,
-  Database,
-  FileOutput,
   FolderOpen,
   Send,
   FileText,
   UploadCloud,
-  ScanSearch,
   X,
   ScrollText,
 } from "lucide-react";
@@ -61,31 +57,24 @@ const TOPIC_OPTIONS = [
   { value: "other", label: "その他（自由入力）", keyword: "" },
 ] as const;
 
-// Rich loading sequence that mimics the RAG pipeline reading uploaded
-// materials, cross-checking IPA data, and emitting the deck.
-const BASE_LOADING_STEPS = [
-  { icon: FolderOpen, text: "参考資料を解析中..." },
-  { icon: FileSearch, text: "アップロード資料をベクトル検索中..." },
-  { icon: Database, text: "IPA・JIPDECデータと照合中..." },
-  { icon: FileOutput, text: "スライドとテストを出力中..." },
-] as const;
+/** 生成 API（/api/generate）から届く進み具合 */
+type Progress =
+  | { type: "started"; used: number; limit: number }
+  | { type: "attempt"; attempt: number; maxAttempts: number }
+  | { type: "writing"; slides: number; questions: number }
+  | { type: "checking" }
+  | { type: "retry"; reason: string };
 
-// Extra steps prepended when a 社内規定PDF is loaded, so the pipeline visibly
-// reads the company's local rules before generating.
-const POLICY_LOADING_STEPS = [
-  { icon: FileText, text: "社内規定PDFを解析中..." },
-  { icon: ScanSearch, text: "ローカルルールを抽出中..." },
-] as const;
-
-type LoadingStep = { icon: typeof FolderOpen; text: string };
-
-function buildLoadingSteps(hasPolicy: boolean): LoadingStep[] {
-  return hasPolicy
-    ? [...POLICY_LOADING_STEPS, ...BASE_LOADING_STEPS]
-    : [...BASE_LOADING_STEPS];
+/** 進み具合を画面の1行にする */
+function progressText(p: Progress | null): string {
+  if (!p || p.type === "started") return "AI に依頼しています…";
+  if (p.type === "attempt") return p.attempt === 1 ? "AI が構成を考えています…" : `作り直しています（${p.attempt}回目）…`;
+  if (p.type === "writing") {
+    return p.questions > 0 ? `確認テストを作成中（${p.questions}問目）…` : p.slides > 0 ? `スライドを作成中（${p.slides}枚目）…` : "AI が構成を考えています…";
+  }
+  if (p.type === "checking") return "形式と分量を確認しています…";
+  return `形式が合わなかったため作り直します（${p.reason}）`;
 }
-
-const STEP_DURATION = 1100; // ms per loading message
 const POLICY_STEP_DURATION = 850; // ms per policy-extraction message
 
 export default function GeneratePage() {
@@ -94,7 +83,9 @@ export default function GeneratePage() {
   const [customKeyword, setCustomKeyword] = useState("");
   const [instruction, setInstruction] = useState("");
   const [loading, setLoading] = useState(false);
-  const [loadingStep, setLoadingStep] = useState(0);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
+  const [genError, setGenError] = useState<string | null>(null);
   const [deck, setDeck] = useState<SlideDeck | null>(null);
   const [current, setCurrent] = useState(0);
   const [publishing, setPublishing] = useState(false);
@@ -124,8 +115,6 @@ export default function GeneratePage() {
   // The keyword sent to the pipeline: preset term, or the free-text entry.
   const resolvedKeyword = isOther ? customKeyword.trim() : selectedTopic.keyword;
 
-  const loadingSteps = buildLoadingSteps(Boolean(selectedPolicy));
-
   // Simulate parsing & extracting local rules from the selected policy PDF.
   function handleSelectPolicy(id: string) {
     setPolicyId(id);
@@ -153,44 +142,55 @@ export default function GeneratePage() {
   }
 
   async function handleGenerate() {
-    if (!resolvedKeyword) return;
-    const steps = buildLoadingSteps(Boolean(selectedPolicy));
+    if (!resolvedKeyword || loading) return;
     setLoading(true);
-    setLoadingStep(0);
+    setProgress(null);
+    setGenError(null);
     setDeck(null);
     setAdded(false);
-
-    // Advance the loading message every STEP_DURATION ms.
-    const stepTimer = setInterval(() => {
-      setLoadingStep((s) => Math.min(s + 1, steps.length - 1));
-    }, STEP_DURATION);
-
     try {
-      // Run the (mocked) generation alongside a minimum visible duration so the
-      // multi-step loading effect always plays through.
-      const [data] = await Promise.all([
-        fetch("/api/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            keyword: resolvedKeyword,
-            instruction: instruction.trim() || undefined,
-          }),
-        }).then((res) => {
-          if (!res.ok) throw new Error(`API error: ${res.status}`);
-          return res.json() as Promise<SlideDeck>;
-        }),
-        new Promise((r) => setTimeout(r, steps.length * STEP_DURATION)),
-      ]);
-      setDeck(data);
-      setCurrent(0);
-      // Ensure the extracted-rules card is shown after generation, too.
-      if (selectedPolicy) setPolicyAnalyzed(true);
-    } catch (err) {
-      console.error(err);
-      alert("スライド生成に失敗しました。コンソールを確認してください。");
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keyword: resolvedKeyword, instruction: instruction.trim() || undefined }),
+      });
+      if (!res.ok || !res.body) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setGenError(body.error ?? `生成を始められませんでした（${res.status}）`);
+        return;
+      }
+      // 1行に1つの JSON が順に届く（進み具合 → 結果）
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = "";
+      let finished = false;
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += value;
+        let nl: number;
+        while ((nl = buf.indexOf(String.fromCharCode(10))) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line) as Progress | { type: "done"; deck: SlideDeck } | { type: "error"; error: string };
+          if (ev.type === "done") {
+            setDeck(ev.deck);
+            setCurrent(0);
+            if (selectedPolicy) setPolicyAnalyzed(true);
+            finished = true;
+          } else if (ev.type === "error") {
+            setGenError(ev.error);
+            finished = true;
+          } else {
+            if (ev.type === "started") setUsage({ used: ev.used, limit: ev.limit });
+            setProgress(ev);
+          }
+        }
+      }
+      if (!finished) setGenError("通信が途中で切れました。もう一度お試しください（今回の生成は回数に数えられている場合があります）");
+    } catch {
+      setGenError("生成に失敗しました。通信状況を確認して、もう一度お試しください");
     } finally {
-      clearInterval(stepTimer);
       setLoading(false);
     }
   }
@@ -510,53 +510,26 @@ export default function GeneratePage() {
         </div>
       )}
 
+      {genError && !loading && (
+        <p role="alert" className="mx-auto mt-6 max-w-2xl rounded-md border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm text-destructive">
+          {genError}
+        </p>
+      )}
+
       {/* Empty / loading state */}
       {!deck && (
         <div className="flex h-[60vh] flex-col items-center justify-center gap-6 text-center text-muted-foreground">
           {loading ? (
             <>
-              <div className="relative flex size-16 items-center justify-center">
-                <Loader2 className="absolute size-16 animate-spin text-primary/30" />
-                {(() => {
-                  const StepIcon = loadingSteps[loadingStep].icon;
-                  return <StepIcon className="size-7 text-primary" />;
-                })()}
-              </div>
-              <div className="flex flex-col items-center gap-4">
-                <p className="font-heading text-sm font-medium text-foreground">
-                  {loadingSteps[loadingStep].text}
+              <Loader2 className="size-12 animate-spin text-primary/60" />
+              <div className="flex flex-col items-center gap-2" aria-live="polite">
+                <p className="font-heading text-sm font-medium text-foreground">{progressText(progress)}</p>
+                <p className="text-xs text-muted-foreground">
+                  「{resolvedKeyword}」の教材を AI が作成しています。1〜3分ほどかかります。この画面を開いたままお待ちください。
                 </p>
-                {/* Step checklist */}
-                <ul className="flex flex-col gap-2 text-left text-sm">
-                  {loadingSteps.map((step, i) => {
-                    const done = i < loadingStep;
-                    const active = i === loadingStep;
-                    return (
-                      <li
-                        key={step.text}
-                        className={`flex items-center gap-2 transition-colors ${
-                          active
-                            ? "text-foreground"
-                            : done
-                              ? "text-success"
-                              : "text-muted-foreground/40"
-                        }`}
-                      >
-                        {done ? (
-                          <CheckCircle2 className="size-4 text-success" />
-                        ) : active ? (
-                          <Loader2 className="size-4 animate-spin text-primary" />
-                        ) : (
-                          <span className="size-4 rounded-full border border-current" />
-                        )}
-                        {step.text}
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  「{resolvedKeyword}」の教材を、登録済みの参考資料をもとに生成しています…
-                </p>
+                {usage && (
+                  <p className="text-xs text-muted-foreground">今月の生成：{usage.used} / {usage.limit} 回</p>
+                )}
               </div>
             </>
           ) : (

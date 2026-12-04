@@ -1,0 +1,47 @@
+/**
+ * 教材生成（Claude API）の設定。モデル名・最大トークン数などは環境変数から読む（コードに直書きしない）。
+ *   ANTHROPIC_MODEL      使うモデル（必須。例：.env.local に設定）
+ *   AI_MAX_TOKENS        1回の生成の出力の上限（既定 32000）
+ *   AI_EFFORT            考える深さ low / medium / high / xhigh / max（既定 high）
+ *   AI_MAX_ATTEMPTS      形式が合わないときの再試行を含めた最大回数（既定 3）
+ *   AI_MONTHLY_LIMIT_LIGHT / _STANDARD / _PREMIUM   プランごとの月の生成回数（既定 10 / 30 / 100）
+ *   AI_MONTHLY_LIMIT_TRIAL    モニター期間中（会社の状態が trial）の月の回数（既定 100、プランに関係なく）
+ *   AI_MONTHLY_LIMIT_PARTNER  OEM（パートナー）の月の回数（既定 100）
+ *   AI_BURST_LIMIT / AI_BURST_MINUTES  同じ人が短時間に生成できる回数（既定 5 回 / 10 分）
+ */
+import "server-only";
+
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type AiEffort = (typeof EFFORTS)[number];
+
+function int(v: string | undefined, fallback: number, min = 0): number {
+  const n = Number.parseInt(v ?? "", 10);
+  return Number.isFinite(n) && n >= min ? n : fallback;
+}
+
+export function aiConfig(env: NodeJS.ProcessEnv = process.env) {
+  const effort = (EFFORTS as readonly string[]).includes(env.AI_EFFORT ?? "") ? (env.AI_EFFORT as AiEffort) : "high";
+  return {
+    model: env.ANTHROPIC_MODEL?.trim() || null,
+    hasKey: Boolean(env.ANTHROPIC_API_KEY),
+    maxTokens: int(env.AI_MAX_TOKENS, 32000, 1024),
+    effort,
+    maxAttempts: Math.min(int(env.AI_MAX_ATTEMPTS, 3, 1), 5),
+    monthly: {
+      light: int(env.AI_MONTHLY_LIMIT_LIGHT, 10),
+      standard: int(env.AI_MONTHLY_LIMIT_STANDARD, 30),
+      premium: int(env.AI_MONTHLY_LIMIT_PREMIUM, 100),
+      trial: int(env.AI_MONTHLY_LIMIT_TRIAL, 100),
+      partner: int(env.AI_MONTHLY_LIMIT_PARTNER, 100),
+    },
+    burst: { count: int(env.AI_BURST_LIMIT, 5, 1), minutes: int(env.AI_BURST_MINUTES, 10, 1) },
+  };
+}
+
+/** 会社の月の上限。モニター期間中（status = trial）はプランに関係なく AI_MONTHLY_LIMIT_TRIAL */
+export function monthlyLimitFor(tenant: { plan_code: string; status: string } | null, env: NodeJS.ProcessEnv = process.env): number {
+  const m = aiConfig(env).monthly;
+  if (!tenant) return m.partner;
+  if (tenant.status === "trial") return m.trial;
+  return tenant.plan_code === "light" ? m.light : tenant.plan_code === "premium" ? m.premium : m.standard;
+}
