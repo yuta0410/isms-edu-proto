@@ -12,6 +12,11 @@
  *   AI_MONTHLY_LIMIT_TRIAL    モニター期間中（会社の状態が trial）の月の回数（既定 100、プランに関係なく）
  *   AI_MONTHLY_LIMIT_PARTNER  OEM（パートナー）の月の回数（既定 100）
  *   AI_BURST_LIMIT / AI_BURST_MINUTES  同じ人が短時間に生成できる回数（既定 5 回 / 10 分）
+ * 社内規定の解析（T13。lib/ai/policy-extract.ts・lib/dal/policies.ts）
+ *   AI_TRANSCRIBE_MODEL       規定の本文を書き起こすモデル（既定 claude-haiku-5-5）
+ *   AI_TRANSCRIBE_MAX_TOKENS  書き起こしの出力の上限（既定 32000、最大 64000）
+ *   POLICY_MONTHLY_LIMIT      会社ごとの月の規定登録数（既定 10）
+ *   POLICY_BURST_LIMIT        同じ人が10分間に登録できる数（既定 3）
  */
 import "server-only";
 

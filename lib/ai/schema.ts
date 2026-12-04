@@ -3,7 +3,7 @@
  * API の構造化出力でスキーマに沿った JSON を受け取り、件数などスキーマで表せない条件はここで確かめる。
  * 合わなければ理由を添えて再試行する（lib/ai/generate.ts）。
  */
-import { charCount, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
+import { charCount, type CompanyRuleMode, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
 import { INSTRUCTION_SOURCE, PUBLIC_SOURCE_KEYS, publicSource } from "@/lib/sources";
 import type { QuizCategory, SlideDeck, SlideLayout, SlideSection, SlideSource } from "@/lib/types";
 
@@ -24,7 +24,7 @@ export const DECK_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["section", "layout", "title", "bullets", "emphasis", "narration", "public_sources", "from_instruction"],
+        required: ["section", "layout", "title", "bullets", "emphasis", "narration", "public_sources", "from_instruction", "policy_rules"],
         properties: {
           section: { type: "string", enum: SECTIONS.map((x) => x.key), description: "構成の中での役割" },
           layout: { type: "string", enum: LAYOUTS, description: "見せ方：bullets 箇条書き / flow 手順 / compare 対比（「〜しない：〜する」の形）" },
@@ -38,6 +38,11 @@ export const DECK_JSON_SCHEMA = {
             description: "このスライドの根拠にした公開資料（決まった一覧から。なければ空）",
           },
           from_instruction: { type: "boolean", description: "管理者の追加指示（自社のルール）から作った内容か" },
+          policy_rules: {
+            type: "array",
+            items: { type: "string" },
+            description: "このスライドに反映した社内規定のルールの番号（<company_policy> の P1 など。なければ空）",
+          },
         },
       },
     },
@@ -62,7 +67,7 @@ export const DECK_JSON_SCHEMA = {
 
 type Raw = {
   title?: unknown; description?: unknown; estimated_minutes?: unknown;
-  slides?: { section?: unknown; layout?: unknown; title?: unknown; bullets?: unknown; emphasis?: unknown; narration?: unknown; public_sources?: unknown; from_instruction?: unknown }[];
+  slides?: { section?: unknown; layout?: unknown; title?: unknown; bullets?: unknown; emphasis?: unknown; narration?: unknown; public_sources?: unknown; from_instruction?: unknown; policy_rules?: unknown }[];
   quiz?: { category?: unknown; question?: unknown; options?: unknown; answer_index?: unknown; explanation?: unknown; option_explanations?: unknown }[];
 };
 
@@ -70,7 +75,23 @@ const str = (v: unknown): v is string => typeof v === "string" && v.trim().lengt
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
 
 /** 形式と分量を確かめる。問題があれば日本語の理由の一覧を返す（再試行のときモデルに伝える） */
-export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: boolean): { ok: true; deck: SlideDeck } | { ok: false; problems: string[] } {
+/** 生成に使った社内規定のルール（P1, P2 … の番号で AI に渡す） */
+export interface DeckPolicyRule {
+  ref: string;
+  id: string;
+  policyId: string;
+  policyTitle: string;
+  articleRef: string;
+}
+
+export function validateDeck(
+  raw: unknown,
+  keyword: string,
+  opts: { hasInstruction: boolean; policyRules: DeckPolicyRule[] },
+): { ok: true; deck: SlideDeck } | { ok: false; problems: string[] } {
+  const hasCompanyRule = opts.hasInstruction;
+  const mode: CompanyRuleMode = opts.hasInstruction ? "required" : opts.policyRules.length > 0 ? "optional" : "none";
+  const refs = new Map(opts.policyRules.map((x) => [x.ref, x]));
   const p: string[] = [];
   const r = (raw ?? {}) as Raw;
   const L = DECK_LIMITS;
@@ -81,7 +102,7 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
   const slides = Array.isArray(r.slides) ? r.slides : [];
   const keys = SECTIONS.map((x) => x.key) as string[];
   if (slides.every((x) => typeof x.section === "string" && keys.includes(x.section))) {
-    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), hasCompanyRule));
+    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), mode));
   } else {
     p.push("各スライドの section を指定してください");
   }
@@ -99,7 +120,16 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
     }
     if (typeof s.from_instruction !== "boolean") p.push(`スライド${i + 1}：from_instruction を指定してください`);
     else if (s.from_instruction && !hasCompanyRule) p.push(`スライド${i + 1}：追加指示がないので from_instruction は false にしてください`);
-    else if (s.section === "company_rule" && !s.from_instruction) p.push(`スライド${i + 1}：自社のルールのスライドは from_instruction を true にしてください`);
+    const pol = Array.isArray(s.policy_rules) ? s.policy_rules : null;
+    if (!pol || !pol.every((x) => refs.has(x as string))) {
+      p.push(
+        opts.policyRules.length > 0
+          ? `スライド${i + 1}：policy_rules には <company_policy> の番号（${[...refs.keys()].join("・")}）だけを入れてください`
+          : `スライド${i + 1}：社内規定がないので policy_rules は空にしてください`,
+      );
+    } else if (s.section === "company_rule" && !s.from_instruction && pol.length === 0) {
+      p.push(`スライド${i + 1}：自社のルールのスライドは、追加指示（from_instruction）か社内規定（policy_rules）を根拠にしてください`);
+    }
   });
   const quiz = Array.isArray(r.quiz) ? r.quiz : [];
   if (quiz.length < L.quiz.min || quiz.length > L.quiz.max) p.push(`クイズは ${L.quiz.min}〜${L.quiz.max} 問にしてください（今は ${quiz.length} 問）`);
@@ -141,6 +171,13 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
         ...(emphasis.length > 0 ? { emphasis } : {}),
         narration: (s.narration as string).trim(),
         sources: [
+          // 同じ条文（規定名と条番号が同じ）から複数のルールを使ったときは、出典を1つにまとめる
+          ...[...new Map(
+            [...new Set(s.policy_rules as string[])].map((ref): [string, SlideSource] => {
+              const r = refs.get(ref)!;
+              return [`${r.policyId}|${r.articleRef}`, { kind: "policy", title: r.policyTitle, clause: r.articleRef, policyId: r.policyId, ruleId: r.id }];
+            }),
+          ).values()],
           ...(s.from_instruction ? [INSTRUCTION_SOURCE] : []),
           ...[...new Set(s.public_sources as string[])].map(publicSource).filter((x): x is SlideSource => x !== null),
         ],

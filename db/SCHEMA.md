@@ -137,6 +137,15 @@ erDiagram
 - カテゴリ：`quizzes.category` は次の10種か空（`quizzes_category_check`）。password / phishing / removable_media / personal_info / telework / sns / incident_report / physical / malware / cloud。表示名は `lib/deck-rules.ts`
 - 会社の管理者は、自社の契約に関わる列（`partner_id`・`slug`・`plan_code`・`status`・契約日）を変えられない（トリガー `tenants_guard`）。変えられるのは OEM と運営だけ
 
+## 社内規定の解析（T13）
+
+- 流れ：PDF を登録（`policies.status = extracting`）→ Claude API がルールを抽出（`review`、ルールは `pending`）→ 会社の管理者が確認・修正して有効化（規定は `active`、使うルールは `active`、使わないルールは `disabled`）。失敗は `failed`、削除は `archived`
+- 教材生成に使うのは「`active` の規定の `active` のルール」だけ。確認前のルールは使わない
+- 原本は保存しない（`storage_path` は空）。`extracted_text` に AI が書き起こした本文、`file_sha256` に原本のハッシュ値を残す（同じファイルの二重登録を防ぐ）
+- ルール：`category`（確認テストの10カテゴリの表示名か「その他」）、`value`（規定値）、`article_ref`（条番号）、`source_excerpt`（抽出元の条文）
+- 解析中のまま10分たった規定は、画面では「解析に失敗」と表示する
+- 登録・確認・有効化は会社の管理者（編集権限あり）だけ（RLS）。OEM は共有を許可された規定を見るだけ
+
 ## シードの中身（`npm run db:seed:generate`）
 
 | 会社 | 受講者 | グループ | 配信（完了 / 対象） |

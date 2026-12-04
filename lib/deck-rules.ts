@@ -46,8 +46,14 @@ export function slideTextProblems(s: Pick<Slide, "title" | "bullets" | "narratio
   return p;
 }
 
-/** 構成（部の順番と枚数）の問題。自社のルールは、追加指示があるときだけ必須で、ないときは入れない */
-export function structureProblems(sections: SlideSection[], hasCompanyRule: boolean): string[] {
+/**
+ * 「自社のルール」の部の扱い。required：追加指示がある（必ず作る）、optional：有効な社内規定のルールだけがある
+ * （テーマに関係するルールがあれば作る）、none：どちらもない（作らない。自社のルールを作り出さない）
+ */
+export type CompanyRuleMode = "required" | "optional" | "none";
+
+/** 構成（部の順番と枚数）の問題 */
+export function structureProblems(sections: SlideSection[], mode: CompanyRuleMode): string[] {
   const p: string[] = [];
   const L = TEXT_LIMITS;
   if (sections.length < L.slides.min || sections.length > L.slides.max) {
@@ -62,10 +68,11 @@ export function structureProblems(sections: SlideSection[], hasCompanyRule: bool
   }
   for (const s of SECTIONS) {
     const n = sections.filter((x) => x === s.key).length;
-    if (s.key === "company_rule" && !hasCompanyRule) {
-      if (n > 0) p.push("追加指示がないので「自社のルール」のスライドは作らないでください（自社のルールを作り出さない）");
+    if (s.key === "company_rule" && mode === "none") {
+      if (n > 0) p.push("追加指示も社内規定もないので「自社のルール」のスライドは作らないでください（自社のルールを作り出さない）");
       continue;
     }
+    if (s.key === "company_rule" && mode === "optional" && n === 0) continue;
     if (n < s.min || n > s.max) p.push(`「${s.label}」は ${s.min === s.max ? s.min : `${s.min}〜${s.max}`} 枚にしてください（今は ${n} 枚）`);
   }
   return p;
@@ -102,3 +109,6 @@ export const DEFAULT_PASS_RATE = 80;
 export function passRateText(rate: number): string {
   return rate >= 100 ? "全問正解" : `正答率${rate}%以上`;
 }
+
+/** 社内規定のルールのカテゴリ（確認テストの10カテゴリ＋その他）。T13 */
+export const POLICY_RULE_CATEGORY_LABELS: string[] = [...QUIZ_CATEGORIES.map((c) => c.label), "その他"];

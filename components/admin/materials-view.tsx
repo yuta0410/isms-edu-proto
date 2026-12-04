@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   FolderOpen,
   UploadCloud,
@@ -44,16 +44,12 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { archivePolicyAction, setPolicySharedAction } from "@/app/admin/materials/actions";
-import {
-  DEFAULT_EXTRACTED_RULES,
-  type RegisteredPolicy,
-} from "@/constants/local-rules";
+import { PolicyReviewDialog } from "@/components/admin/policy-review-dialog";
+import type { PolicyListItem, PolicyStatus } from "@/lib/dal/policies";
 import type { Material, MaterialFormat } from "@/lib/types";
-import { visibleTenants } from "@/lib/scope";
 import { useWorkspace } from "@/lib/workspace";
 
 // Seed data — client-provided documents already ingested into the AI knowledge
@@ -96,56 +92,72 @@ function nowStamp(): string {
   );
 }
 
-function nowDateSlash(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
-}
+/** 社内規定の状態の表示 */
+const STATUS_BADGE: Record<PolicyStatus, { label: string; variant: "success" | "warning" | "info" | "destructive" }> = {
+  extracting: { label: "解析中", variant: "info" },
+  review: { label: "確認待ち", variant: "warning" },
+  active: { label: "有効", variant: "success" },
+  failed: { label: "解析に失敗", variant: "destructive" },
+};
 
-/** 社内規定・参考資料の表示。規定は app/admin/materials/page.tsx が DAL（RLS つき）から渡す */
-export function MaterialsView({
-  initialPolicies,
-  initialShared,
-}: {
-  initialPolicies: RegisteredPolicy[];
-  initialShared: Record<string, boolean>;
-}) {
+/** PDF の上限（API と同じ 4MB） */
+const MAX_PDF_BYTES = 4 * 1024 * 1024;
+
+/**
+ * 社内規定・参考資料の表示。規定は app/admin/materials/page.tsx が DAL（RLS つき）から渡す。
+ * 規定の登録（PDF → AI がルールを抽出 → 管理者が確認して有効化）は会社の管理者だけ（T13）。
+ * OEM は各社が共有を許可した規定の、有効なルールを見るだけ。
+ */
+export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyListItem[] }) {
   const ws = useWorkspace();
   const { isOem } = ws;
-  const tenants = visibleTenants(ws);
+  const router = useRouter();
   // --- General reference materials (existing) ---
   const [materials, setMaterials] = useState<Material[]>(INITIAL_MATERIALS);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // --- Company local-rule policies (new) ---
-  const [policies, setPolicies] = useState<RegisteredPolicy[]>(initialPolicies);
-  const [selectedCorp, setSelectedCorp] = useState<string>(tenants[0].id);
-  // Tenant mode always binds uploads to the own company.
-  const policyCorp = isOem ? selectedCorp : ws.tenantId;
-  // 見てよい規定だけが RLS で渡ってくる（会社：自社の規定、OEM：共有された規定）
-  const visiblePolicies = policies;
+  // --- 社内規定（見てよい規定だけが RLS で渡ってくる。会社：自社の規定、OEM：共有された規定） ---
+  const policies = initialPolicies;
   const [policyFile, setPolicyFile] = useState<File | null>(null);
   const [policyUploading, setPolicyUploading] = useState(false);
-  const [policyProgress, setPolicyProgress] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
   const [dragActive, setDragActive] = useState(false);
-  const [detail, setDetail] = useState<RegisteredPolicy | null>(null);
-  // 担当コンサルタント（OEM）への共有（初期値 OFF）。DB の shared_with_partner に保存し、
-  // OEM 側の RLS はこの値を見て規定を返す。
-  const [sharedWithOem, setSharedWithOem] = useState<Record<string, boolean>>(initialShared);
+  const [detail, setDetail] = useState<PolicyListItem | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  // 担当コンサルタント（OEM）への共有（初期値 OFF）。押した直後の表示だけ手元で持つ
+  const [sharedOverride, setSharedOverride] = useState<Record<string, boolean>>({});
   const [policyError, setPolicyError] = useState<string | null>(null);
+  const [policyNotice, setPolicyNotice] = useState<string | null>(null);
+  const isShared = (p: PolicyListItem) => sharedOverride[p.id] ?? p.sharedWithPartner;
 
   async function toggleShared(id: string, v: boolean) {
     setPolicyError(null);
-    setSharedWithOem((prev) => ({ ...prev, [id]: v }));
+    setSharedOverride((prev) => ({ ...prev, [id]: v }));
     const { ok } = await setPolicySharedAction(id, v);
     if (!ok) {
-      setSharedWithOem((prev) => ({ ...prev, [id]: !v }));
+      setSharedOverride((prev) => ({ ...prev, [id]: !v }));
       setPolicyError("共有の設定を保存できませんでした（編集の権限がない可能性があります）。");
     }
   }
   const policyInputRef = useRef<HTMLInputElement>(null);
+
+  function pickPolicyFile(f: File | null) {
+    setPolicyError(null);
+    setPolicyNotice(null);
+    if (f && f.size > MAX_PDF_BYTES) {
+      setPolicyFile(null);
+      setPolicyError("PDF は 4MB までです。ページを分けるか、画像の少ない PDF にしてください。");
+      return;
+    }
+    if (f && !/\.pdf$/i.test(f.name)) {
+      setPolicyFile(null);
+      setPolicyError("PDF ファイルを選んでください。");
+      return;
+    }
+    setPolicyFile(f);
+  }
 
   function handleUpload() {
     if (!selectedFile) {
@@ -180,49 +192,46 @@ export function MaterialsView({
     setMaterials((prev) => prev.filter((m) => m.id !== id));
   }
 
-  // --- policy upload (with analyze/vectorize progress bar) ---
-  function handlePolicyUpload() {
-    const company = tenants.find((t) => t.id === policyCorp);
-    if (!company) return;
+  // --- 社内規定の登録：PDF を API に送り、AI がルールを抽出する（1〜3分） ---
+  async function handlePolicyUpload() {
+    if (!policyFile || policyUploading) return;
     setPolicyUploading(true);
-    setPolicyProgress(8);
-    const timer = setInterval(() => {
-      setPolicyProgress((p) => (p >= 92 ? p : p + 11));
-    }, 220);
-    // After the simulated analysis, append the new policy row.
-    setTimeout(() => {
-      clearInterval(timer);
-      setPolicyProgress(100);
-      const fileName =
-        policyFile?.name ?? `社内規定_${company.name}_v1.0.pdf`;
-      const newPolicy: RegisteredPolicy = {
-        id: `rp-${Date.now()}`,
-        corp: company.id,
-        company: company.name,
-        file_name: fileName,
-        uploaded_at: nowDateSlash(),
-        rules: DEFAULT_EXTRACTED_RULES,
-      };
-      setPolicies((prev) => [newPolicy, ...prev]);
-      setPolicyUploading(false);
+    setPolicyError(null);
+    setPolicyNotice(null);
+    setElapsed(0);
+    const t0 = Date.now();
+    const timer = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
+    try {
+      const form = new FormData();
+      form.append("file", policyFile);
+      const res = await fetch("/api/policies", { method: "POST", body: form });
+      const body = (await res.json().catch(() => ({}))) as { id?: string; ruleCount?: number; textTruncated?: boolean; error?: string };
+      if (!res.ok || !body.id) {
+        setPolicyError(body.error ?? `規定を登録できませんでした（${res.status}）`);
+        router.refresh();
+        return;
+      }
       setPolicyFile(null);
-      setPolicyProgress(0);
       if (policyInputRef.current) policyInputRef.current.value = "";
-    }, 2600);
+      setPolicyNotice(
+        `${body.ruleCount ?? 0}件のルールを抽出しました。内容を確認して「確認して有効にする」を押すと、教材の生成に使われます。` +
+          (body.textTruncated ? "（本文が長いため、書き起こしは途中までです）" : ""),
+      );
+      router.refresh();
+      setReviewId(body.id);
+    } catch {
+      setPolicyError("通信に失敗しました。もう一度お試しください。");
+    } finally {
+      clearInterval(timer);
+      setPolicyUploading(false);
+    }
   }
 
-  function handleDeletePolicy(id: string) {
-    const target = policies.find((p) => p.id === id);
-    if (!target) return;
-    if (!confirm(`「${target.file_name}」を学習データから削除しますか？`)) return;
+  function handleDeletePolicy(p: PolicyListItem) {
+    if (!confirm(`「${p.title}」を削除しますか？削除すると教材の生成にも使われなくなります。`)) return;
     setPolicyError(null);
-    // 画面上だけで登録した規定（解析は T13 で実装）は DB にないので、画面から消すだけ
-    if (id.startsWith("rp-")) {
-      setPolicies((prev) => prev.filter((p) => p.id !== id));
-      return;
-    }
-    void archivePolicyAction(id).then(({ ok }) => {
-      if (ok) setPolicies((prev) => prev.filter((p) => p.id !== id));
+    void archivePolicyAction(p.id).then(({ ok }) => {
+      if (ok) router.refresh();
       else setPolicyError("削除できませんでした（編集の権限がない可能性があります）。");
     });
   }
@@ -363,6 +372,7 @@ export function MaterialsView({
   // ---------------- 社内規定（ローカルルール） ----------------
   const policySection = (
           <div className="flex flex-col gap-6">
+            {!isOem ? (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -370,38 +380,11 @@ export function MaterialsView({
                   社内規定PDFの登録
                 </CardTitle>
                 <CardDescription>
-                  {isOem
-                    ? "顧客企業から受領した社内規定PDFを企業に紐付けて登録すると、AIが条文を解析・ベクトル化し、教材生成時の「ローカルルール」として優先適用できます。"
-                    : "自社の社内規定PDFを登録すると、AIが条文を解析・ベクトル化し、教材生成時の「ローカルルール」として優先適用します。"}
+                  自社の社内規定PDFを登録すると、AI が教育に使うルール（規定値と条番号）を抜き出します。
+                  抜き出したルールを確認・修正して有効にすると、「教材をつくる」で生成する教材に自社のルールとして反映されます。
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
-                {/* Company select (OEM only; tenant uploads bind to own company) */}
-                {isOem && (
-                <div>
-                  <label
-                    htmlFor="policy-corp"
-                    className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground"
-                  >
-                    <Building2 className="size-3.5" />
-                    対象企業（紐付け先）
-                  </label>
-                  <select
-                    id="policy-corp"
-                    value={selectedCorp}
-                    onChange={(e) => setSelectedCorp(e.target.value)}
-                    disabled={policyUploading}
-                    className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 sm:max-w-sm dark:bg-input/30"
-                  >
-                    {tenants.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                )}
-
                 {/* Drag & drop area */}
                 <label
                   htmlFor="policy-file"
@@ -413,8 +396,7 @@ export function MaterialsView({
                   onDrop={(e) => {
                     e.preventDefault();
                     setDragActive(false);
-                    const f = e.dataTransfer.files?.[0];
-                    if (f) setPolicyFile(f);
+                    pickPolicyFile(e.dataTransfer.files?.[0] ?? null);
                   }}
                   className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition-colors ${
                     dragActive
@@ -427,7 +409,7 @@ export function MaterialsView({
                     社内規定PDFをドラッグ＆ドロップ
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    またはクリックしてファイルを選択（PDF）
+                    またはクリックしてファイルを選択（PDF・4MB まで）
                   </p>
                   {policyFile && (
                     <span className="mt-1 inline-flex items-center gap-2 rounded-full bg-card px-2 py-1 text-xs ring-1 ring-border">
@@ -439,53 +421,38 @@ export function MaterialsView({
                     id="policy-file"
                     ref={policyInputRef}
                     type="file"
-                    accept=".pdf"
+                    accept=".pdf,application/pdf"
                     disabled={policyUploading}
-                    onChange={(e) =>
-                      setPolicyFile(e.target.files?.[0] ?? null)
-                    }
+                    onChange={(e) => pickPolicyFile(e.target.files?.[0] ?? null)}
                     className="hidden"
                   />
                 </label>
 
-                {/* Trust statement: tenant isolation + zero data retention */}
+                {/* 外部の AI で処理することの表示（T13） */}
                 <div className="flex items-start gap-4 rounded-md border border-l-2 border-l-primary px-4 py-4">
-                  <Lock className="size-4 shrink-0 text-success" />
-                  <div className="text-sm leading-relaxed">
-                    <p className="font-semibold">
-                      規定データは安全に保護されます
-                    </p>
-                    <p className="mt-0.5 text-success/80">
-                      ※アップロードされた規定データはテナント専用領域に隔離され、外部のAI学習には一切利用されません（ゼロデータリテンション）
-                    </p>
-                  </div>
+                  <Lock className="size-4 shrink-0 text-muted-foreground" />
+                  <p className="text-sm leading-relaxed">
+                    アップロードした規定は、ルールの抽出のために外部の AI（Anthropic の Claude API）で処理されます。原本ファイルは保存しません。
+                  </p>
                 </div>
 
-                {/* Analyze / vectorize progress */}
                 {policyUploading && (
-                  <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-4 duration-300 animate-in fade-in">
-                    <div className="flex items-center gap-2 text-sm">
-                      <ScanSearch className="size-4 animate-pulse text-primary" />
-                      <span className="font-medium">
-                        AIがPDFの条文を解析・ベクトル化しています...
-                      </span>
-                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-                        {policyProgress}%
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-sm bg-muted">
-                      <div
-                        className="h-full rounded-sm bg-primary transition-all duration-200"
-                        style={{ width: `${policyProgress}%` }}
-                      />
-                    </div>
+                  <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-4 text-sm" aria-live="polite">
+                    <ScanSearch className="size-4 animate-pulse text-primary" />
+                    <span className="font-medium">AI が規定を読み取り、ルールを抜き出しています…</span>
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">{elapsed}秒（1〜3分ほどかかります）</span>
                   </div>
+                )}
+                {policyNotice && !policyUploading && (
+                  <p role="status" className="text-sm text-success">
+                    {policyNotice}
+                  </p>
                 )}
 
                 <div className="flex justify-end">
                   <Button
-                    onClick={handlePolicyUpload}
-                    disabled={policyUploading}
+                    onClick={() => void handlePolicyUpload()}
+                    disabled={policyUploading || !policyFile}
                     className="gap-2"
                   >
                     {policyUploading ? (
@@ -496,13 +463,18 @@ export function MaterialsView({
                     ) : (
                       <>
                         <UploadCloud className="size-4" />
-                        アップロードして学習
+                        アップロードしてルールを抽出
                       </>
                     )}
                   </Button>
                 </div>
               </CardContent>
             </Card>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                社内規定の登録と、抽出したルールの確認・有効化は、各社の管理者が行います。ここには各社が共有を許可した規定だけが表示されます。
+              </p>
+            )}
 
             {/* Registered policies table */}
             <Card>
@@ -511,13 +483,13 @@ export function MaterialsView({
                   <ShieldCheck className="size-4 text-muted-foreground" />
                   登録済み社内規定
                   <Badge variant="muted" className="ml-1">
-                    {visiblePolicies.length} 件
+                    {policies.length} 件
                   </Badge>
                 </CardTitle>
                 <CardDescription>
                   {isOem
-                    ? "各社が共有を許可した社内規定です。「詳細確認」でAIが抽出したルールを確認できます。"
-                    : "登録済みの自社規定です。「詳細確認」でAIが抽出したルールを確認できます。担当コンサルタントへの共有は、規定ごとに許可した場合のみ行われます（初期設定は非公開）。"}
+                    ? "各社が共有を許可した社内規定です。「詳細」で有効なルールを確認できます。"
+                    : "「確認・修正」で抽出したルールを確かめ、有効にしてください。教材の生成に使うのは「有効」の規定だけです。担当コンサルタントへの共有は、規定ごとに許可した場合のみ行われます（初期設定は非公開）。"}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -530,9 +502,9 @@ export function MaterialsView({
                   <TableHeader>
                     <TableRow>
                       {isOem && <TableHead>対象企業</TableHead>}
-                      <TableHead>ファイル名</TableHead>
-                      <TableHead>アップロード日時</TableHead>
-                      <TableHead>AI学習ステータス</TableHead>
+                      <TableHead>規定</TableHead>
+                      <TableHead>登録日時</TableHead>
+                      <TableHead>状態</TableHead>
                       {!isOem && (
                         <TableHead>
                           <span className="flex items-center gap-2 py-1 leading-tight">
@@ -545,11 +517,13 @@ export function MaterialsView({
                           </span>
                         </TableHead>
                       )}
-                      <TableHead className="text-right">アクション</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {visiblePolicies.map((p) => (
+                    {policies.map((p) => {
+                      const badge = STATUS_BADGE[p.status];
+                      return (
                       <TableRow key={p.id}>
                         {isOem && (
                           <TableCell className="font-medium">
@@ -560,72 +534,88 @@ export function MaterialsView({
                           </TableCell>
                         )}
                         <TableCell>
-                          <span className="flex items-center gap-2 text-muted-foreground">
-                            <FileText className="size-4 shrink-0 text-muted-foreground" />
-                            {p.file_name}
+                          <span className="flex items-start gap-2">
+                            <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                            <span className="min-w-0">
+                              <span className="block font-medium">{p.title}</span>
+                              <span className="block text-xs text-muted-foreground">{p.fileName}</span>
+                            </span>
                           </span>
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {p.uploaded_at}
+                          {p.uploadedAt}
                         </TableCell>
                         <TableCell>
-                          <Badge variant="success">
-                            <CheckCircle2 className="size-3" />
-                            学習完了
+                          <Badge variant={badge.variant}>
+                            {p.status === "active" && <CheckCircle2 className="size-3" />}
+                            {p.status === "extracting" && <Loader2 className="size-3 animate-spin" />}
+                            {badge.label}
                           </Badge>
+                          {p.status === "active" && (
+                            <span className="ml-2 text-xs text-muted-foreground">{p.activeRules.length}件のルール</span>
+                          )}
+                          {p.status === "review" && (
+                            <span className="ml-2 text-xs text-muted-foreground">{p.pendingCount}件</span>
+                          )}
                         </TableCell>
                         {!isOem && (
                           <TableCell>
                             <label className="flex items-center gap-2">
                               <Switch
-                                checked={!!sharedWithOem[p.id]}
-                                disabled={p.id.startsWith("rp-")}
+                                checked={isShared(p)}
                                 onCheckedChange={(v) => void toggleShared(p.id, v)}
-                                aria-label={`「${p.file_name}」を担当コンサルタントに共有`}
+                                aria-label={`「${p.title}」を担当コンサルタントに共有`}
                               />
                               <span
                                 className={`text-xs ${
-                                  sharedWithOem[p.id]
+                                  isShared(p)
                                     ? "font-medium text-primary"
                                     : "text-muted-foreground"
                                 }`}
                               >
-                                {sharedWithOem[p.id] ? "共有中" : "非公開"}
+                                {isShared(p) ? "共有中" : "非公開"}
                               </span>
                             </label>
                           </TableCell>
                         )}
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setDetail(p)}
-                              className="gap-2"
-                            >
-                              <Eye className="size-3.5" />
-                              詳細確認
-                            </Button>
+                            {isOem ? (
+                              <Button variant="outline" size="sm" onClick={() => setDetail(p)} className="gap-2">
+                                <Eye className="size-3.5" />
+                                詳細
+                              </Button>
+                            ) : (
+                              (p.status === "review" || p.status === "active") && (
+                                <Button variant="outline" size="sm" onClick={() => setReviewId(p.id)} className="gap-2">
+                                  <Eye className="size-3.5" />
+                                  確認・修正
+                                </Button>
+                              )
+                            )}
+                            {!isOem && (
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleDeletePolicy(p.id)}
+                              onClick={() => handleDeletePolicy(p)}
                               className="gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
                             >
                               <Trash2 className="size-4" />
                               削除
                             </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
-                    {visiblePolicies.length === 0 && (
+                      );
+                    })}
+                    {policies.length === 0 && (
                       <TableRow>
                         <TableCell
                           colSpan={5}
                           className="py-6 text-center text-muted-foreground"
                         >
-                          登録済みの社内規定がありません。上のエリアからPDFをアップロードしてください。
+                          {isOem ? "共有された社内規定はありません。" : "登録済みの社内規定がありません。上のエリアからPDFをアップロードしてください。"}
                         </TableCell>
                       </TableRow>
                     )}
@@ -661,15 +651,14 @@ export function MaterialsView({
               {isOem ? (
                 <>
                   <span className="font-semibold">💡 コンサルタント向けガイド：</span>
-                  ここで登録・解析された社内規定は、左メニューの「教材スタジオ」画面の
-                  「社内規定PDFの学習」エリアからワンクリックで呼び出し、一般論（IPA基準）と
-                  融合させたオーダーメイド教材の自動生成に利用できます。
+                  各社が共有を許可した社内規定と、各社が確認して有効にしたルールを確認できます。
+                  社内規定のルールは、その会社の管理者が「教材をつくる」で生成する教材に反映されます。
                 </>
               ) : (
                 <>
                   <span className="font-semibold">💡 使い方：</span>
-                  ここに登録した自社の社内規定は、「教材をつくる」で教材を生成する際に自動で適用され、
-                  一般論（IPA基準）より優先して自社ルールが教材に反映されます。
+                  社内規定PDFを登録 → 抽出されたルールを「確認・修正」で確かめて有効にする → 「教材をつくる」で生成すると、
+                  一般論（IPA などの公開資料）より優先して自社のルールが教材に反映され、出典に規定名と条番号が表示されます。
                 </>
               )}
             </p>
@@ -690,7 +679,7 @@ export function MaterialsView({
               <ShieldCheck className="size-3.5" />
               社内規定（ローカルルール）
               <Badge variant="muted" className="ml-1">
-                {visiblePolicies.length}
+                {policies.length}
               </Badge>
             </TabsTrigger>
           </TabsList>
@@ -707,44 +696,40 @@ export function MaterialsView({
         )}
       </div>
 
-      {/* 抽出ルール詳細ダイアログ */}
+      {/* 共有された規定の有効なルール（OEM） */}
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ScanSearch className="size-4 text-primary" />
-              AIが抽出した社内規定ルール
+              有効な社内規定ルール
             </DialogTitle>
             <DialogDescription>
-              {detail?.company}｜{detail?.file_name}
+              {detail?.company}｜{detail?.title}
             </DialogDescription>
           </DialogHeader>
-
           <div className="flex flex-col gap-2">
-            {detail?.rules.map((r) => (
-              <div
-                key={r.label}
-                className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-4 py-2 text-sm"
-              >
+            {detail?.activeRules.map((r, i) => (
+              <div key={i} className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-4 py-2 text-sm">
                 <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
-                  <span className="font-medium">{r.label}：</span>
-                  <span className="text-muted-foreground">{r.value}</span>
+                  <span className="font-medium">{r.category}：</span>
+                  <span className="text-muted-foreground">
+                    {r.value}
+                    {r.articleRef && `（${r.articleRef}）`}
+                  </span>
                 </span>
               </div>
             ))}
+            {detail && detail.activeRules.length === 0 && (
+              <p className="text-sm text-muted-foreground">まだ有効にされたルールはありません（会社側で確認中です）。</p>
+            )}
           </div>
-
-          <DialogFooter>
-            <Link href="/admin/generate" className="w-full sm:w-auto">
-              <Button className="w-full gap-2">
-                <Sparkles className="size-4" />
-                この規定で教材を生成
-              </Button>
-            </Link>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 抽出したルールの確認・修正（会社の管理者） */}
+      <PolicyReviewDialog key={reviewId ?? "none"} policyId={reviewId} onOpenChange={(o) => !o && setReviewId(null)} onSaved={() => router.refresh()} />
     </div>
   );
 }

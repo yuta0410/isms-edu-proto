@@ -2,6 +2,7 @@
  * POST /api/generate  教材（スライドとクイズ）を Claude API で生成する（T09）。
  *
  * Body: { keyword: string, instruction?: string }
+ * 会社の管理者の生成では、自社の有効な社内規定のルール（確認・有効化済み）をプロンプトに入れる（T13）
  * 応答：1行に1つの JSON（NDJSON）を順に送る。
  *   { type: "started", used, limit }                 … 生成を始めた（今月の回数を含む）
  *   { type: "attempt" | "writing" | "checking" | "retry", ... }  … 実際の進み具合
@@ -12,6 +13,7 @@ import { aiConfig } from "@/lib/ai/config";
 import { generateDeck, type GenerateProgress } from "@/lib/ai/generate";
 import { finishGeneration, startGeneration } from "@/lib/dal/ai-generations";
 import type { DalContext } from "@/lib/dal/context";
+import { getActivePolicyRules } from "@/lib/dal/policies";
 import { getAdminContext } from "@/lib/session";
 import type { SlideDeck } from "@/lib/types";
 
@@ -59,6 +61,8 @@ export async function POST(request: Request) {
   const cfg = aiConfig();
   if (!cfg.model || !cfg.hasKey) return fail("AI の設定がされていません（管理者に連絡してください）", 503);
 
+  // 自社の有効な社内規定のルール（管理者が確認して有効にしたものだけ。OEM の生成では使わない）
+  const policyRules = await getActivePolicyRules(ctx);
   const started = await startGeneration(ctx, keyword, cfg.model);
   if (!started.ok) return fail(started.error, started.status);
 
@@ -85,7 +89,7 @@ export async function POST(request: Request) {
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), HARD_STOP_MS);
       const outcome = await generateDeck(
-        { keyword, instruction, companyName: started.usage.companyName },
+        { keyword, instruction, companyName: started.usage.companyName, policyRules },
         send,
         stop.signal,
       ).catch((): Awaited<ReturnType<typeof generateDeck>> => ({

@@ -1,9 +1,6 @@
 /**
- * 社内規定（ローカルルール）プロファイル。
- *
- * コンサルタントが顧客企業の「社内規定PDF」を読み込ませると、AIが一般論（IPA基準）
- * に各社固有のルールをハイブリッドで上書き適用する——その挙動をプロトタイプ用に
- * 静的データで再現する。実運用では PDF をチャンク化・埋め込みして RAG で抽出する。
+ * 社内規定（ローカルルール）のデモ用シード（scripts/db/generate-seed.ts だけが使う）。
+ * 実際の規定は T13 で、PDF → Claude API でルールを抽出 → 管理者が確認・有効化して DB に保存する。
  */
 
 export interface LocalRule {
@@ -141,23 +138,6 @@ export const POLICY_PROFILES: Record<string, PolicyProfile> = {
 };
 
 /** テナントIDに紐づく社内規定プロファイル（未登録なら null）。 */
-export function getTenantPolicy(tenantId: string): PolicyProfile | null {
-  return POLICY_PROFILES[tenantId] ?? null;
-}
-
-/** OEMモードの select 用：サンプル規定＋各テナントの登録済み規定 */
-export const SAMPLE_POLICIES = Object.values(POLICY_PROFILES).map((p) => ({
-  id: p.id,
-  label: p.file_name.startsWith(p.company)
-    ? p.file_name
-    : `${p.company}：${p.file_name}`,
-}));
-
-// ---------------------------------------------------------------------------
-// 顧客企業ごとに「登録・学習済み」の社内規定。参考資料管理画面の
-// 「社内規定（ローカルルール）」タブで一覧・管理する。
-// ---------------------------------------------------------------------------
-
 /** 規定から抽出された条文ルール（詳細確認で表示）。 */
 export interface ExtractedRule {
   label: string;
@@ -199,47 +179,3 @@ export const REGISTERED_POLICIES: RegisteredPolicy[] = [
     ],
   },
 ];
-
-/** 新規アップロード時に擬似的に付与する抽出ルール。 */
-export const DEFAULT_EXTRACTED_RULES: ExtractedRule[] = [
-  { label: "パスワード", value: "8文字以上を必須（条文より抽出）" },
-  { label: "情報の取り扱い", value: "機密区分に応じたアクセス制御を実施" },
-  { label: "インシデント報告", value: "発見後ただちに責任者へ報告" },
-];
-
-/** 社内規定PDF解析時に表示するローディングステップ文言 */
-export const POLICY_ANALYSIS_STEPS = [
-  "社内規定PDFを解析中...",
-  "ローカルルールを抽出中...",
-];
-
-export interface SlideHighlight {
-  text: string;
-  /** true: 自社規定を適用（アンバー強調）／false: 一般基準(IPA) */
-  applied: boolean;
-}
-
-/**
- * スライド本文と選択中の規定から、表示すべきハイライトを決定する。
- * - 規定あり：本文に一致するルールがあればそのハイライト（applied: true）。
- * - 規定なし：パスワード関連スライドにのみ IPA 一般基準を表示（applied: false）。
- */
-export function getSlideHighlight(
-  slideText: string,
-  policy: PolicyProfile | null
-): SlideHighlight | null {
-  if (policy) {
-    const rule = policy.rules.find((r) =>
-      r.match.some((m) => slideText.includes(m))
-    );
-    if (rule) return { text: rule.highlight, applied: true };
-    return null;
-  }
-  if (slideText.includes("パスワード")) {
-    return {
-      text: "ℹ️ 一般基準（IPA）：パスワードは8文字以上が推奨されます。",
-      applied: false,
-    };
-  }
-  return null;
-}

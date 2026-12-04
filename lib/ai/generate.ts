@@ -13,7 +13,7 @@ import type { SlideDeck } from "@/lib/types";
 
 import { aiConfig } from "./config";
 import { buildUserPrompt, SYSTEM } from "./prompts";
-import { DECK_JSON_SCHEMA, validateDeck } from "./schema";
+import { DECK_JSON_SCHEMA, type DeckPolicyRule, validateDeck } from "./schema";
 
 export type GenerateProgress =
   | { type: "attempt"; attempt: number; maxAttempts: number }
@@ -21,6 +21,23 @@ export type GenerateProgress =
   | { type: "checking" }
   | { type: "retry"; reason: string }
   | { type: "fallback"; model: string };
+
+export interface GenerateInput {
+  keyword: string;
+  instruction?: string;
+  companyName?: string | null;
+  /** 自社の有効な社内規定のルール（T13。確認・有効化されたものだけ） */
+  policyRules?: PolicyRuleInput[];
+}
+
+export interface PolicyRuleInput {
+  id: string;
+  policyId: string;
+  policyTitle: string;
+  category: string;
+  value: string;
+  articleRef: string;
+}
 
 export interface GenerateOutcome {
   status: "succeeded" | "failed" | "invalid_output";
@@ -42,7 +59,7 @@ function countSoFar(json: string): { slides: number; questions: number } {
 }
 
 export async function generateDeck(
-  input: { keyword: string; instruction?: string; companyName?: string | null },
+  input: GenerateInput,
   onProgress: (p: GenerateProgress) => void,
   signal?: AbortSignal,
 ): Promise<GenerateOutcome> {
@@ -52,6 +69,10 @@ export async function generateDeck(
     return { ...base, status: "failed", error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません" };
   }
   const client = new Anthropic();
+  const policyRules: DeckPolicyRule[] = (input.policyRules ?? []).map((r, i) => ({
+    ref: `P${i + 1}`, id: r.id, policyId: r.policyId, policyTitle: r.policyTitle, articleRef: r.articleRef,
+  }));
+  const vopts = { hasInstruction: Boolean(input.instruction?.trim()), policyRules };
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: buildUserPrompt(input) }];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -146,11 +167,11 @@ export async function generateDeck(
         : parsed === null
           ? ["JSON として読み取れませんでした"]
           : (() => {
-              const v = validateDeck(parsed, input.keyword, Boolean(input.instruction?.trim()));
+              const v = validateDeck(parsed, input.keyword, vopts);
               return v.ok ? null : v.problems;
             })();
     if (!problems) {
-      const v = validateDeck(parsed, input.keyword, Boolean(input.instruction?.trim()));
+      const v = validateDeck(parsed, input.keyword, vopts);
       if (v.ok) return { status: "succeeded", deck: v.deck, model, attempts: attempt, inputTokens, outputTokens, error: null };
     }
     lastProblem = (problems ?? []).join(" / ");
