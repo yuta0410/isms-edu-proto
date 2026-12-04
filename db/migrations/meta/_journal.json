@@ -71,6 +71,13 @@
       "when": 1796954400000,
       "tag": "0009_standard_deck_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796958000000,
+      "tag": "0010_evidence_verify",
+      "breakpoints": true
     }
   ]
 }

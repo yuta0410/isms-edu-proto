@@ -1,0 +1,36 @@
+/**
+ * 証跡 PDF の発行（T15）。POST { from, to, courseId?, groupId? }
+ * 発行時点のデータを凍結して記録し、サーバーで PDF を作り、そのハッシュ値（SHA-256）を記録してから返す。
+ * 会社の管理者（編集権限あり）だけ（RLS）。
+ */
+import { getDalContext } from "@/lib/dal/context";
+import { cleanFilters, issueEvidence, setPdfHash } from "@/lib/dal/evidence";
+import { pdfResponse, renderEvidencePdf, sha256Hex } from "@/lib/export/evidence-pdf";
+
+export const maxDuration = 60;
+
+const fail = (error: string, status: number) => Response.json({ error }, { status });
+
+export async function POST(request: Request) {
+  const ctx = await getDalContext();
+  if (!ctx) return fail("ログインが必要です", 401);
+  if (ctx.isOem) return fail("証跡には受講者の氏名が含まれるため、各社の管理者が発行します", 403);
+  let filters;
+  try {
+    filters = cleanFilters((await request.json()) as Record<string, unknown>);
+  } catch {
+    filters = null;
+  }
+  if (!filters) return fail("期間を正しく指定してください（開始日が終了日より後になっていないか確認してください）", 400);
+  const issued = await issueEvidence(ctx, filters);
+  if (!issued.ok) return fail(issued.error, issued.status);
+  try {
+    const pdf = await renderEvidencePdf(issued.snapshot);
+    const sha = sha256Hex(pdf);
+    if (!(await setPdfHash(ctx, issued.id, sha))) return fail("PDF のハッシュ値を記録できませんでした", 500);
+    return pdfResponse(pdf, issued.snapshot.report_no, sha);
+  } catch (e) {
+    console.error("[evidence] PDF の作成に失敗", e instanceof Error ? e.name : "unknown");
+    return fail("PDF を作成できませんでした。もう一度お試しください", 500);
+  }
+}

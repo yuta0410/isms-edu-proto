@@ -624,6 +624,39 @@ async function main() {
   expectEq("運営（所有者）は標準教材を確認済みにできる",
     await affected("update course_versions set status = 'approved', approved_at = now() where id = $1", [stdDraft]), 1);
 
+  // ---------------------------------------------------------------------------
+  console.log("■ 証跡の発行記録の保護と検証（T15）");
+  const tokenA = "a".repeat(64);
+  const evA = await asCommit(adminCtx, async () =>
+    (await db.query<{ id: string }>(
+      `insert into evidence_reports (partner_id, tenant_id, report_no, title, snapshot, snapshot_sha256, verify_token)
+       values ($1, $2, 'EV-TEST-1', '証跡', '{"period_label":"期間","summary":{"targets":3,"completed":2}}', $3, $4) returning id`,
+      [partner, tenantA, "0".repeat(64), tokenA])).rows[0].id);
+  type VerifyRow = { report_no: string; pdf_sha256: string; target_count: number; completed_count: number; period_label: string };
+  const verify = (token: string) => as({}, async () => (await db.query<VerifyRow>("select * from app.verify_evidence($1)", [token])).rows);
+  expectEq("PDF のハッシュ値を書く前は検証ページに出ない", (await verify(tokenA)).length, 0);
+  expectEq("会社の管理者が PDF のハッシュ値を書き込む（1回目）",
+    await asCommit(adminCtx, () => affected("update evidence_reports set pdf_sha256 = $2 where id = $1", [evA, "b".repeat(64)])), 1);
+  await as(adminCtx, async () => {
+    expectEq("ハッシュ値の書き換え（2回目）→ 拒否", await rejects("update evidence_reports set pdf_sha256 = $2 where id = $1", [evA, "c".repeat(64)]), true);
+    expectEq("スナップショットの書き換え → 拒否", await rejects("update evidence_reports set snapshot = '{}' where id = $1", [evA]), true);
+    expectEq("発行記録の削除 → 拒否", await rejects("delete from evidence_reports where id = $1", [evA]), true);
+  });
+  await as({ userId: users.adminB, partnerId: partner, tenantId: tenantB }, async () => {
+    expectEq("他社の管理者には見えない", await count("select 1 from evidence_reports where id = $1", [evA]), 0);
+  });
+  expectEq("所有者でも削除できない", await (async () => {
+    await db.exec("begin");
+    const r = await rejects("delete from evidence_reports where id = $1", [evA]);
+    await db.exec("rollback");
+    return r;
+  })(), true);
+  expectEq("検証（ログインなし）：文書番号・人数・ハッシュ値だけを返す",
+    (await verify(tokenA)).map((r) => ({ report_no: r.report_no, pdf_sha256: r.pdf_sha256, target_count: r.target_count, completed_count: r.completed_count, period_label: r.period_label })),
+    [{ report_no: "EV-TEST-1", pdf_sha256: "b".repeat(64), target_count: 3, completed_count: 2, period_label: "期間" }]);
+  expectEq("検証：違う文字列 → 0件", (await verify("d".repeat(64))).length, 0);
+  expectEq("検証：形式が違う文字列 → 0件", (await verify("' or true --")).length, 0);
+
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);
   process.exit(failures === 0 ? 0 : 1);

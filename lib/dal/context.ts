@@ -32,6 +32,18 @@ export async function requireDalContext(): Promise<DalContext> {
   };
 }
 
+/** API（route handler）用：ログインしていなければ null（画面へのリダイレクトはしない） */
+export async function getDalContext(): Promise<DalContext | null> {
+  const admin = await getAdminContext();
+  if (!admin?.session) return null;
+  const isOem = admin.session.mode === "oem";
+  return {
+    admin,
+    isOem,
+    db: { userId: admin.user.id, tenantId: isOem ? null : admin.tenantDbId, partnerId: isOem ? admin.partnerDbId : null },
+  };
+}
+
 /** 日時を日本時間の「YYYY-MM-DD HH:mm」にする（画面の既存表記と同じ） */
 export function formatJst(d: Date | null): string | null {
   if (!d) return null;

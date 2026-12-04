@@ -159,6 +159,14 @@ erDiagram
 - `ai_generations.kind`：`deck`（教材の生成・差し込み）/ `standard_deck`（運営による標準教材の作成。会社なしの行だけ。0009）/ `policy_extract`（規定の抽出）/ `policy_transcribe`（本文の書き起こし）。月の生成回数に数えるのは `deck` だけ。種類は変えられない（例外：運営が会社なしの `deck` を `standard_deck` に付け替えるときだけ）。`policy_id` で規定とつなぐ。規定の費用は `app.record_ai_usage()` で記録する
 - 保存した版は `app.link_ai_generation()` で生成履歴に書き込む（一度だけ）
 
+## 証跡 PDF（T15、マイグレーション 0010）
+
+- `evidence_reports`：発行のたびに1行。発行時点の受講記録・教材の版と改訂履歴・配信と通知の履歴を `snapshot`（JSON）に凍結し、`snapshot_sha256` を残す。PDF ファイル自体は保存せず、スナップショットから毎回同じバイト列で作り直す（作成日時を発行日時に固定）
+- `pdf_sha256`：発行時に作った PDF の SHA-256。最初の1回だけ書ける（null → 値）。それ以外の更新と削除はできない（トリガー `evidence_reports_guard`。運営のスクリプトにも効く）。確認用の発行は確認用の会社（test-check）でだけ行う
+- 文書番号：`EV-<会社のslug>-YYYYMMDD-NNN`（日本時間の発行日ごとの連番）
+- 検証：`verify_token`（64桁の英数字）を発行時にアプリで作り、検証 URL（`/verify/<token>`）をスナップショットと PDF の QR コードに入れる。`app.verify_evidence(token)`（security definer、app_user だけ実行可）は文書名・文書番号・会社名・発行日時・ハッシュ値・期間・対象と修了の人数だけを返す（受講者の氏名は返さない）。検証ページはログイン不要・検索エンジンに載せない。照合はブラウザの中で計算し、ファイルは送らない
+- 絞り込み：期間（配信日、日本時間）・教材・グループ（今の所属）。取り消した配信は含めない。学習時間はスライドの閲覧時間（`learning_events` の `slide_view`）の合計。1回の発行は受講者 2,000 行まで
+
 ## シードの中身（`npm run db:seed:generate`）
 
 | 会社 | 受講者 | グループ | 配信（完了 / 対象） |
