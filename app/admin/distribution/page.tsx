@@ -2,14 +2,11 @@
 
 import { useRef, useState } from "react";
 import {
-  Send,
-  Building2,
   Bell,
   CheckCircle2,
   MessageCircle,
   Hash,
   X,
-  Users,
   CalendarClock,
   BellRing,
 } from "lucide-react";
@@ -22,6 +19,7 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
+import { StatRow } from "@/components/stat-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,10 +29,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import {
-  DISTRIBUTIONS,
-  completionRate,
-} from "@/constants/distribution";
+import { DISTRIBUTIONS, completionRate } from "@/constants/distribution";
 import {
   daysBetween,
   formatFullDate,
@@ -100,9 +95,6 @@ export default function DistributionPage() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Send className="size-5" />
-        </div>
         <div>
           <h1 className="font-heading text-base font-semibold">
             {isOem ? "全社配信状況" : "配信と進捗"}
@@ -117,48 +109,19 @@ export default function DistributionPage() {
 
       <div className="mx-auto max-w-6xl px-6 py-6">
         {/* Summary cards */}
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardDescription>配信中の教材（延べ）</CardDescription>
-              <CardTitle className="text-2xl">
-                {rows.length} 件
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              {isOem ? (
-                <>
-                  <CardDescription>配信先企業</CardDescription>
-                  <CardTitle className="flex items-center gap-2 text-2xl">
-                    <Building2 className="size-5 text-muted-foreground" />
-                    {companyCount} 社
-                  </CardTitle>
-                </>
-              ) : (
-                <>
-                  <CardDescription>未受講者</CardDescription>
-                  <CardTitle className="flex items-center gap-2 text-2xl">
-                    <Users className="size-5 text-muted-foreground" />
-                    {pendingTotal} 名
-                  </CardTitle>
-                </>
-              )}
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription>全体受講完了率</CardDescription>
-              <CardTitle className="text-2xl">
-                {overallRate}%
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {totalDone}/{totalLearners} 名
-                </span>
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
+        <StatRow
+          items={[
+            { label: "配信中の教材（延べ）", value: `${rows.length} 件` },
+            isOem
+              ? { label: "配信先企業", value: `${companyCount} 社` }
+              : { label: "未受講者", value: `${pendingTotal} 名` },
+            {
+              label: "全体受講完了率",
+              value: `${overallRate}%`,
+              sub: `${totalDone}/${totalLearners} 名`,
+            },
+          ]}
+        />
 
         {/* Distribution table */}
         <Card>

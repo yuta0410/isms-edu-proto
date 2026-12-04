@@ -361,19 +361,13 @@ export function DistributionModal({
             {/* Channel icons "pinging" */}
             <div className="flex items-center gap-4">
               {channels.line && (
-                <span className="flex size-11 items-center justify-center rounded-full bg-success/15 text-success">
-                  <MessageCircle className="size-5 animate-pulse" />
-                </span>
+                <MessageCircle className="size-4 animate-pulse shrink-0 text-success" />
               )}
               {channels.slack && (
-                <span className="flex size-11 items-center justify-center rounded-full bg-primary/15 text-primary">
-                  <Hash className="size-5 animate-pulse" />
-                </span>
+                <Hash className="size-4 animate-pulse shrink-0 text-muted-foreground" />
               )}
               {activeChannels.length === 0 && (
-                <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <Link2 className="size-5 animate-pulse" />
-                </span>
+                <Link2 className="size-4 animate-pulse shrink-0 text-muted-foreground" />
               )}
             </div>
 
@@ -422,9 +416,7 @@ export function DistributionModal({
         {phase === "done" && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col items-center gap-2 pt-2 text-center">
-              <span className="flex size-14 items-center justify-center rounded-full bg-success/15 text-success">
-                <CheckCircle2 className="size-7" />
-              </span>
+              <CheckCircle2 className="size-4 shrink-0 text-success" />
               <DialogTitle>配信完了！</DialogTitle>
               <DialogDescription>
                 受講用リンクを発行しました。下記のマジックリンクを対象者に共有してください。

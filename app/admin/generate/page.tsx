@@ -284,9 +284,6 @@ export default function GeneratePage() {
       {/* Top bar */}
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Presentation className="size-5" />
-          </div>
           <div>
             <h1 className="font-heading text-base font-semibold">
               {isOem ? "教材スタジオ" : "教材をつくる"}
@@ -361,9 +358,7 @@ export default function GeneratePage() {
           {/* 社内規定（ローカルルール）: テナントは自社規定を自動適用 */}
           {!isOem ? (
             <div className="flex items-center gap-4 rounded-md border border-l-2 border-l-primary p-4">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <ScrollText className="size-5" />
-              </span>
+              <ScrollText className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
                   {selectedPolicy
@@ -386,9 +381,7 @@ export default function GeneratePage() {
           ) : (
           <div className="flex flex-col gap-4 rounded-md border border-dashed border-input bg-card p-4">
             <div className="flex items-center gap-4">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <UploadCloud className="size-5" />
-              </span>
+              <UploadCloud className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
                   社内規定PDF（ローカルルール）の学習

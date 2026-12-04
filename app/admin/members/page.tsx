@@ -2,13 +2,10 @@
 
 import { useState } from "react";
 import {
-  Users,
   UserPlus,
   FileSpreadsheet,
   Search,
   Mail,
-  UserCheck,
-  Clock,
   X,
 } from "lucide-react";
 
@@ -20,6 +17,7 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
+import { StatRow } from "@/components/stat-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,9 +70,6 @@ export default function MembersPage() {
     <div className="min-h-screen">
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-4 border-b bg-card px-6 py-4">
         <div className="flex items-center gap-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Users className="size-5" />
-          </div>
           <div>
             <h1 className="font-heading text-base font-semibold">受講者管理</h1>
             <p className="text-xs text-muted-foreground">
@@ -126,39 +121,17 @@ export default function MembersPage() {
           </div>
         )}
 
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Users className="size-3.5" />
-                登録社員数
-              </CardDescription>
-              <CardTitle className="text-2xl">{members.length} 名</CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <UserCheck className="size-3.5" />
-                有効アカウント
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {activeCount} 名
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Clock className="size-3.5" />
-                招待中（未アクセス）
-              </CardDescription>
-              <CardTitle className="text-2xl text-warning">
-                {invitedCount} 名
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
+        <StatRow
+          items={[
+            { label: "登録社員数", value: `${members.length} 名` },
+            { label: "有効アカウント", value: `${activeCount} 名` },
+            {
+              label: "招待中（未アクセス）",
+              value: `${invitedCount} 名`,
+              tone: invitedCount > 0 ? "warning" : undefined,
+            },
+          ]}
+        />
 
         <Card>
           <CardHeader>

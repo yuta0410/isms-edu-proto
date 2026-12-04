@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import {
-  Building2,
   Plus,
-  Users,
   RefreshCw,
   CheckCircle2,
   X,
@@ -18,6 +16,7 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
+import { StatRow } from "@/components/stat-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,9 +75,6 @@ function TenantsView() {
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Building2 className="size-5" />
-          </div>
           <div>
             <h1 className="font-heading text-base font-semibold">
               顧客・アカウント管理
@@ -114,41 +110,16 @@ function TenantsView() {
           </div>
         )}
 
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Building2 className="size-3.5" />
-                契約企業数
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {TENANT_ACCOUNTS.length} 社
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <CheckCircle2 className="size-3.5" />
-                稼働中
-              </CardDescription>
-              <CardTitle className="text-2xl text-success">
-                {activeCount} 社
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Users className="size-3.5" />
-                総登録社員数
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {totalEmployees.toLocaleString("ja-JP")} 名
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
+        <StatRow
+          items={[
+            { label: "契約企業数", value: `${TENANT_ACCOUNTS.length} 社` },
+            { label: "稼働中", value: `${activeCount} 社` },
+            {
+              label: "総登録社員数",
+              value: `${totalEmployees.toLocaleString("ja-JP")} 名`,
+            },
+          ]}
+        />
 
         <Card>
           <CardHeader>

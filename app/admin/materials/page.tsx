@@ -398,9 +398,7 @@ export default function MaterialsPage() {
                       : "border-input bg-muted/30 hover:bg-muted/50"
                   } ${policyUploading ? "pointer-events-none opacity-60" : ""}`}
                 >
-                  <span className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <UploadCloud className="size-5" />
-                  </span>
+                  <UploadCloud className="size-4 shrink-0 text-muted-foreground" />
                   <p className="text-sm font-medium">
                     社内規定PDFをドラッグ＆ドロップ
                   </p>
@@ -428,9 +426,7 @@ export default function MaterialsPage() {
 
                 {/* Trust statement: tenant isolation + zero data retention */}
                 <div className="flex items-start gap-4 rounded-md border border-l-2 border-l-primary px-4 py-4">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
-                    <Lock className="size-3.5" />
-                  </span>
+                  <Lock className="size-4 shrink-0 text-success" />
                   <div className="text-sm leading-relaxed">
                     <p className="font-semibold">
                       規定データは安全に保護されます
@@ -536,7 +532,7 @@ export default function MaterialsPage() {
                         )}
                         <TableCell>
                           <span className="flex items-center gap-2 text-muted-foreground">
-                            <FileText className="size-4 shrink-0 text-destructive" />
+                            <FileText className="size-4 shrink-0 text-muted-foreground" />
                             {p.file_name}
                           </span>
                         </TableCell>
@@ -619,9 +615,6 @@ export default function MaterialsPage() {
     <div className="min-h-screen">
       {/* Top bar */}
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <FolderOpen className="size-5" />
-        </div>
         <div>
           <h1 className="font-heading text-base font-semibold">
             {isOem ? "ナレッジ・規定管理（AI学習用）" : "社内規定"}
@@ -638,9 +631,7 @@ export default function MaterialsPage() {
         {/* Consultant guide */}
         <Card className="mb-6 border-l-2 border-l-primary">
           <CardContent className="flex items-start gap-4 py-4">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Lightbulb className="size-4" />
-            </span>
+            <Lightbulb className="size-4 shrink-0 text-muted-foreground" />
             <p className="text-sm leading-relaxed text-foreground/90">
               {isOem ? (
                 <>

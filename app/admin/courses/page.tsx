@@ -2,22 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  Layers,
-  Clock,
-  Presentation,
-  Send,
-  Sparkles,
-  Building2,
-} from "lucide-react";
+import { Send, Sparkles } from "lucide-react";
 
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DistributionModal } from "@/components/distribution-modal";
@@ -49,9 +43,6 @@ export default function CoursesPage() {
       {/* Top bar */}
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Layers className="size-5" />
-          </div>
           <div>
             <h1 className="font-heading text-base font-semibold">
               {isOem ? "監修教材ライブラリ" : "教材ライブラリ"}
@@ -72,75 +63,68 @@ export default function CoursesPage() {
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-6">
-        <div className="mb-4 flex items-center gap-2 text-sm font-medium">
-          <Layers className="size-4 text-muted-foreground" />
-          {isOem ? "ストック教材" : "利用可能な教材"}
-          <Badge variant="muted" className="ml-1">
-            {courses.length} 件
-          </Badge>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course) => (
-            <Card key={course.id} className="flex h-full flex-col">
-              <CardHeader className="gap-2">
-                {/* 適用規程バッジ */}
-                {course.policy_tenant_id !== null ? (
-                  <Badge variant="warning" className="w-fit">
-                    💡 {policyLabel(course)}
-                  </Badge>
-                ) : (
-                  <Badge variant="info" className="w-fit">
+        <section className="rounded-md border bg-card">
+          <div className="flex items-center gap-2 border-b px-4 py-2 text-sm font-semibold">
+            {isOem ? "ストック教材" : "利用可能な教材"}
+            <span className="font-normal text-muted-foreground">
+              {courses.length} 件
+            </span>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-4">教材名</TableHead>
+                <TableHead>基準</TableHead>
+                <TableHead className="text-right">所要時間</TableHead>
+                <TableHead className="text-right">スライド</TableHead>
+                <TableHead>{isOem ? "配信先企業" : "配信状況"}</TableHead>
+                <TableHead className="pr-4 text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {courses.map((course) => (
+                <TableRow key={course.id}>
+                  <TableCell className="pl-4 font-medium">
+                    {course.title}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
                     {policyLabel(course)}
-                  </Badge>
-                )}
-                <CardTitle className="mt-1 leading-snug">
-                  {course.title}
-                </CardTitle>
-                <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" />約 {course.estimated_minutes}{" "}
-                  分 ・
-                  <Presentation className="size-3.5" />
-                  スライド {course.slide_count} 枚
-                </p>
-              </CardHeader>
-
-              <CardContent className="flex-1">
-                <p className="mb-2 text-xs font-medium text-muted-foreground">
-                  {isOem ? "現在の配信先企業" : "配信状況"}
-                </p>
-                {!isOem ? (
-                  course.distributed_to.includes(tenantId) ? (
-                    <Badge variant="success">自社に配信中</Badge>
-                  ) : (
-                    <Badge variant="muted">未配信</Badge>
-                  )
-                ) : course.distributed_to.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {course.distributed_to.map((c) => (
-                      <Badge key={c} variant="success">
-                        <Building2 className="size-3" />
-                        {tenantName(c)}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : (
-                  <Badge variant="muted">未配信</Badge>
-                )}
-              </CardContent>
-
-              <CardFooter>
-                <Button
-                  onClick={() => setDistCourse(course)}
-                  className="w-full gap-2"
-                >
-                  <Send className="size-4" />
-                  配信設定（割り当て）
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {course.estimated_minutes} 分
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {course.slide_count} 枚
+                  </TableCell>
+                  <TableCell className="whitespace-normal">
+                    {!isOem ? (
+                      course.distributed_to.includes(tenantId) ? (
+                        <Badge variant="success">配信中</Badge>
+                      ) : (
+                        <span className="text-muted-foreground">未配信</span>
+                      )
+                    ) : course.distributed_to.length > 0 ? (
+                      course.distributed_to.map((c) => tenantName(c)).join("、")
+                    ) : (
+                      <span className="text-muted-foreground">未配信</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDistCourse(course)}
+                      className="gap-2"
+                    >
+                      <Send className="size-3.5" />
+                      配信設定
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </section>
       </div>
 
       {/* 配信設定モーダル（選択した教材のコンテキストを保持） */}

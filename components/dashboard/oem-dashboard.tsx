@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Gauge,
   Sparkles,
   FileCheck2,
   ShieldAlert,
@@ -88,9 +87,6 @@ export function OemDashboard() {
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Gauge className="size-5" />
-          </div>
           <div>
             <h1 className="font-heading text-base font-semibold">
               統括ダッシュボード
@@ -264,9 +260,7 @@ export function OemDashboard() {
               <div className="flex flex-col gap-4 rounded-md border border-l-2 border-l-primary p-4 duration-300 animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-2">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                      <Mail className="size-4" />
-                    </span>
+                    <Mail className="size-4 shrink-0 text-muted-foreground" />
                     <div>
                       <p className="text-sm font-medium">
                         追加提案メール テンプレート

@@ -16,9 +16,7 @@ export function OemOnly({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        <Lock className="size-5" />
-      </span>
+      <Lock className="size-4 shrink-0 text-muted-foreground" />
       <div>
         <p className="font-heading text-sm font-semibold">
           この画面を表示する権限がありません

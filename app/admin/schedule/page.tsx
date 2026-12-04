@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  CalendarRange,
   Flag,
   RefreshCw,
   CalendarClock,
@@ -116,9 +115,6 @@ function ScheduleView() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <CalendarRange className="size-5" />
-        </div>
         <div>
           <h1 className="font-heading text-base font-semibold">
             監査スケジュール
@@ -134,9 +130,7 @@ function ScheduleView() {
         {/* Alert: tenants in the proposal window right now */}
         {inProposalWindow.length > 0 && (
           <div className="mb-6 flex flex-col gap-2 rounded-md border border-l-2 border-l-primary p-4 sm:flex-row sm:items-center">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Lightbulb className="size-4" />
-            </span>
+            <Lightbulb className="size-4 shrink-0 text-muted-foreground" />
             <p className="flex-1 text-sm">
               <span className="font-semibold">
                 直前対策の提案タイミングです：
@@ -370,9 +364,7 @@ function Legend() {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
       <span className="flex items-center gap-2">
-        <span className="flex size-4 items-center justify-center rounded-full bg-primary text-white">
-          <Flag className="size-2.5" />
-        </span>
+        <Flag className="size-4 shrink-0 text-muted-foreground" />
         提案タイミング（審査{PROPOSAL_LEAD_MONTHS}ヶ月前）
       </span>
       <span className="flex items-center gap-2">
@@ -380,9 +372,7 @@ function Legend() {
         審査予定日
       </span>
       <span className="flex items-center gap-2">
-        <span className="flex size-4 items-center justify-center rounded-full bg-success text-white">
-          <RefreshCw className="size-2.5" />
-        </span>
+        <RefreshCw className="size-4 shrink-0 text-muted-foreground" />
         システム契約更新日
       </span>
       <span className="flex items-center gap-2">

@@ -2,17 +2,14 @@
 
 import Link from "next/link";
 import {
-  LayoutDashboard,
   Sparkles,
   FileCheck2,
   ChartNoAxesColumn,
   Send,
-  Bell,
-  Users,
-  CheckCircle2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { StatRow } from "@/components/stat-row";
 import {
   Card,
   CardHeader,
@@ -46,9 +43,6 @@ export function TenantDashboard() {
     <div className="min-h-screen">
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div className="flex items-center gap-4">
-          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <LayoutDashboard className="size-5" />
-          </div>
           <div>
             <h1 className="font-heading text-base font-semibold">ホーム</h1>
             <p className="text-xs text-muted-foreground">
@@ -74,52 +68,32 @@ export function TenantDashboard() {
 
       <div className="mx-auto max-w-6xl px-6 py-6">
         {/* 今月やること */}
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Users className="size-3.5" />
-                全体の受講完了率
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {s.completionRate}%
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  {s.completed}/{s.total} 件
-                </span>
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Bell className="size-3.5" />
-                未完了の受講
-              </CardDescription>
-              <CardTitle className="flex items-center justify-between gap-2 text-2xl">
-                <span>{pending} 件</span>
-                {pending > 0 && (
+        <StatRow
+          items={[
+            {
+              label: "全体の受講完了率",
+              value: `${s.completionRate}%`,
+              sub: `${s.completed}/${s.total} 件`,
+            },
+            {
+              label: "未完了の受講",
+              value: `${pending} 件`,
+              action:
+                pending > 0 ? (
                   <Link href="/admin/distribution">
                     <Button variant="outline" size="sm" className="gap-2">
                       <Send className="size-3.5" />
                       リマインド
                     </Button>
                   </Link>
-                )}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <CheckCircle2 className="size-3.5" />
-                平均点
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {s.avgScore !== null ? `${s.avgScore} 点` : "—"}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
+                ) : undefined,
+            },
+            {
+              label: "平均点",
+              value: s.avgScore !== null ? `${s.avgScore} 点` : "—",
+            },
+          ]}
+        />
 
         <CourseSummaryCards rows={rows} />
 

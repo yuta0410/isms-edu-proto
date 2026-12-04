@@ -2,26 +2,18 @@
 
 import { useState } from "react";
 import {
-  SquareKanban,
   ArrowRight,
   ArrowLeft,
   Mail,
   ShieldAlert,
   CalendarClock,
-  CircleDollarSign,
-  Handshake,
   Copy,
   Check,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { StatRow } from "@/components/stat-row";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -104,9 +96,6 @@ function PipelineView() {
   return (
     <div className="min-h-screen">
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <SquareKanban className="size-5" />
-        </div>
         <div>
           <h1 className="font-heading text-base font-semibold">
             提案パイプライン
@@ -118,41 +107,16 @@ function PipelineView() {
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-6">
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <SquareKanban className="size-3.5" />
-                進行中の提案
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {items.filter((o) => o.stage !== "won").length} 件
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <CircleDollarSign className="size-3.5" />
-                見込み金額（未提案＋提案中）
-              </CardDescription>
-              <CardTitle className="text-2xl">
-                {formatYen(openAmount)}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription className="flex items-center gap-2">
-                <Handshake className="size-3.5" />
-                受注金額
-              </CardDescription>
-              <CardTitle className="text-2xl text-success">
-                {formatYen(total("won"))}
-              </CardTitle>
-            </CardHeader>
-          </Card>
-        </div>
+        <StatRow
+          items={[
+            {
+              label: "進行中の提案",
+              value: `${items.filter((o) => o.stage !== "won").length} 件`,
+            },
+            { label: "見込み金額（未提案＋提案中）", value: formatYen(openAmount) },
+            { label: "受注金額", value: formatYen(total("won")) },
+          ]}
+        />
 
         {/* Kanban */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

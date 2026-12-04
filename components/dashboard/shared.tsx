@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   CircleDashed,
-  BookOpen,
   AlertTriangle,
 } from "lucide-react";
 
@@ -87,54 +86,43 @@ export function summarize(rows: Enrollment[]) {
   return { total, completed, completionRate, avgScore };
 }
 
-/** Per-course completion summary cards for the given (already scoped) rows. */
+/** Per-course completion summary (one row per course) for the given (already scoped) rows. */
 export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
   return (
-    <>
-      <div className="mb-2 flex items-center gap-2 text-sm font-medium">
-        <BookOpen className="size-4 text-muted-foreground" />
-        教材ごとの受講状況サマリー
-      </div>
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <section className="mb-6">
+      <h2 className="mb-2 text-sm font-semibold">教材ごとの受講状況</h2>
+      <ul className="divide-y border-y">
         {COURSES.map((course) => {
           const s = summarize(rows.filter((r) => r.course_id === course.id));
           return (
-            <Card key={course.id}>
-              <CardHeader>
-                <CardDescription className="line-clamp-1">
-                  {course.title}
-                </CardDescription>
-                <CardTitle className="flex items-baseline gap-2">
-                  <span className="text-2xl">
-                    {s.completionRate}%
-                  </span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    完了率（{s.completed}/{s.total}名）
-                  </span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2">
-                <div className="h-2 w-full overflow-hidden rounded-sm bg-muted">
-                  <div
-                    className={cn(
-                      "h-full rounded-sm transition-all",
-                      s.completionRate === 100 ? "bg-success" : "bg-primary"
-                    )}
-                    style={{ width: `${s.completionRate}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>平均点</span>
-                  <span className="font-medium text-foreground">
-                    {s.avgScore !== null ? `${s.avgScore} 点` : "—"}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
+            <li
+              key={course.id}
+              className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_12rem_6rem_5rem]"
+            >
+              <span className="truncate font-medium">{course.title}</span>
+              <div className="col-span-2 h-2 overflow-hidden rounded-sm bg-muted sm:col-span-1">
+                <div
+                  className={cn(
+                    "h-full rounded-sm transition-all",
+                    s.completionRate === 100 ? "bg-success" : "bg-primary"
+                  )}
+                  style={{ width: `${s.completionRate}%` }}
+                />
+              </div>
+              <span className="row-start-1 text-right tabular-nums sm:row-start-auto">
+                {s.completionRate}%
+                <span className="ml-1 text-xs text-muted-foreground">
+                  {s.completed}/{s.total}
+                </span>
+              </span>
+              <span className="hidden text-right text-muted-foreground tabular-nums sm:block">
+                {s.avgScore !== null ? `${s.avgScore} 点` : "—"}
+              </span>
+            </li>
           );
         })}
-      </div>
-    </>
+      </ul>
+    </section>
   );
 }
 
