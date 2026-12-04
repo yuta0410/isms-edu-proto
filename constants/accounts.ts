@@ -25,6 +25,9 @@ export interface TenantAccount {
   audit_on: string; // 次回審査予定日
   audit_type: string; // 例: ISMS 定期審査
   admin_name: string; // テナント管理者
+  /** 会社名・業種（DB から読むとき。定数では constants/tenants.ts から引く） */
+  name?: string;
+  industry?: string | null;
 }
 
 export const TENANT_ACCOUNTS: TenantAccount[] = [
