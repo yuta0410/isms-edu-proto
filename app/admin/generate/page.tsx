@@ -63,7 +63,8 @@ type Progress =
   | { type: "attempt"; attempt: number; maxAttempts: number }
   | { type: "writing"; slides: number; questions: number }
   | { type: "checking" }
-  | { type: "retry"; reason: string };
+  | { type: "retry"; reason: string }
+  | { type: "fallback"; model: string };
 
 /** 進み具合を画面の1行にする */
 function progressText(p: Progress | null): string {
@@ -73,6 +74,7 @@ function progressText(p: Progress | null): string {
     return p.questions > 0 ? `確認テストを作成中（${p.questions}問目）…` : p.slides > 0 ? `スライドを作成中（${p.slides}枚目）…` : "AI が構成を考えています…";
   }
   if (p.type === "checking") return "形式と分量を確認しています…";
+  if (p.type === "fallback") return "別の AI モデルが引き継いで作成しました。形式を確認しています…";
   return `形式が合わなかったため作り直します（${p.reason}）`;
 }
 const POLICY_STEP_DURATION = 850; // ms per policy-extraction message

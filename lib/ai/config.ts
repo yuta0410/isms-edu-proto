@@ -3,7 +3,11 @@
  *   ANTHROPIC_MODEL      使うモデル（必須。例：.env.local に設定）
  *   AI_MAX_TOKENS        1回の生成の出力の上限（既定 32000）
  *   AI_EFFORT            考える深さ low / medium / high / xhigh / max（既定 high）
+ *   AI_FALLBACK_MODELS   安全上の理由で断られたとき引き受けるモデル（カンマ区切りで順に。例 claude-opus-5）。
+ *                        未設定なら Anthropic の既定の代替モデル、none なら代替しない。
+ *                        指定できるのは主モデルの allowed_fallback_models に含まれるモデルだけ
  *   AI_MAX_ATTEMPTS      形式が合わないときの再試行を含めた最大回数（既定 3）
+ *   AI_RETRY_DEADLINE_SEC  作り直しを始めてよいのは開始から何秒までか（既定 150。API の上限 300 秒に収めるため）
  *   AI_MONTHLY_LIMIT_LIGHT / _STANDARD / _PREMIUM   プランごとの月の生成回数（既定 10 / 30 / 100）
  *   AI_MONTHLY_LIMIT_TRIAL    モニター期間中（会社の状態が trial）の月の回数（既定 100、プランに関係なく）
  *   AI_MONTHLY_LIMIT_PARTNER  OEM（パートナー）の月の回数（既定 100）
@@ -19,6 +23,15 @@ function int(v: string | undefined, fallback: number, min = 0): number {
   return Number.isFinite(n) && n >= min ? n : fallback;
 }
 
+/** 代替モデルの指定："default"（Anthropic の既定）/ null（代替しない）/ モデル名の配列 */
+function fallbacksFrom(v: string | undefined): "default" | null | string[] {
+  const t = (v ?? "").trim();
+  if (!t || t === "default") return "default";
+  if (t === "none") return null;
+  const list = [...new Set(t.split(",").map((x) => x.trim()).filter(Boolean))];
+  return list.length > 0 ? list : "default";
+}
+
 export function aiConfig(env: NodeJS.ProcessEnv = process.env) {
   const effort = (EFFORTS as readonly string[]).includes(env.AI_EFFORT ?? "") ? (env.AI_EFFORT as AiEffort) : "high";
   return {
@@ -26,7 +39,9 @@ export function aiConfig(env: NodeJS.ProcessEnv = process.env) {
     hasKey: Boolean(env.ANTHROPIC_API_KEY),
     maxTokens: int(env.AI_MAX_TOKENS, 32000, 1024),
     effort,
+    fallbacks: fallbacksFrom(env.AI_FALLBACK_MODELS),
     maxAttempts: Math.min(int(env.AI_MAX_ATTEMPTS, 3, 1), 5),
+    retryDeadlineMs: Math.min(int(env.AI_RETRY_DEADLINE_SEC, 150, 0), 240) * 1000,
     monthly: {
       light: int(env.AI_MONTHLY_LIMIT_LIGHT, 10),
       standard: int(env.AI_MONTHLY_LIMIT_STANDARD, 30),

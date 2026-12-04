@@ -2,7 +2,8 @@
  * Claude API で教材（スライドとクイズ）を生成する。
  * - 構造化出力（JSON スキーマ）で受け取り、件数など足りない条件は validateDeck で確かめ、合わなければ理由を添えて再試行
  * - ストリーミングで受け取り、書き進んだ量を進行表示に使う
- * - 安全上の理由で断られたときは、サーバー側の代替モデル（fallbacks: "default"）が続きを引き受ける
+ * - 安全上の理由で断られたときは、サーバー側の代替モデル（AI_FALLBACK_MODELS。未設定なら既定）が続きを引き受ける。
+ *   そのとき実際に作ったモデル（応答の model）を記録し、トークン数は試行ごとの合計（usage.iterations）にする
  */
 import "server-only";
 
@@ -18,7 +19,8 @@ export type GenerateProgress =
   | { type: "attempt"; attempt: number; maxAttempts: number }
   | { type: "writing"; slides: number; questions: number }
   | { type: "checking" }
-  | { type: "retry"; reason: string };
+  | { type: "retry"; reason: string }
+  | { type: "fallback"; model: string };
 
 export interface GenerateOutcome {
   status: "succeeded" | "failed" | "invalid_output";
@@ -55,8 +57,12 @@ export async function generateDeck(
   let outputTokens = 0;
   let model = cfg.model;
   let lastProblem = "";
+  let attemptsUsed = 0;
+  const startedAt = Date.now();
 
   for (let attempt = 1; attempt <= cfg.maxAttempts; attempt++) {
+    if (attempt > 1 && Date.now() - startedAt >= cfg.retryDeadlineMs) break; // 作り直す時間が残っていない
+    attemptsUsed = attempt;
     onProgress({ type: "attempt", attempt, maxAttempts: cfg.maxAttempts });
     let text = "";
     let last = { slides: -1, questions: -1 };
@@ -66,8 +72,12 @@ export async function generateDeck(
         {
           model: cfg.model,
           max_tokens: cfg.maxTokens,
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
+          ...(cfg.fallbacks
+            ? {
+                betas: ["server-side-fallback-2026-07-01"],
+                fallbacks: cfg.fallbacks === "default" ? "default" : cfg.fallbacks.map((m) => ({ model: m })),
+              }
+            : {}),
           system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
           output_config: { effort: cfg.effort, format: { type: "json_schema", schema: DECK_JSON_SCHEMA } },
           messages,
@@ -84,22 +94,33 @@ export async function generateDeck(
       });
       message = await stream.finalMessage();
     } catch (e) {
-      const reason =
-        e instanceof Anthropic.AuthenticationError
+      const reason = signal?.aborted
+        ? "生成に時間がかかりすぎたため打ち切りました。もう一度お試しください"
+        : e instanceof Anthropic.AuthenticationError
           ? "AI の API キーが正しくありません"
           : e instanceof Anthropic.RateLimitError
             ? "AI の利用が混み合っています。少し待ってからやり直してください"
             : e instanceof Anthropic.APIError
               ? `AI の呼び出しに失敗しました（${e.status ?? "通信エラー"}）`
               : signal?.aborted
-                ? "生成を中止しました"
+                ? "生成に時間がかかりすぎたため打ち切りました。もう一度お試しください"
                 : "AI の呼び出しに失敗しました";
       return { status: "failed", deck: null, model, attempts: attempt, inputTokens, outputTokens, error: reason };
     }
 
-    inputTokens += message.usage.input_tokens + (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0);
-    outputTokens += message.usage.output_tokens;
+    // 代替モデルが動いたときは、断ったモデルの分も含めて試行ごとに合計する（上の usage は最後の試行の分だけ）
+    const its = message.usage.iterations ?? [];
+    const parts = its.length > 0 ? its : [message.usage];
+    for (const u of parts) {
+      inputTokens += (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+      outputTokens += u.output_tokens ?? 0;
+    }
+    // 応答の model は実際に作ったモデル（代替したときは代替モデル）
     model = message.model;
+    if (its.some((u) => u.type === "fallback_message")) {
+      console.info(`[ai] 代替モデルが生成：${message.model}`);
+      onProgress({ type: "fallback", model: message.model });
+    }
 
     if (message.stop_reason === "refusal") {
       return {
@@ -108,7 +129,11 @@ export async function generateDeck(
       };
     }
     onProgress({ type: "checking" });
-    const body = message.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")?.text ?? "";
+    // 途中で代替したときは、断ったモデルの書きかけに続けて代替モデルが書くので、本文の文字をつなげて読む
+    const body = message.content
+      .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
+      .map((b) => b.text)
+      .join("");
     let parsed: unknown = null;
     try {
       parsed = JSON.parse(body);
@@ -129,7 +154,7 @@ export async function generateDeck(
       if (v.ok) return { status: "succeeded", deck: v.deck, model, attempts: attempt, inputTokens, outputTokens, error: null };
     }
     lastProblem = (problems ?? []).join(" / ");
-    if (attempt < cfg.maxAttempts) {
+    if (attempt < cfg.maxAttempts && Date.now() - startedAt < cfg.retryDeadlineMs) {
       onProgress({ type: "retry", reason: (problems ?? [])[0] ?? "形式が合いませんでした" });
       // 作り直しは新しい1回の依頼として送る（前回の出力と問題点を添える。会話の履歴は使わない）
       const list = (problems ?? []).map((x) => `- ${x}`).join(String.fromCharCode(10));
@@ -143,7 +168,7 @@ export async function generateDeck(
     }
   }
   return {
-    status: "invalid_output", deck: null, model, attempts: cfg.maxAttempts, inputTokens, outputTokens,
+    status: "invalid_output", deck: null, model, attempts: attemptsUsed, inputTokens, outputTokens,
     error: `AI の出力が教材の形式に合いませんでした（${lastProblem.slice(0, 200)}）。もう一度お試しください`,
   };
 }

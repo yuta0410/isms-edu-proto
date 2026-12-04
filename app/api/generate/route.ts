@@ -15,7 +15,15 @@ import type { DalContext } from "@/lib/dal/context";
 import { getAdminContext } from "@/lib/session";
 import type { SlideDeck } from "@/lib/types";
 
+/**
+ * 実行時間の上限（秒）。Vercel（Fluid Compute）の上限は Hobby 300秒、Pro・Enterprise 800秒で、
+ * ストリーミングで返す時間も含まれる。300 はどのプランでも有効。
+ * 生成は 1〜2 分かかるため、作り直しは開始から AI_RETRY_DEADLINE_SEC（既定150秒）までに限り、
+ * 285 秒で打ち切って「時間切れ」を返す（Vercel に強制終了されて結果が記録されないことを防ぐ）
+ */
 export const maxDuration = 300;
+const HARD_STOP_MS = 285_000;
+const HEARTBEAT_MS = 15_000;
 
 type Event =
   | GenerateProgress
@@ -66,13 +74,26 @@ export async function POST(request: Request) {
         }
       };
       send({ type: "started", used: started.usage.used + 1, limit: started.usage.limit });
+      // AI が考えている間も通信が切れないよう、空行を定期的に送る（画面は空行を読み飛ばす）
+      const heartbeat = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(String.fromCharCode(10)));
+        } catch {
+          // 閉じられた後
+        }
+      }, HEARTBEAT_MS);
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), HARD_STOP_MS);
       const outcome = await generateDeck(
         { keyword, instruction, companyName: started.usage.companyName },
         send,
+        stop.signal,
       ).catch((): Awaited<ReturnType<typeof generateDeck>> => ({
         status: "failed", deck: null, model: cfg.model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0,
         error: "生成中に問題が起きました",
       }));
+      clearInterval(heartbeat);
+      clearTimeout(timer);
       await finishGeneration(ctx, started.id, { ...outcome, durationMs: Date.now() - t0 });
       console.info(`[ai] 生成 ${outcome.status}：${outcome.attempts}回・入力 ${outcome.inputTokens}・出力 ${outcome.outputTokens} トークン・${Math.round((Date.now() - t0) / 1000)}秒`);
       if (outcome.deck) send({ type: "done", deck: outcome.deck });
