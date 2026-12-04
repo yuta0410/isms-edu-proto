@@ -45,6 +45,7 @@
 - [ ] **D5：モニター企業数と人数規模**（Supabase / LLM の費用見積もり用）
 - [ ] **D6：動画のナレーション音声**（VOICEVOX を使う／クラウドの音声合成を使う）→ 「Phase V」の V03 を参照
 - [ ] **D7：動画の書き出し場所**（モニター期間は林さんのPCで書き出す／最初からクラウドで書き出す）→ 「Phase V」の V08 を参照
+- [x] **D8：DB・認証・ORM** → **Neon（PostgreSQL）＋ Better Auth ＋ Drizzle に決定**（2026-12-04。当初案の Supabase から変更）。RLS は残し、リクエストごとに `set_config` でユーザーとテナントを渡す。アプリは RLS を無視できない専用ロール `app_user` で接続する
 
 ---
 
@@ -76,33 +77,34 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 
 ## Phase A：基盤（DB・認証・データ分離）【P0】
 
-### T01. Supabase プロジェクトとスキーマ作成
-- [ ] Supabase プロジェクトを作成し、`supabase/` ディレクトリ（CLI）でマイグレーションを管理する
-- [x] テーブル作成：`partners` / `tenants` / `memberships`（ユーザー×テナント×ロール） / `members`（受講者） / `courses` / `course_versions` / `slides` / `quizzes` / `deliveries` / `delivery_targets` / `enrollments` / `learning_events` / `policies` / `policy_rules` / `evidence_reports` / `audit_events`
-- [x] すべての業務テーブルに `tenant_id`（必要に応じて `partner_id`）を持たせる
-- [x] 現在の `constants/*.ts` を `supabase/seed.sql` に移す（デモ用パートナー `demo` として）
-- **対象**：新規 `supabase/migrations/*`、`supabase/seed.sql`
-- **完了条件**：ローカルの Supabase でマイグレーションとシード投入が通る。ER図（mermaid）を `SAAS_ARCHITECTURE_DESIGN.md` §4.4 と照合済み
+### T01. Neon のスキーマ作成（Drizzle・マイグレーション・シード）
+- [ ] Neon プロジェクトを作成し、`db/migrations/*.sql`（手書き SQL、Drizzle の migrator で適用）でマイグレーションを管理する
+- [x] テーブル作成：`partners` / `tenants` / `memberships`（ユーザー×テナント×ロール） / `members`（受講者） / `groups` / `group_members` / `courses` / `course_versions` / `slides` / `quizzes` / `deliveries` / `delivery_targets` / `enrollments` / `learning_events` / `policies` / `policy_rules` / `evidence_reports` / `audit_events`。認証用に `auth` スキーマ（Better Auth の users / sessions / accounts / verifications）
+- [x] すべての業務テーブルに `tenant_id`（必要に応じて `partner_id`）を持たせ、複合外部キーで他テナントの行を参照できないようにする
+- [x] 現在の `constants/*.ts` から `db/seed.sql` を生成する（デモ用パートナー `demo`、各社22〜48名の受講者と受講記録）
+- **対象**：`db/migrations/*`、`db/seed.sql`、`lib/db/schema.ts`（Drizzle）、`lib/db/index.ts`、`scripts/db/*`、`drizzle.config.ts`
+- **完了条件**：PGlite（`npm run db:check`）と Neon の両方でマイグレーションとシード投入が通る。ER図（`db/SCHEMA.md`）を `SAAS_ARCHITECTURE_DESIGN.md` §4.4 と照合済み
 
 ### T02. RLS（行レベルの権限制御）とデータ分離テスト
 - [ ] 全テーブルに `enable row level security` と `force row level security` を設定する
-- [ ] ロール別ポリシーを作る：テナント管理者（自社のみ）、OEM管理者（担当テナントの集計値のみ。個人単位は不可）、受講者（自分の記録のみ）
-- [ ] テナントA/Bの2アカウントで、相互にデータが取れないことを確認する自動テストを作る
-- [ ] RLS が未設定のテーブルを検出するチェックを入れる
+- [ ] ロール別ポリシーを作る：テナント管理者（自社のみ）、OEM管理者（担当テナントの集計値のみ。個人単位は不可）、受講者（自分の記録のみ）。ポリシーは `app.current_user_id()` / `app.current_tenant_id()` / `app.current_partner_id()` / `app.current_member_id()`（`set_config` で渡した値）で判定する
+- [ ] アプリの接続ロール `app_user` は NOBYPASSRLS・表の所有者ではないことを起動時に確認する（`lib/db/index.ts` で実装済み）
+- [ ] テナントA/Bの2つの文脈で、相互にデータが取れないことを確認する自動テストを作る（PGlite で実行）
+- [ ] RLS が未設定・ポリシーのないテーブルを検出するチェックを入れる
 - **完了条件**：テストで「他社の行が0件」を確認できる
 
 ### T03. 認証（管理者ログイン・アカウント発行）
-- [ ] Supabase Auth（メール＋パスワード）を導入する。`@supabase/ssr` でサーバー側でもセッションを扱う
+- [ ] Better Auth（メール＋パスワード、Drizzle アダプター、`auth` スキーマ）を導入し、サーバー側でセッションを扱う
 - [ ] ログイン、ログアウト、パスワード再設定のメール送信
 - [ ] 招待フロー：運営側（SmartFlow Design）がテナントを作成 → テナント管理者へ招待メール → 初回にパスワードを設定
 - [ ] 運営用の最小管理画面（テナント作成・管理者招待）。モニター期間は手動運用でよい
 - [ ] 未認証で `/admin/*` にアクセスしたらログインへリダイレクトする（Next.js 16 の proxy / middleware の仕様を docs で確認）
 - [ ] **削除**：`app/page.tsx` のデモアカウントボタン、`lib/workspace.tsx` の localStorage セッション
-- **対象**：`app/page.tsx`、`lib/workspace.tsx`、`lib/supabase.ts`（サーバー用とブラウザ用に分ける）、`app/admin/layout.tsx`
-- **完了条件**：招待されたアカウントだけがログインでき、ログイン後のテナントは DB のメンバーシップで決まる
+- **対象**：`app/page.tsx`、`lib/workspace.tsx`、新規 `lib/auth.ts`（サーバー）と `lib/auth-client.ts`（ブラウザ）、`app/api/auth/[...all]/route.ts`、`app/admin/layout.tsx`
+- **完了条件**：招待されたアカウントだけがログインでき、ログイン後のテナントは DB の `memberships` で決まる
 
 ### T04. データ取得層（DAL）の差し替え
-- [ ] `lib/dal/` を新設し、画面からのデータ取得をここに集約する
+- [ ] `lib/dal/` を新設し、画面からのデータ取得をここに集約する。DB には必ず `withDbContext({ userId, partnerId, tenantId, memberId }, tx => ...)` を通して接続する（トランザクションの先頭で `set_config` を実行）
 - [ ] `lib/scope.ts` の絞り込みは画面上の補助として残し、**本当の分離は RLS に任せる**
 - [ ] 画面ごとに `constants/*` の読み込みを DAL に置き換える（ダッシュボード → 教材 → 配信 → 受講者 → 社内規定 → 証跡 の順）
 - [ ] URL の `?corp=` による企業切り替えを廃止する
