@@ -164,7 +164,7 @@ function PipelineView() {
                 key={stage.id}
                 aria-label={stage.label}
                 className={cn(
-                  "flex flex-col gap-3 rounded-xl p-3",
+                  "flex flex-col gap-3 rounded-md p-3",
                   style.column,
                 )}
               >

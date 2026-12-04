@@ -379,9 +379,9 @@ export function DistributionModal({
 
             {/* Progress bar */}
             <div className="w-full">
-              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-2 w-full overflow-hidden rounded-sm bg-muted">
                 <div
-                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  className="h-full rounded-sm bg-primary transition-all duration-500"
                   style={{
                     width: `${((step + 1) / SEND_STEPS.length) * 100}%`,
                   }}

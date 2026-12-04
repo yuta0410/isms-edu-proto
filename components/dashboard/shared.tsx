@@ -114,10 +114,10 @@ export function CourseSummaryCards({ rows }: { rows: Enrollment[] }) {
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-2">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-2 w-full overflow-hidden rounded-sm bg-muted">
                   <div
                     className={cn(
-                      "h-full rounded-full transition-all",
+                      "h-full rounded-sm transition-all",
                       s.completionRate === 100 ? "bg-success" : "bg-primary"
                     )}
                     style={{ width: `${s.completionRate}%` }}
@@ -181,9 +181,9 @@ export function WeaknessMeters({
                 {isWeakest && renderAction?.()}
               </div>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-2.5 w-full overflow-hidden rounded-sm bg-muted">
               <div
-                className={`h-full rounded-full transition-all ${sev.bar}`}
+                className={`h-full rounded-sm transition-all ${sev.bar}`}
                 style={{ width: `${c.incorrect_rate}%` }}
               />
             </div>

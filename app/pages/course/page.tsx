@@ -150,7 +150,7 @@ function Portal() {
       <header className="flex items-center justify-between gap-4 border-b px-6 py-5">
         <div className="flex items-center gap-3">
           <div
-            className={`flex size-10 items-center justify-center rounded-xl ${accent.icon}`}
+            className={`flex size-10 items-center justify-center rounded-md ${accent.icon}`}
           >
             <GraduationCap className="size-5" />
           </div>
@@ -182,7 +182,7 @@ function Portal() {
 
       <div className="mx-auto max-w-5xl px-6 py-10">
         {tenant && (
-          <div className={`mb-6 rounded-xl px-4 py-3 ${accent.badge}`}>
+          <div className={`mb-6 rounded-md px-4 py-3 ${accent.badge}`}>
             <p className="text-sm font-medium">
               {tenant.logo_label}（{courses.length} 件）
             </p>
@@ -200,8 +200,8 @@ function Portal() {
         )}
 
         {courses.length === 0 ? (
-          <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed bg-muted/30 py-20 text-center">
-            <div className="flex size-16 items-center justify-center rounded-2xl bg-muted text-muted-foreground/50">
+          <div className="flex flex-col items-center gap-4 rounded-md border border-dashed bg-muted/30 py-20 text-center">
+            <div className="flex size-16 items-center justify-center rounded-md bg-muted text-muted-foreground/50">
               <GraduationCap className="size-8" />
             </div>
             <div className="flex flex-col gap-1">
@@ -218,7 +218,7 @@ function Portal() {
             {courses.map((course) => (
               <Card
                 key={course.id}
-                className="flex h-full flex-col gap-5 py-6 transition-shadow hover:shadow-md"
+                className="flex h-full flex-col gap-5 py-6 transition-colors hover:border-primary/50"
               >
                 <CardHeader className="gap-2 px-6">
                   <Badge variant="info" className="w-fit">

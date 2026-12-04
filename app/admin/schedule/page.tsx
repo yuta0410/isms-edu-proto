@@ -133,7 +133,7 @@ function ScheduleView() {
       <div className="mx-auto max-w-6xl px-6 py-8">
         {/* Alert: tenants in the proposal window right now */}
         {inProposalWindow.length > 0 && (
-          <div className="mb-6 flex flex-col gap-2 rounded-xl border border-primary/24 bg-primary/4 p-4 sm:flex-row sm:items-center">
+          <div className="mb-6 flex flex-col gap-2 rounded-md border border-l-2 border-l-primary p-4 sm:flex-row sm:items-center">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Lightbulb className="size-4" />
             </span>

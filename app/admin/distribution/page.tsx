@@ -221,9 +221,9 @@ export default function DistributionPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
+                          <div className="h-2 w-20 overflow-hidden rounded-sm bg-muted">
                             <div
-                              className={`h-full rounded-full transition-all ${
+                              className={`h-full rounded-sm transition-all ${
                                 rate === 100 ? "bg-success" : "bg-primary"
                               }`}
                               style={{ width: `${rate}%` }}
@@ -284,7 +284,7 @@ export default function DistributionPage() {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-start gap-3 rounded-xl border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 animate-in slide-in-from-right-4 fade-in"
+            className="pointer-events-auto flex items-start gap-3 rounded-md border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-200 animate-in slide-in-from-right-4 fade-in"
           >
             <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
               <Bell className="size-3.5" />

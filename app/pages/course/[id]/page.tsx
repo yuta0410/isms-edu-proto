@@ -184,7 +184,7 @@ export default function CoursePage({
         </div>
 
         {/* slide */}
-        <div className="flex flex-1 flex-col rounded-2xl bg-slate-900 p-8 ring-1 ring-white/10">
+        <div className="flex flex-1 flex-col rounded-md bg-slate-900 p-8 ring-1 ring-white/10">
           <h2 className="mb-6 font-heading text-3xl font-bold leading-tight">
             {slide.title}
           </h2>
@@ -198,7 +198,7 @@ export default function CoursePage({
           </ul>
 
           <div className="mt-auto pt-8">
-            <div className="rounded-xl border border-slate-700 bg-slate-800/50 p-4">
+            <div className="rounded-md border border-slate-700 bg-slate-800/50 p-4">
               <div className="mb-1.5 text-xs font-medium text-primary-bright">
                 🎙 講師ナレーション
               </div>
@@ -327,7 +327,7 @@ function QuizView({
                       type="button"
                       onClick={() => select(qi, oi)}
                       disabled={submitted}
-                      className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm transition-colors ${cls}`}
+                      className={`flex items-center gap-3 rounded-md border px-4 py-3 text-left text-sm transition-colors ${cls}`}
                     >
                       <span
                         className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${
@@ -352,7 +352,7 @@ function QuizView({
 
         {/* result banner */}
         {failed && (
-          <div className="mt-8 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-center">
+          <div className="mt-8 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-center">
             <p className="font-medium text-destructive-bright">
               不合格：正答率{" "}
               {Math.round((correctCount / course.quiz.length) * 100)}%

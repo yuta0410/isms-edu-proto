@@ -261,7 +261,7 @@ export function OemDashboard() {
 
             {/* アップセル提案メール（フワッと表示） */}
             {showUpsell && (
-              <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 duration-300 animate-in fade-in slide-in-from-bottom-2">
+              <div className="flex flex-col gap-3 rounded-md border border-l-2 border-l-primary p-4 duration-300 animate-in fade-in slide-in-from-bottom-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

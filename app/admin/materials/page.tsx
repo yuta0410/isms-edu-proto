@@ -392,7 +392,7 @@ export default function MaterialsPage() {
                     const f = e.dataTransfer.files?.[0];
                     if (f) setPolicyFile(f);
                   }}
-                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors ${
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors ${
                     dragActive
                       ? "border-primary bg-primary/5"
                       : "border-input bg-muted/30 hover:bg-muted/50"
@@ -427,12 +427,12 @@ export default function MaterialsPage() {
                 </label>
 
                 {/* Trust statement: tenant isolation + zero data retention */}
-                <div className="flex items-start gap-3 rounded-lg border border-success/28 bg-success/4 px-3.5 py-3">
+                <div className="flex items-start gap-3 rounded-md border border-l-2 border-l-primary px-3.5 py-3">
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
                     <Lock className="size-3.5" />
                   </span>
                   <div className="text-sm leading-relaxed">
-                    <p className="font-semibold text-success">
+                    <p className="font-semibold">
                       規定データは安全に保護されます
                     </p>
                     <p className="mt-0.5 text-success/80">
@@ -453,9 +453,9 @@ export default function MaterialsPage() {
                         {policyProgress}%
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-2 w-full overflow-hidden rounded-sm bg-muted">
                       <div
-                        className="h-full rounded-full bg-primary transition-all duration-200"
+                        className="h-full rounded-sm bg-primary transition-all duration-200"
                         style={{ width: `${policyProgress}%` }}
                       />
                     </div>
@@ -636,9 +636,9 @@ export default function MaterialsPage() {
 
       <div className="mx-auto max-w-5xl px-6 py-8">
         {/* Consultant guide */}
-        <Card className="mb-6 border-warning/24 bg-warning/3">
+        <Card className="mb-6 border-l-2 border-l-primary">
           <CardContent className="flex items-start gap-3 py-4">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <Lightbulb className="size-4" />
             </span>
             <p className="text-sm leading-relaxed text-foreground/90">
@@ -708,9 +708,9 @@ export default function MaterialsPage() {
             {detail?.rules.map((r) => (
               <div
                 key={r.label}
-                className="flex items-start gap-2 rounded-lg border border-warning/18 bg-warning/4 px-3 py-2 text-sm"
+                className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-3 py-2 text-sm"
               >
-                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-warning" />
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
                 <span>
                   <span className="font-medium">{r.label}：</span>
                   <span className="text-muted-foreground">{r.value}</span>

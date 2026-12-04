@@ -360,8 +360,8 @@ export default function GeneratePage() {
 
           {/* 社内規定（ローカルルール）: テナントは自社規定を自動適用 */}
           {!isOem ? (
-            <div className="flex items-center gap-3 rounded-xl border border-warning/24 bg-warning/3 p-4">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/10 text-warning">
+            <div className="flex items-center gap-3 rounded-md border border-l-2 border-l-primary p-4">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <ScrollText className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -384,9 +384,9 @@ export default function GeneratePage() {
               )}
             </div>
           ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-input bg-card p-4">
+          <div className="flex flex-col gap-3 rounded-md border border-dashed border-input bg-card p-4">
             <div className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning/6 text-warning">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <UploadCloud className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
@@ -425,7 +425,7 @@ export default function GeneratePage() {
                     {selectedPolicy.file_name}
                   </span>
                   {policyAnalyzing ? (
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-warning">
+                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-primary">
                       <Loader2 className="size-3.5 animate-spin" />
                       {POLICY_ANALYSIS_STEPS[policyStep]}
                     </span>
@@ -486,17 +486,17 @@ export default function GeneratePage() {
 
       {/* AIが抽出した独自ルール（優先適用）— 解析完了後にフワッと表示 */}
       {selectedPolicy && showExtractedRules && (
-        <div className="border-b bg-warning/3 px-6 py-4 duration-300 animate-in fade-in slide-in-from-top-2">
-          <div className="rounded-xl border border-warning/28 bg-card p-4">
+        <div className="border-b bg-muted/40 px-6 py-4 duration-300 animate-in fade-in slide-in-from-top-2">
+          <div className="rounded-md border border-l-2 border-l-primary bg-card p-4">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1.5 font-heading text-sm font-semibold">
                 🔍 AIが抽出した独自ルール（優先適用）
               </span>
-              <Badge variant="warning">
+              <Badge variant="info">
                 {isOem ? selectedPolicy.company : "自社規定"} /{" "}
                 {selectedPolicy.file_name}
               </Badge>
-              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warning/6 px-2 py-0.5 text-xs font-medium text-warning">
+              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                 💡 一般論（IPA）に優先して適用
               </span>
             </div>
@@ -504,9 +504,9 @@ export default function GeneratePage() {
               {selectedPolicy.rules.map((r) => (
                 <div
                   key={r.label}
-                  className="flex items-start gap-2 rounded-lg border border-warning/18 bg-warning/4 px-3 py-2 text-sm"
+                  className="flex items-start gap-2 rounded-md border border-l-2 border-l-primary px-3 py-2 text-sm"
                 >
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-warning" />
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
                   <span>
                     <span className="font-medium">{r.label}：</span>
                     <span className="text-muted-foreground">{r.value}</span>
@@ -569,7 +569,7 @@ export default function GeneratePage() {
             </>
           ) : (
             <div className="flex flex-col items-center gap-4">
-              <div className="flex size-20 items-center justify-center rounded-2xl border border-dashed bg-muted/40 text-muted-foreground/50">
+              <div className="flex size-20 items-center justify-center rounded-md border border-dashed bg-muted/40 text-muted-foreground/50">
                 <Presentation className="size-9" />
               </div>
               <div className="flex flex-col items-center gap-1.5">
@@ -604,7 +604,7 @@ export default function GeneratePage() {
             </div>
 
             {/* Slide canvas (dark) */}
-            <div className="aspect-video w-full rounded-xl bg-slate-900 p-8 text-slate-100 shadow-lg ring-1 ring-black/20">
+            <div className="aspect-video w-full rounded-md bg-slate-900 p-8 text-slate-100 shadow-lg ring-1 ring-black/20">
               <div className="flex h-full flex-col">
                 <div className="mb-1 text-xs font-medium tracking-wider text-primary-bright/80 uppercase">
                   {deck.keyword} · ISMS 教育
@@ -629,11 +629,11 @@ export default function GeneratePage() {
                   const hl = getSlideHighlight(slideText, selectedPolicy);
                   if (!hl) return null;
                   return hl.applied ? (
-                    <div className="mt-4 rounded-lg border border-warning/30 bg-warning-bright/10 p-3">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-warning/6 px-2 py-0.5 text-xs font-medium text-warning">
+                    <div className="mt-4 rounded-lg border border-primary/30 bg-primary-bright/10 p-3">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                         💡 自社規定を適用済み
                       </span>
-                      <p className="mt-1.5 text-sm font-semibold leading-snug text-warning-bright">
+                      <p className="mt-1.5 text-sm font-semibold leading-snug text-primary-bright">
                         {hl.text}
                       </p>
                     </div>

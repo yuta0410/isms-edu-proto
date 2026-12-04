@@ -214,9 +214,9 @@ function EvidenceReportView() {
             {report.slide_logs.map((s) => (
               <div key={s.label} className="flex items-center gap-3 text-[12px]">
                 <span className="w-32 shrink-0 text-slate-700">{s.label}</span>
-                <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2.5 flex-1 overflow-hidden rounded-sm bg-slate-200">
                   <div
-                    className="h-full rounded-full bg-slate-700"
+                    className="h-full rounded-sm bg-slate-700"
                     style={{ width: `${(s.seconds / maxDwell) * 100}%` }}
                   />
                 </div>
