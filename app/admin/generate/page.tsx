@@ -268,9 +268,8 @@ export default function GeneratePage() {
       // });
       await new Promise((r) => setTimeout(r, 700));
       setAdded(true);
-      // After publishing, immediately open the distribution settings modal so
-      // the consultant can deliver the new course to client companies.
-      setDistOpen(true);
+      // 追加したらすぐ配信設定を開く（配信は各社の管理者だけ。OEM は配信しない）
+      if (!isOem) setDistOpen(true);
     } finally {
       setPublishing(false);
     }
@@ -835,10 +834,12 @@ export default function GeneratePage() {
                       受講画面で確認する
                     </Button>
                   </Link>
-                  <Button onClick={() => setDistOpen(true)} className="gap-2">
-                    <Send className="size-4" />
-                    配信設定
-                  </Button>
+                  {!isOem && (
+                    <Button onClick={() => setDistOpen(true)} className="gap-2">
+                      <Send className="size-4" />
+                      配信設定
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <Button

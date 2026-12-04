@@ -71,8 +71,7 @@ export function DistributionView({ rows, skippedToday = 0 }: { rows: Distributio
 
   function handleRemind(r: DistributionRecord) {
     const pending = r.total_count - r.completed_count;
-    if (!isOem) {
-      if (!confirm(`「${r.course_title}」の未修了の ${pending} 名に、新しい受講リンク付きのリマインドを送りますか？（メールアドレスのある人だけに届きます）`)) return;
+    if (!confirm(`「${r.course_title}」の未修了の ${pending} 名に、新しい受講リンク付きのリマインドを送りますか？（メールアドレスのある人だけに届きます）`)) return;
       startSending(async () => {
         const res = await remindDeliveryAction(r.id);
         if (!res.ok) return pushToast(res.error);
@@ -83,24 +82,6 @@ export function DistributionView({ rows, skippedToday = 0 }: { rows: Distributio
         );
         setReminded((prev) => ({ ...prev, [r.id]: true }));
       });
-      return;
-    }
-    // OEM：プロトタイプの演出のまま（OEM のリマインドの扱いは確認中）
-    const via =
-      r.channels.includes("line") && r.channels.includes("slack")
-        ? "LINE/メール"
-        : r.channels.includes("slack")
-          ? "Slack/メール"
-          : "LINE/メール";
-    pushToast(
-      `未受講者 ${pending}名に${via}で再通知しました` +
-        (isOem ? `（${r.corp_name}）` : "")
-    );
-    setReminded((prev) => ({ ...prev, [r.id]: true }));
-    setTimeout(
-      () => setReminded((prev) => ({ ...prev, [r.id]: false })),
-      2500
-    );
   }
 
   // Summary across all distributions.
@@ -156,7 +137,7 @@ export function DistributionView({ rows, skippedToday = 0 }: { rows: Distributio
             <CardTitle>配信状況一覧</CardTitle>
             <CardDescription>
               {isOem
-                ? "教材ごとの配信先・受講完了率を確認し、未受講者へリマインドを送信できます。"
+                ? "教材ごとの配信先・受講完了率を確認できます。配信とリマインドは各社の管理者が行います。"
                 : "配信した教材の受講完了率を確認し、未受講者へリマインドを送信できます。"}
             </CardDescription>
           </CardHeader>
@@ -249,6 +230,8 @@ export function DistributionView({ rows, skippedToday = 0 }: { rows: Distributio
                             <CheckCircle2 className="size-3" />
                             全員完了
                           </Badge>
+                        ) : isOem ? (
+                          <span className="text-xs text-muted-foreground">未修了 {pending} 名</span>
                         ) : (
                           <Button
                             variant="outline"

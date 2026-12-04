@@ -70,7 +70,7 @@ export function CoursesView({ courses }: { courses: StockCourse[] }) {
                 <TableHead className="text-right">所要時間</TableHead>
                 <TableHead className="text-right">スライド</TableHead>
                 <TableHead>{isOem ? "配信先企業" : "配信状況"}</TableHead>
-                <TableHead className="pr-4 text-right">操作</TableHead>
+                {!isOem && <TableHead className="pr-4 text-right">操作</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -101,6 +101,7 @@ export function CoursesView({ courses }: { courses: StockCourse[] }) {
                       <span className="text-muted-foreground">未配信</span>
                     )}
                   </TableCell>
+                  {!isOem && (
                   <TableCell className="pr-4 text-right">
                     <Button
                       size="sm"
@@ -112,6 +113,7 @@ export function CoursesView({ courses }: { courses: StockCourse[] }) {
                       配信設定
                     </Button>
                   </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
