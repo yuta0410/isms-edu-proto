@@ -33,9 +33,27 @@ const globalForDb = globalThis as unknown as { __ismsDb?: Db; __ismsDbChecked?: 
 
 function getDb(): Db {
   if (globalForDb.__ismsDb) return globalForDb.__ismsDb;
-  const pool = new Pool({ connectionString: appDatabaseUrl(), max: 5 });
+  // ビルド時（next build のページ情報収集）には接続情報がないことがあるため、
+  // 読み込み時には失敗させず、最初に接続するときにエラーにする。
+  let url: string | null = null;
+  let reason: unknown = null;
+  try {
+    url = appDatabaseUrl();
+  } catch (e) {
+    reason = e;
+  }
+  const pool = new Pool(url ? { connectionString: url, max: 5 } : { max: 0 });
+  if (!url) pool.connect = (() => Promise.reject(reason)) as Pool["connect"];
   globalForDb.__ismsDb = drizzle(pool, { schema });
   return globalForDb.__ismsDb;
+}
+
+/**
+ * 認証（Better Auth）用。auth スキーマはログイン前に読むため RLS の対象外で、
+ * 文脈（set_config）なしで使う。業務データ（public）には使わないこと。
+ */
+export function getAuthDb(): Db {
+  return getDb();
 }
 
 /** 接続ロールが RLS を無視できないことを1回だけ確かめる。 */

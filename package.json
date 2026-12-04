@@ -13,7 +13,8 @@
     "db:seed": "tsx scripts/db/seed.ts",
     "db:setup-app-role": "tsx scripts/db/setup-app-role.ts",
     "db:verify": "tsx scripts/db/verify.ts",
-    "db:test:rls": "tsx scripts/db/test-rls.ts"
+    "db:test:rls": "tsx scripts/db/test-rls.ts",
+    "mail:test": "tsx scripts/mail/send-test.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.29",

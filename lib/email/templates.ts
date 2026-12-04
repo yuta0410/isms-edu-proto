@@ -1,0 +1,64 @@
+/**
+ * メールの文面。件名・本文（テキスト）・本文（HTML）をまとめて返す。
+ * HTML は装飾を最小限にし、どのメールソフトでも読めるようにする。
+ */
+import type { MailMessage } from "./send";
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+function layout(paragraphs: string[], action?: { label: string; url: string }): string {
+  const body = paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.7">${esc(p)}</p>`).join("");
+  const button = action
+    ? `<p style="margin:24px 0"><a href="${esc(action.url)}" style="display:inline-block;background:#1f4371;color:#fff;text-decoration:none;padding:12px 20px;border-radius:6px">${esc(action.label)}</a></p>
+       <p style="margin:0 0 16px;font-size:12px;color:#666;word-break:break-all">ボタンが押せない場合は、次のURLをブラウザに貼り付けてください。<br>${esc(action.url)}</p>`
+    : "";
+  return `<!doctype html><html lang="ja"><body style="margin:0;padding:24px;font-family:sans-serif;color:#1a1a1a;font-size:14px">
+<div style="max-width:560px;margin:0 auto">${body}${button}
+<hr style="border:none;border-top:1px solid #ddd;margin:24px 0">
+<p style="font-size:12px;color:#666;margin:0">このメールは送信専用アドレスから送っています。返信はできません。</p></div></body></html>`;
+}
+
+const footer = "\n\n--\nこのメールは送信専用アドレスから送っています。返信はできません。";
+
+export function passwordResetMail(to: string, url: string, expiresMinutes = 60): MailMessage {
+  const lines = [
+    "パスワード再設定のご依頼を受け付けました。",
+    `次のリンクから新しいパスワードを設定してください（有効期限：${expiresMinutes}分）。`,
+    "お心当たりがない場合は、このメールを破棄してください。パスワードは変わりません。",
+  ];
+  return {
+    to,
+    subject: "【ISMS教育ツール】パスワード再設定のご案内",
+    text: `${lines.join("\n")}\n\n${url}${footer}`,
+    html: layout(lines, { label: "パスワードを再設定する", url }),
+  };
+}
+
+export function invitationMail(to: string, opts: { tenantName: string; inviterLabel: string; url: string; expiresHours: number }): MailMessage {
+  const lines = [
+    `${opts.inviterLabel} から、${opts.tenantName} の管理者として招待されました。`,
+    `次のリンクからパスワードを設定すると、管理画面を使えるようになります（有効期限：${opts.expiresHours}時間）。`,
+    "お心当たりがない場合は、このメールを破棄してください。",
+  ];
+  return {
+    to,
+    subject: `【ISMS教育ツール】${opts.tenantName} の管理者アカウントのご案内`,
+    text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
+    html: layout(lines, { label: "パスワードを設定する", url: opts.url }),
+  };
+}
+
+export function testMail(to: string, sentAt: string): MailMessage {
+  const lines = [
+    "ISMS教育ツールからのテストメールです。",
+    `送信日時：${sentAt}`,
+    "このメールが届いていれば、送信元アドレス・表示名・送信の設定は正しく動いています。",
+  ];
+  return {
+    to,
+    subject: "【ISMS教育ツール】送信テスト",
+    text: `${lines.join("\n")}${footer}`,
+    html: layout(lines),
+  };
+}
