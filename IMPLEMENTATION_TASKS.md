@@ -86,11 +86,11 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 - **完了条件**：PGlite（`npm run db:check`）と Neon の両方でマイグレーションとシード投入が通る。ER図（`db/SCHEMA.md`）を `SAAS_ARCHITECTURE_DESIGN.md` §4.4 と照合済み
 
 ### T02. RLS（行レベルの権限制御）とデータ分離テスト
-- [ ] 全テーブルに `enable row level security` と `force row level security` を設定する
-- [ ] ロール別ポリシーを作る：テナント管理者（自社のみ）、OEM管理者（担当テナントの集計値のみ。個人単位は不可）、受講者（自分の記録のみ）。ポリシーは `app.current_user_id()` / `app.current_tenant_id()` / `app.current_partner_id()` / `app.current_member_id()`（`set_config` で渡した値）で判定する
-- [ ] アプリの接続ロール `app_user` は NOBYPASSRLS・表の所有者ではないことを起動時に確認する（`lib/db/index.ts` で実装済み）
-- [ ] テナントA/Bの2つの文脈で、相互にデータが取れないことを確認する自動テストを作る（PGlite で実行）
-- [ ] RLS が未設定・ポリシーのないテーブルを検出するチェックを入れる
+- [x] 全テーブルに `enable row level security` と `force row level security` を設定する
+- [x] ロール別ポリシーを作る：テナント管理者（自社のみ）、OEM管理者（担当テナントの集計値のみ。個人単位は不可）、受講者（自分の記録のみ）。ポリシーは `app.current_user_id()` / `app.current_tenant_id()` / `app.current_partner_id()` / `app.current_member_id()`（`set_config` で渡した値）で判定する
+- [x] アプリの接続ロール `app_user` は NOBYPASSRLS・表の所有者ではないことを起動時に確認する（`lib/db/index.ts` で実装済み）
+- [x] テナントA/Bの2つの文脈で、相互にデータが取れないことを確認する自動テストを作る（PGlite で実行）
+- [x] RLS が未設定・ポリシーのないテーブルを検出するチェックを入れる
 - **完了条件**：テストで「他社の行が0件」を確認できる
 
 ### T03. 認証（管理者ログイン・アカウント発行）
@@ -399,3 +399,4 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 | 2026-12-04 | V02 | 動画の配色を T17 の確定値に変更（紺 #1f4371、完了 #1f744f／注意 #a46311／期限超過 #c22826）。図解・当社ルールは y=820 までにして字幕の帯との間をあけた。クレジット画面を3秒に。書き出し・Studio のポートは 3001 を明示 |
 | 2026-12-04 | T21 | 完了条件を確認：林さんがスマホ実機で1教材を最後まで受講し、動きと機能に問題なし。T21 完了（Phase E 完了） |
 | 2026-12-04 | T01 | 開発用DB（Neon `isms-edu-dev`・PostgreSQL 18）にマイグレーション・`app_user` のログイン設定・シードを適用（受講者101名・受講記録220件・学習ログ1400件、配信ごとの完了人数はデモと同じ）。マイグレーションは `DATABASE_URL_UNPOOLED`、アプリは `DATABASE_URL` のホストに `app_user`＋`APP_DB_PASSWORD` で接続（方式A、`lib/db/url.ts`）。`APP_DB_PASSWORD` を Vercel の Preview・Development に登録（Production は別DBのため未登録）。`npm run db:verify` を追加。T01 完了 |
+| 2026-12-04 | T02 | `db/migrations/0001_rls_policies.sql` を追加（ポリシー71件・全18表を FORCE）。`set_config` の値は `memberships`／`members` と照合した「有効な文脈」（`app.active_tenant_id()` など）でだけ使う。OEM は企業・配信・教材と共有された規定だけ見え、受講者個人の行は0件（受講状況は集計関数 `app.partner_delivery_summary()`）。`npm run db:test:rls`（PGlite）で A社・B社・閲覧のみ・OEM・受講者・なりすましの44項目が通過し、他社の行は全16表で0件。Neon 開発用DBにも適用し、設定漏れなし。T04 の注意：OEM のダッシュボードにある受講者個人の一覧は、DB 化すると表示できなくなる（集計に置き換える） |

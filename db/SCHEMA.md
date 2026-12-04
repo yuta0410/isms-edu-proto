@@ -63,7 +63,22 @@ erDiagram
 - 配信できるのは承認済みの版で、そのテナントが使える教材（標準・同じパートナーの監修・自社）だけ（トリガー）
 - `learning_events` と `audit_events` は UPDATE / DELETE 禁止、`evidence_reports` は DELETE 禁止（トリガー＋ `app_user` の権限）
 - `course_versions` / `slides` / `quizzes` の `partner_id` / `tenant_id` は親の教材から自動で入る
-- public の全表で RLS を有効化済み（ポリシーは T02 で追加。それまで `app_user` からは全拒否）
+- public の全表で RLS を有効化・FORCE 済み。ポリシーは `db/migrations/0001_rls_policies.sql`（T02）
+
+## RLS（誰に何が見えるか）
+
+`set_config` で渡された値はそのまま信じず、`memberships`（管理者の所属）・`members`（受講者）と照合した「有効な文脈」で絞る。
+
+| 文脈 | 判定する関数 | 見える行 | 書ける行 |
+| --- | --- | --- | --- |
+| テナント管理者 | `app.active_tenant_id()`（user_id × tenant_id の有効な所属） | 自社の全業務データ・自社版と監修・標準の教材 | 自社の行（`tenant_owner` / `tenant_admin`。`tenant_viewer` は読むだけ） |
+| OEM（パートナー担当） | `app.active_partner_id()`（user_id × partner_id の有効な所属） | 担当テナントの企業・配信・教材、共有を許可された社内規定。**受講者個人の行は見えない** | 企業の登録・更新、担当パートナーの教材 |
+| 受講者 | `app.active_member_id()`（member_id × tenant_id、無効化されていない人） | 自分の行・自分の受講記録・対象の配信・教材 | 自分の受講記録の更新、自分の学習ログの追記 |
+| どれでもない | — | 0行 | なし |
+
+- OEM が受講状況を見るときは集計関数 `app.partner_delivery_summary()`（配信ごとの対象・完了人数・平均点）を使う
+- 受講者の文脈（member_id）はサーバーがマジックリンクを検証してから設定する前提（T06）
+- テスト：`npm run db:test:rls`（PGlite。A社・B社・閲覧のみ・OEM・受講者・なりすましの各文脈で確認）
 
 ## シードの中身（`npm run db:seed:generate`）
 

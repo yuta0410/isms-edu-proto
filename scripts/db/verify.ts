@@ -4,8 +4,9 @@
  *   npm run db:verify
  *
  * 1. 所有者ロール（DATABASE_URL_UNPOOLED）：表ごとの件数・配信ごとの完了 / 対象
- * 2. アプリ（DATABASE_URL のホスト × app_user）：ロールの属性、set_config の受け渡し、
- *    テナントの文脈ごとに見える行数（RLS ポリシーの効き目）
+ * 2. RLS の設定漏れ（有効化・FORCE・ポリシーのない表）
+ * 3. アプリ（DATABASE_URL のホスト × app_user）：ロールの属性と、所属の確認できない文脈
+ *    （user_id なし）では行が見えないこと。所属ごとの見え方は npm run db:test:rls で確かめる
  */
 import { Client } from "pg";
 
@@ -37,6 +38,13 @@ async function main() {
      group by 1, 2, d.distributed_at order by 1, d.distributed_at`);
   console.log("■ 配信ごとの完了 / 対象");
   for (const r of dist.rows) console.log(`  ${r.tenant.padEnd(10)} ${r.title.padEnd(20)} ${r.done}/${r.total}`);
+  const loose = await owner.query<{ relname: string }>(`
+    select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+       and (not c.relrowsecurity or not c.relforcerowsecurity
+            or not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname))`);
+  console.log("■ RLS の設定漏れ（有効化・FORCE・ポリシー）");
+  console.log(loose.rows.length ? `  あり：${loose.rows.map((r) => r.relname).join(", ")}` : "  なし");
   const tenants = (await owner.query<{ id: string; slug: string; partner_id: string }>(
     "select id, slug, partner_id from tenants order by slug")).rows;
   await owner.end();
@@ -48,7 +56,7 @@ async function main() {
   const role = (await app.query(
     "select current_user, rolsuper, rolbypassrls from pg_roles where rolname = current_user")).rows[0];
   console.log(`  ロール ${role.current_user} / SUPERUSER=${role.rolsuper} / BYPASSRLS=${role.rolbypassrls}`);
-  const ok = role.current_user === "app_user" && !role.rolsuper && !role.rolbypassrls;
+  const ok = role.current_user === "app_user" && !role.rolsuper && !role.rolbypassrls && loose.rows.length === 0;
 
   for (const t of [{ slug: "(文脈なし)", id: "", partner_id: "" }, ...tenants]) {
     await app.query("begin");

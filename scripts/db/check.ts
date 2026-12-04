@@ -134,7 +134,7 @@ async function main() {
   if (ctx.rows[0].tenant === tenantA && ctx.rows[0].user_id === null)
     ok("set_config で渡した値を app.current_*() で読める（空文字は NULL）");
   else ng("app.current_*() の値が不正", JSON.stringify(ctx.rows[0]));
-  if (leaked === 0) ok("ポリシー未定義のため、app_user からは public の全表が 0 行");
+  if (leaked === 0) ok("所属の確認できない文脈（user_id なし）では、app_user から public の全表が 0 行");
   else ng(`app_user から ${leaked} 行読めた`);
   const ctxAfter = await client.query<{ tenant: string | null }>("select app.current_tenant_id() as tenant");
   if (ctxAfter.rows[0].tenant === null) ok("文脈はトランザクション終了で消える");

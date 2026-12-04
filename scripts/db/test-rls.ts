@@ -1,0 +1,239 @@
+/**
+ * RLS（行レベルの権限制御）とデータ分離の自動テスト。組み込みの Postgres（PGlite）で動く。
+ *
+ *   npm run db:test:rls
+ *
+ * マイグレーションとシードを入れた DB に、テスト用の管理者（A社・B社・閲覧のみ・OEM）を
+ * 追加し、app_user ＋ set_config の文脈ごとに「見える行・書ける行」を確かめる。
+ * 1つでも失敗すると終了コード 1。
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+
+const root = process.cwd();
+let failures = 0;
+const ok = (label: string) => console.log(`  ✔ ${label}`);
+function ng(label: string, detail?: unknown) {
+  failures++;
+  console.log(`  ✘ ${label}${detail !== undefined ? `\n      ${String(detail)}` : ""}`);
+}
+function expectEq(label: string, actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) === JSON.stringify(expected)) ok(`${label}（${JSON.stringify(actual)}）`);
+  else ng(label, `期待 ${JSON.stringify(expected)} / 実際 ${JSON.stringify(actual)}`);
+}
+
+/** public の表（tenant_id を持つもの） */
+const TENANT_TABLES = [
+  "memberships", "members", "groups", "group_members", "courses", "course_versions", "slides",
+  "quizzes", "policies", "policy_rules", "deliveries", "delivery_targets", "enrollments",
+  "learning_events", "evidence_reports", "audit_events",
+];
+
+type Ctx = { userId?: string; partnerId?: string; tenantId?: string; memberId?: string };
+
+async function main() {
+  const db = new PGlite();
+  await migrate(drizzle(db), { migrationsFolder: join(root, "db", "migrations") });
+  await db.exec(readFileSync(join(root, "db", "seed.sql"), "utf8"));
+
+  const one = async <T = string>(sql: string, params: unknown[] = []) =>
+    (await db.query<{ v: T }>(sql, params)).rows[0]?.v as T;
+  const partner = await one("select id v from partners where slug = 'demo'");
+  const tenantA = await one("select id v from tenants where slug = 'smart-flow'");
+  const tenantB = await one("select id v from tenants where slug = 'chiyoda'");
+
+  // --- テスト用の管理者（所有者ロールで作る）
+  const users = {
+    adminA: "00000000-0000-4000-8000-00000000000a",
+    adminB: "00000000-0000-4000-8000-00000000000b",
+    viewerA: "00000000-0000-4000-8000-00000000000c",
+    oem: "00000000-0000-4000-8000-00000000000d",
+    stranger: "00000000-0000-4000-8000-00000000000e",
+  };
+  for (const [name, id] of Object.entries(users)) {
+    await db.query("insert into auth.users (id, name, email) values ($1, $2, $3)", [id, name, `${name}@test.example`]);
+  }
+  const mem = (user: string, scope: string, p: string | null, t: string | null, role: string) =>
+    db.query(
+      "insert into memberships (user_id, scope_type, partner_id, tenant_id, role, status) values ($1, $2, $3, $4, $5, 'active')",
+      [user, scope, p, t, role],
+    );
+  await mem(users.adminA, "tenant", partner, tenantA, "tenant_admin");
+  await mem(users.adminB, "tenant", partner, tenantB, "tenant_admin");
+  await mem(users.viewerA, "tenant", partner, tenantA, "tenant_viewer");
+  await mem(users.oem, "partner", partner, null, "partner_consultant");
+  // A社の規定を1件だけ OEM に共有する
+  await db.query(
+    "update policies set shared_with_partner = true where id = (select id from policies where tenant_id = $1 limit 1)",
+    [tenantA]);
+
+  // 受講者：A社で受講記録が2件以上ある人と、B社の受講記録
+  const learnerA = await one(`select member_id v from enrollments where tenant_id = $1
+                               group by member_id having count(*) >= 2 limit 1`, [tenantA]);
+  const otherEnrollmentA = await one(
+    "select id v from enrollments where tenant_id = $1 and member_id <> $2 limit 1", [tenantA, learnerA]);
+  const ownEnrollmentA = await one("select id v from enrollments where member_id = $1 limit 1", [learnerA]);
+
+  const totalDeliveries = Number(await one("select count(*)::int v from deliveries"));
+
+  // 所有者から見た正解
+  const truth = async (table: string, tenant: string) =>
+    Number(await one(`select count(*)::int v from ${table} where tenant_id = $1`, [tenant]));
+
+  /** 文脈を付けて app_user で実行し、最後に必ず rollback する */
+  async function as<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
+    await db.exec("begin; set local role app_user;");
+    try {
+      await db.query(
+        `select set_config('app.user_id', $1, true), set_config('app.partner_id', $2, true),
+                set_config('app.tenant_id', $3, true), set_config('app.member_id', $4, true)`,
+        [ctx.userId ?? "", ctx.partnerId ?? "", ctx.tenantId ?? "", ctx.memberId ?? ""]);
+      return await fn();
+    } finally {
+      await db.exec("rollback");
+    }
+  }
+  const count = async (sql: string, params: unknown[] = []) => Number(await one(`select count(*)::int v from (${sql}) x`, params));
+  /** 例外になれば true（RLS の WITH CHECK 違反など） */
+  async function rejects(sql: string, params: unknown[] = []) {
+    try {
+      await db.exec("savepoint s");
+      await db.query(sql, params);
+      await db.exec("release savepoint s");
+      return false;
+    } catch {
+      await db.exec("rollback to savepoint s");
+      return true;
+    }
+  }
+  const affected = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).affectedRows ?? 0;
+
+  // ---------------------------------------------------------------------------
+  console.log("■ 構造：RLS の有効化・FORCE・ポリシーのない表");
+  const loose = await db.query<{ relname: string; enabled: boolean; forced: boolean; policies: number }>(`
+    select c.relname, c.relrowsecurity enabled, c.relforcerowsecurity forced,
+           (select count(*)::int from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) policies
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public' and c.relkind = 'r'
+       and (not c.relrowsecurity or not c.relforcerowsecurity
+            or not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname))`);
+  if (loose.rows.length === 0) ok("public の全表で RLS が有効・FORCE 済み・ポリシーあり");
+  else ng("RLS の設定漏れ", loose.rows.map((r) => `${r.relname}(enabled=${r.enabled}, force=${r.forced}, policies=${r.policies})`).join(", "));
+
+  // ---------------------------------------------------------------------------
+  for (const [label, user, mine, other] of [
+    ["A社の管理者", users.adminA, tenantA, tenantB],
+    ["B社の管理者", users.adminB, tenantB, tenantA],
+  ] as const) {
+    console.log(`■ ${label}：他社の行が0件、自社の行は全件`);
+    await as({ userId: user, partnerId: partner, tenantId: mine }, async () => {
+      const leaks: string[] = [];
+      const short: string[] = [];
+      for (const t of TENANT_TABLES) {
+        const seenOther = await count(`select 1 from ${t} where tenant_id = $1`, [other]);
+        if (seenOther > 0) leaks.push(`${t}:${seenOther}`);
+      }
+      for (const t of ["members", "groups", "group_members", "deliveries", "delivery_targets", "enrollments", "learning_events", "policies", "policy_rules"]) {
+        const seen = await count(`select 1 from ${t} where tenant_id = $1`, [mine]);
+        short.push(`${t}:${seen}`);
+      }
+      if (leaks.length === 0) ok(`他社の行は全表で0件（${TENANT_TABLES.length}表）`);
+      else ng("他社の行が見えた", leaks.join(", "));
+      console.log(`    自社で見える件数 ${short.join(" ")}`);
+    });
+  }
+  // 自社の件数が所有者から見た件数と一致するか（見落としがないか）
+  for (const t of ["members", "enrollments", "learning_events", "deliveries"]) {
+    const expected = await truth(t, tenantA);
+    const seen = await as({ userId: users.adminA, partnerId: partner, tenantId: tenantA },
+      () => count(`select 1 from ${t}`));
+    expectEq(`A社の管理者が見る ${t} の件数 ＝ A社の全件`, seen, expected);
+  }
+
+  console.log("■ 文脈のなりすまし");
+  expectEq("A社の管理者が tenant_id に B社を入れる → B社の受講者は0件",
+    await as({ userId: users.adminA, partnerId: partner, tenantId: tenantB }, () => count("select 1 from members")), 0);
+  expectEq("所属のないユーザーが A社を指定 → 0件",
+    await as({ userId: users.stranger, partnerId: partner, tenantId: tenantA }, () => count("select 1 from members")), 0);
+  expectEq("user_id なしで A社を指定 → 0件",
+    await as({ tenantId: tenantA }, () => count("select 1 from members")), 0);
+  expectEq("A社の管理者が partner_id だけ指定（OEM のふり）→ 企業は0件",
+    await as({ userId: users.adminA, partnerId: partner }, () => count("select 1 from tenants")), 0);
+  expectEq("受講者IDに B社を指定し tenant_id は A社 → 受講者は0件",
+    await as({ memberId: await one("select id v from members where tenant_id = $1 limit 1", [tenantB]), tenantId: tenantA },
+      () => count("select 1 from members")), 0);
+
+  console.log("■ 書き込み");
+  await as({ userId: users.adminA, partnerId: partner, tenantId: tenantA }, async () => {
+    expectEq("A社の管理者が B社に受講者を追加 → 拒否",
+      await rejects("insert into members (partner_id, tenant_id, name) values ($1, $2, 'x')", [partner, tenantB]), true);
+    expectEq("A社の管理者が B社の受講者を更新 → 0行",
+      await affected("update members set name = 'x' where tenant_id = $1", [tenantB]), 0);
+    expectEq("A社の管理者が B社の受講記録を削除 → 0行",
+      await affected("delete from enrollments where tenant_id = $1", [tenantB]), 0);
+    expectEq("A社の管理者が自社に受講者を追加 → 成功",
+      await rejects("insert into members (partner_id, tenant_id, name) values ($1, $2, 'テスト')", [partner, tenantA]), false);
+    expectEq("A社の管理者が B社の管理者を作る → 拒否",
+      await rejects(`insert into memberships (user_id, scope_type, partner_id, tenant_id, role, status)
+                     values ($1, 'tenant', $2, $3, 'tenant_admin', 'active')`, [users.stranger, partner, tenantB]), true);
+    expectEq("A社の管理者が標準教材を書き換える → 0行",
+      await affected("update courses set title = 'x' where scope = 'standard'"), 0);
+  });
+  await as({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, async () => {
+    expectEq("閲覧のみ（tenant_viewer）は自社の受講者を読める",
+      (await count("select 1 from members")) > 0, true);
+    expectEq("閲覧のみ（tenant_viewer）が受講者を追加 → 拒否",
+      await rejects("insert into members (partner_id, tenant_id, name) values ($1, $2, 'x')", [partner, tenantA]), true);
+    expectEq("閲覧のみ（tenant_viewer）が受講者を更新 → 0行",
+      await affected("update members set name = 'x'"), 0);
+  });
+
+  console.log("■ OEM（パートナー担当）：企業・配信・教材は見えるが、個人の行は0件");
+  await as({ userId: users.oem, partnerId: partner }, async () => {
+    expectEq("企業", await count("select 1 from tenants"), 3);
+    expectEq("配信", await count("select 1 from deliveries"), totalDeliveries);
+    for (const t of ["members", "group_members", "enrollments", "learning_events", "evidence_reports"]) {
+      expectEq(`${t}（個人の行）`, await count(`select 1 from ${t}`), 0);
+    }
+    expectEq("社内規定は共有を許可された1件だけ", await count("select 1 from policies"), 1);
+    const summary = await db.query<{ target_count: number; completed_count: number }>(
+      "select target_count, completed_count from app.partner_delivery_summary()");
+    expectEq("集計関数で配信ごとの人数を得られる（配信数）", summary.rows.length, 8);
+    expectEq("集計の合計（対象人数）", summary.rows.reduce((a, r) => a + r.target_count, 0), 220);
+    expectEq("OEM がテナントの受講者を追加 → 拒否",
+      await rejects("insert into members (partner_id, tenant_id, name) values ($1, $2, 'x')", [partner, tenantA]), true);
+  });
+  expectEq("所属のないユーザーは集計関数でも0件",
+    await as({ userId: users.stranger, partnerId: partner }, () => count("select * from app.partner_delivery_summary()")), 0);
+
+  console.log("■ 受講者本人");
+  const ownCount = Number(await one("select count(*)::int v from enrollments where member_id = $1", [learnerA]));
+  await as({ memberId: learnerA, tenantId: tenantA }, async () => {
+    expectEq("見える受講者は自分だけ", await count("select 1 from members"), 1);
+    expectEq("見える受講記録は自分の分だけ", await count("select 1 from enrollments"), ownCount);
+    expectEq("見える配信は自分が対象のものだけ", await count("select 1 from deliveries"), ownCount);
+    expectEq("他社の行は0件", await count("select 1 from members where tenant_id = $1", [tenantB]), 0);
+    expectEq("教材（標準）は読める", (await count("select 1 from slides")) > 0, true);
+    expectEq("自分の学習ログを追記 → 成功",
+      await rejects(`insert into learning_events (partner_id, tenant_id, enrollment_id, event_type, slide_index, duration_sec)
+                     values ($1, $2, $3, 'slide_view', 1, 30)`, [partner, tenantA, ownEnrollmentA]), false);
+    expectEq("他人の受講記録に学習ログを追記 → 拒否",
+      await rejects(`insert into learning_events (partner_id, tenant_id, enrollment_id, event_type)
+                     values ($1, $2, $3, 'slide_view')`, [partner, tenantA, otherEnrollmentA]), true);
+    expectEq("他人の受講記録を更新 → 0行",
+      await affected("update enrollments set last_slide_index = 1 where id = $1", [otherEnrollmentA]), 0);
+  });
+
+  await db.close();
+  console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

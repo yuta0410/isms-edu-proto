@@ -39,7 +39,7 @@ npm run db:verify             # 件数と、app_user で見える行（RLS の�
 1. `db/migrations/NNNN_名前.sql` を追加し、`db/migrations/meta/_journal.json` に1件追加する（`when` は前の値より大きくする）
    - 文の区切りには `--> statement-breakpoint` を入れる（PGlite と Neon で1文ずつ実行するため）
 2. `lib/db/schema.ts` の列を合わせる
-3. `npm run db:check`（PGlite で適用・シード投入・Drizzle との一致・拒否すべき操作を検証）
+3. `npm run db:check`（PGlite で適用・シード投入・Drizzle との一致・拒否すべき操作を検証）と `npm run db:test:rls`（RLS とデータ分離のテスト）
 4. 本番・検証の Neon への適用（`npm run db:migrate`）は、確認を取ってから行う
 
 `drizzle-kit generate`（スキーマからの自動生成）は使わない。RLS・トリガー・複合外部キーを手書き SQL で管理しているため。`npx drizzle-kit studio` で中身を見るのは可。
