@@ -146,11 +146,11 @@ export async function generateDeck(
         : parsed === null
           ? ["JSON として読み取れませんでした"]
           : (() => {
-              const v = validateDeck(parsed, input.keyword);
+              const v = validateDeck(parsed, input.keyword, Boolean(input.instruction?.trim()));
               return v.ok ? null : v.problems;
             })();
     if (!problems) {
-      const v = validateDeck(parsed, input.keyword);
+      const v = validateDeck(parsed, input.keyword, Boolean(input.instruction?.trim()));
       if (v.ok) return { status: "succeeded", deck: v.deck, model, attempts: attempt, inputTokens, outputTokens, error: null };
     }
     lastProblem = (problems ?? []).join(" / ");

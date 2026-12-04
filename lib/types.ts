@@ -3,6 +3,8 @@
 
 /** スライドの見せ方。bullets＝箇条書き / flow＝手順の流れ / compare＝「ラベル：内容」の対比 */
 export type SlideLayout = "bullets" | "flow" | "compare";
+/** 教材の構成の中での役割（T10。順番と枚数は lib/deck-rules.ts） */
+export type SlideSection = "intro" | "incident" | "risk" | "rule" | "company_rule" | "summary";
 
 export interface Slide {
   title: string;
@@ -14,6 +16,8 @@ export interface Slide {
   visual?: string;
   /** 画面で強調する語 */
   emphasis?: string[];
+  /** 構成の中での役割（AI 生成。T10）。デモのデータにはない */
+  section?: SlideSection;
   /** 根拠にした公開資料の名称（AI 生成。T09。画面への表示は T12） */
   sources?: string[];
 }

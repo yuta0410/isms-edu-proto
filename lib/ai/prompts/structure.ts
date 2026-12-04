@@ -1,25 +1,34 @@
-/** 構成テンプレート：スライドの流れと分量、クイズの作り方（T10 で構成を固定・強化する） */
+/** 構成テンプレート：スライドの流れと分量、クイズの作り方（T10。値は lib/deck-rules.ts と共通） */
+import { SECTIONS, TEXT_LIMITS } from "@/lib/deck-rules";
+
 import { DECK_LIMITS } from "../schema";
 
-const L = DECK_LIMITS;
+const L = TEXT_LIMITS;
+const range = (min: number, max: number) => (min === max ? `${min}枚` : `${min}〜${max}枚`);
 
-export const STRUCTURE_RULES = `# 構成
-スライドは ${L.slides.min}〜${Math.min(L.slides.max, 8)} 枚。次の流れを基本にする。
-1. 導入：このテーマがなぜ自分の業務に関係するか
-2. 起こりうる事例：社員の行動がきっかけで起きる典型的なインシデント（一般化した事例）
-3. リスク：何が起き、会社・取引先・本人にどんな影響があるか
-4. 守るべきルール：具体的な行動（「〜する」「〜しない」）
-5. 自社のルール：管理者からの追加指示があれば、それを独立したスライドにして強調する
-6. まとめ：明日から気をつける3点
+export const STRUCTURE_RULES = `# 構成（必ずこの順番。各スライドの section に役割を入れる）
+スライドは合計 ${L.slides.min}〜${L.slides.max} 枚（10枚前後が目安）。
+${SECTIONS.map((s, i) => `${i + 1}. ${s.key}（${s.label}）：${range(s.min, s.max)}`).join("\n")}
 
-# 分量
-- title は30字以内
-- bullets は ${L.bullets.min}〜3 個、1つ40字以内を目安（最大 ${L.bulletChars} 字）
-- narration（読み上げ原稿）は1枚あたり 150〜300 字。スライドの要点を話し言葉で補う
-- estimated_minutes は、スライドとクイズを合わせた受講時間の目安（分）
+各部の中身：
+- intro：このテーマが、なぜ受講者の毎日の業務に関係するか
+- incident：社員の行動がきっかけで起きた典型的なインシデント（実在の社名は出さず「ある会社では」と一般化）。何をして、何が起きたか
+- risk：情報・会社・取引先・本人にどんな影響があるか
+- rule：IPA などの公的なガイドラインに沿った、誰にでも当てはまる具体的な行動（「〜する」「〜しない」）
+- company_rule：管理者の追加指示（<admin_instruction>）があるときだけ作る。指示の内容をそのまま守るべきルールとして示し、一般ルールより優先することを伝える。
+  追加指示がないときは company_rule のスライドを作らない（自社のルールを作り出さない）
+- summary：明日から気をつけることを3つ
+
+# 文字量（必ず守る。超えると作り直しになる）
+- title：${L.titleChars} 字以内
+- bullets（要点）：${L.bullets.min}〜${L.bullets.max} 個、1つ ${L.bulletChars} 字以内。体言止めか短い文で、説明はナレーションに回す
+- emphasis：要点の中で特に強調する語を 0〜3 個（要点の文字列にそのまま含まれる語）
+- layout：普通は bullets。手順を示すときは flow（要点を順番に並べる）、悪い例と良い例を比べるときは compare（要点を「〜しない：〜する」の形にする）
+- narration（読み上げ原稿）：1枚 ${L.narration.target[0]}〜${L.narration.target[1]} 字。スライドの要点を、話し言葉で具体例を添えて補う
+- estimated_minutes：スライドとクイズを合わせた受講時間の目安（分）
 
 # クイズ
-- ${L.quiz.min}〜5 問。知識の暗記ではなく「この場面でどうする？」という場面設定の問題を中心にする
+- ${DECK_LIMITS.quiz.min}〜5 問。知識の暗記ではなく「この場面でどうする？」という場面設定の問題を中心にする
 - 選択肢は4つ。誤答も「ありがちだが誤り」なものにし、明らかに不自然な選択肢は避ける
 - 正解の位置（answer_index）は問題ごとにばらつかせる
 - explanation では、正解の理由と、誤答がなぜ誤りかを短く説明する`;

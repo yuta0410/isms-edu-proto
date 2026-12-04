@@ -3,15 +3,14 @@
  * API の構造化出力でスキーマに沿った JSON を受け取り、件数などスキーマで表せない条件はここで確かめる。
  * 合わなければ理由を添えて再試行する（lib/ai/generate.ts）。
  */
-import type { SlideDeck } from "@/lib/types";
+import { charCount, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
+import type { SlideDeck, SlideLayout, SlideSection } from "@/lib/types";
+
+const LAYOUTS: SlideLayout[] = ["bullets", "flow", "compare"];
 
 export const DECK_LIMITS = {
-  slides: { min: 4, max: 12 },
-  bullets: { min: 1, max: 4 },
   quiz: { min: 3, max: 10 },
   options: { min: 3, max: 5 },
-  titleChars: 60,
-  bulletChars: 80,
 };
 
 export const DECK_JSON_SCHEMA = {
@@ -27,9 +26,12 @@ export const DECK_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["title", "bullets", "narration", "sources"],
+        required: ["section", "layout", "title", "bullets", "emphasis", "narration", "sources"],
         properties: {
+          section: { type: "string", enum: SECTIONS.map((x) => x.key), description: "構成の中での役割" },
+          layout: { type: "string", enum: LAYOUTS, description: "見せ方：bullets 箇条書き / flow 手順 / compare 対比（「〜しない：〜する」の形）" },
           title: { type: "string" },
+          emphasis: { type: "array", items: { type: "string" }, description: "要点の中で強調する語（要点の文字列にそのまま含まれる語。0〜3個）" },
           bullets: { type: "array", items: { type: "string" } },
           narration: { type: "string", description: "講師の読み上げ原稿" },
           sources: { type: "array", items: { type: "string" }, description: "根拠にした公開資料の名称（なければ空）" },
@@ -55,7 +57,7 @@ export const DECK_JSON_SCHEMA = {
 
 type Raw = {
   title?: unknown; description?: unknown; estimated_minutes?: unknown;
-  slides?: { title?: unknown; bullets?: unknown; narration?: unknown; sources?: unknown }[];
+  slides?: { section?: unknown; layout?: unknown; title?: unknown; bullets?: unknown; emphasis?: unknown; narration?: unknown; sources?: unknown }[];
   quiz?: { question?: unknown; options?: unknown; answer_index?: unknown; explanation?: unknown }[];
 };
 
@@ -63,7 +65,7 @@ const str = (v: unknown): v is string => typeof v === "string" && v.trim().lengt
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
 
 /** 形式と分量を確かめる。問題があれば日本語の理由の一覧を返す（再試行のときモデルに伝える） */
-export function validateDeck(raw: unknown, keyword: string): { ok: true; deck: SlideDeck } | { ok: false; problems: string[] } {
+export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: boolean): { ok: true; deck: SlideDeck } | { ok: false; problems: string[] } {
   const p: string[] = [];
   const r = (raw ?? {}) as Raw;
   const L = DECK_LIMITS;
@@ -72,17 +74,18 @@ export function validateDeck(raw: unknown, keyword: string): { ok: true; deck: S
   const minutes = Number.isInteger(r.estimated_minutes) ? (r.estimated_minutes as number) : NaN;
   if (!(minutes >= 1 && minutes <= 60)) p.push("estimated_minutes は 1〜60 の整数にしてください");
   const slides = Array.isArray(r.slides) ? r.slides : [];
-  if (slides.length < L.slides.min || slides.length > L.slides.max) {
-    p.push(`スライドは ${L.slides.min}〜${L.slides.max} 枚にしてください（今は ${slides.length} 枚）`);
+  const keys = SECTIONS.map((x) => x.key) as string[];
+  if (slides.every((x) => typeof x.section === "string" && keys.includes(x.section))) {
+    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), hasCompanyRule));
+  } else {
+    p.push("各スライドの section を指定してください");
   }
   slides.forEach((s, i) => {
-    if (!str(s.title) || s.title.length > L.titleChars) p.push(`スライド${i + 1}：title は ${L.titleChars} 字以内で必須です`);
-    if (!strs(s.bullets) || s.bullets.length < L.bullets.min || s.bullets.length > L.bullets.max) {
-      p.push(`スライド${i + 1}：bullets は ${L.bullets.min}〜${L.bullets.max} 個にしてください`);
-    } else if (s.bullets.some((b) => b.length > L.bulletChars)) {
-      p.push(`スライド${i + 1}：bullets は1つ ${L.bulletChars} 字以内にしてください`);
+    if (!str(s.title) || !strs(s.bullets) || !str(s.narration)) {
+      p.push(`スライド${i + 1}：title・bullets・narration は必須です`);
+      return;
     }
-    if (!str(s.narration)) p.push(`スライド${i + 1}：narration が空です`);
+    for (const x of slideTextProblems({ title: s.title, bullets: s.bullets, narration: s.narration })) p.push(`スライド${i + 1}：${x}`);
     if (!Array.isArray(s.sources) || !s.sources.every((x) => typeof x === "string")) p.push(`スライド${i + 1}：sources は文字列の配列にしてください`);
   });
   const quiz = Array.isArray(r.quiz) ? r.quiz : [];
@@ -104,12 +107,24 @@ export function validateDeck(raw: unknown, keyword: string): { ok: true; deck: S
       title: (r.title as string).trim(),
       description: (r.description as string).trim(),
       estimated_minutes: minutes,
-      slides: slides.map((s) => ({
+      slides: slides.map((s) => {
+        const bullets = (s.bullets as string[]).map((b) => b.trim());
+        // 強調語は、要点に実際に含まれるものだけ残す
+        const emphasis = (Array.isArray(s.emphasis) ? s.emphasis : [])
+          .filter((w): w is string => typeof w === "string" && charCount(w.trim()) >= 2)
+          .map((w) => w.trim())
+          .filter((w) => bullets.some((b) => b.includes(w)))
+          .slice(0, 3);
+        return {
+        section: s.section as SlideSection,
+        layout: LAYOUTS.includes(s.layout as SlideLayout) ? (s.layout as SlideLayout) : "bullets",
         title: (s.title as string).trim(),
-        bullets: (s.bullets as string[]).map((b) => b.trim()),
+        bullets,
+        ...(emphasis.length > 0 ? { emphasis } : {}),
         narration: (s.narration as string).trim(),
         sources: (s.sources as string[]).map((x) => x.trim()).filter(Boolean),
-      })),
+        };
+      }),
       quiz: quiz.map((q) => ({
         question: (q.question as string).trim(),
         options: (q.options as string[]).map((o) => o.trim()),

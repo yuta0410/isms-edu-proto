@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { DistributionModal } from "@/components/distribution-modal";
+import { SlideBody } from "@/components/slide-body";
 import { COURSES } from "@/constants/courses";
 import {
   POLICY_PROFILES,
@@ -33,6 +34,7 @@ import {
   getSlideHighlight,
   getTenantPolicy,
 } from "@/constants/local-rules";
+import { charCount, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -571,7 +573,7 @@ export default function GeneratePage() {
             </div>
 
             {/* Slide canvas (dark) */}
-            <div className="aspect-video w-full rounded-md bg-slate-900 p-6 text-slate-100 shadow-lg ring-1 ring-black/20">
+            <div className="min-h-[22rem] w-full rounded-md bg-slate-900 p-6 text-slate-100 shadow-lg ring-1 ring-black/20">
               <div className="flex h-full flex-col">
                 <div className="mb-1 text-xs font-medium tracking-wider text-primary-bright/80 uppercase">
                   {deck.keyword} · ISMS 教育
@@ -579,14 +581,8 @@ export default function GeneratePage() {
                 <h2 className="mb-4 font-heading text-2xl font-bold leading-tight">
                   {slide.title || "（タイトル未入力）"}
                 </h2>
-                <ul className="flex flex-col gap-4">
-                  {slide.bullets.map((b, i) => (
-                    <li key={i} className="flex items-start gap-2 text-[0.95rem]">
-                      <span className="mt-2 size-1.5 shrink-0 rounded-full bg-primary-bright" />
-                      <span className="text-slate-200">{b}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* 受講画面と同じ描き分け（箇条書き・手順・対比、強調語） */}
+                <SlideBody slide={slide} />
 
                 {/* 一般論(IPA) × 自社規定 のハイブリッド適用ハイライト */}
                 {(() => {
@@ -681,13 +677,25 @@ export default function GeneratePage() {
               {/* Slide editor */}
               <TabsContent value="slide" className="mt-4 flex flex-col gap-4">
                 <p className="text-xs text-muted-foreground">
-                  現在表示中のスライド（{current + 1}枚目）を編集します。
-                  入力すると左のプレビューに即時反映されます。
+                  現在表示中のスライド（{current + 1}枚目
+                  {slide.section ? `・${SECTION_LABEL[slide.section]}` : ""}
+                  ）を編集します。入力すると左のプレビューに即時反映されます。
                 </p>
+                {(() => {
+                  const problems = slideTextProblems(slide);
+                  return problems.length > 0 ? (
+                    <ul role="status" className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-xs text-warning">
+                      {problems.map((x) => (
+                        <li key={x}>・{x}</li>
+                      ))}
+                    </ul>
+                  ) : null;
+                })()}
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
-                    タイトル
+                  <label className="mb-2 flex justify-between text-xs font-medium text-muted-foreground">
+                    <span>タイトル</span>
+                    <CharCounter value={slide.title} max={TEXT_LIMITS.titleChars} />
                   </label>
                   <Input
                     value={slide.title}
@@ -697,7 +705,7 @@ export default function GeneratePage() {
 
                 <div>
                   <label className="mb-2 block text-xs font-medium text-muted-foreground">
-                    箇条書き
+                    箇条書き（{TEXT_LIMITS.bullets.max}個まで・1つ{TEXT_LIMITS.bulletChars}字以内）
                   </label>
                   <div className="flex flex-col gap-2">
                     {slide.bullets.map((b, i) => (
@@ -709,14 +717,16 @@ export default function GeneratePage() {
                           value={b}
                           onChange={(e) => updateBullet(i, e.target.value)}
                         />
+                        <CharCounter value={b} max={TEXT_LIMITS.bulletChars} />
                       </div>
                     ))}
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-medium text-muted-foreground">
-                    講師ナレーション
+                  <label className="mb-2 flex justify-between text-xs font-medium text-muted-foreground">
+                    <span>講師ナレーション（{TEXT_LIMITS.narration.target[0]}〜{TEXT_LIMITS.narration.target[1]}字が目安）</span>
+                    <span className="tabular-nums">{charCount(slide.narration)}字</span>
                   </label>
                   <Textarea
                     rows={5}
@@ -842,5 +852,15 @@ export default function GeneratePage() {
         courseTitle={deck?.keyword ?? ""}
       />
     </div>
+  );
+}
+
+/** 文字数と上限。超えたら警告色 */
+function CharCounter({ value, max }: { value: string; max: number }) {
+  const n = charCount(value);
+  return (
+    <span className={`shrink-0 text-xs tabular-nums ${n > max ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+      {n}/{max}
+    </span>
   );
 }
