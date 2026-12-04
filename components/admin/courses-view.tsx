@@ -16,12 +16,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DistributionModal } from "@/components/distribution-modal";
 import type { StockCourse } from "@/constants/course-stock";
-import { tenantName } from "@/constants/tenants";
 import { useWorkspace } from "@/lib/workspace";
 
 /** 教材ライブラリの表示。データは app/admin/courses/page.tsx が DAL（RLS つき）から渡す */
 export function CoursesView({ courses }: { courses: StockCourse[] }) {
-  const { isOem, tenantId } = useWorkspace();
+  const { isOem, tenantId, tenantName } = useWorkspace();
   const [distCourse, setDistCourse] = useState<StockCourse | null>(null);
 
   function policyLabel(c: StockCourse): string {

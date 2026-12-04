@@ -22,12 +22,21 @@ import { authClient } from "@/lib/auth-client";
  */
 export type WorkspaceMode = "tenant" | "oem";
 
-/** tenantId は会社の slug（例：smart-flow）。画面のデモデータ（constants）と同じキー */
-export type Session = { mode: "oem" } | { mode: "tenant"; tenantId: string };
+/**
+ * tenantId は会社の slug（例：smart-flow）。tenants は見てよい会社の一覧（DB・RLS つき）。
+ * 会社名などは DB の値を使う（運営スクリプトで追加した会社は constants にないため）。
+ */
+export type Session = ({ mode: "oem" } | { mode: "tenant"; tenantId: string }) & {
+  tenants: TenantProfile[];
+};
 
 // --- context ---
 interface WorkspaceBase {
   partner: typeof PARTNER;
+  /** 見てよい会社（OEM は担当の会社すべて、会社の管理者は自社だけ） */
+  tenants: TenantProfile[];
+  /** 会社の slug → 表示名 */
+  tenantName: (slug: string) => string;
 }
 
 export type Workspace = WorkspaceBase &
@@ -47,24 +56,19 @@ interface SessionContextValue {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 function toWorkspace(session: Session): Workspace | null {
-  if (session.mode === "oem") {
-    return {
-      mode: "oem",
-      isOem: true,
-      tenantId: null,
-      tenant: null,
-      partner: PARTNER,
-    };
-  }
-  const tenant = getTenantProfile(session.tenantId);
-  if (!tenant) return null;
-  return {
-    mode: "tenant",
-    isOem: false,
-    tenantId: tenant.id,
-    tenant,
+  const tenants = session.tenants;
+  const base = {
     partner: PARTNER,
+    tenants,
+    tenantName: (slug: string) =>
+      tenants.find((t) => t.id === slug)?.name ?? getTenantProfile(slug)?.name ?? slug,
   };
+  if (session.mode === "oem") {
+    return { ...base, mode: "oem", isOem: true, tenantId: null, tenant: null };
+  }
+  const tenant = tenants.find((t) => t.id === session.tenantId);
+  if (!tenant) return null;
+  return { ...base, mode: "tenant", isOem: false, tenantId: tenant.id, tenant };
 }
 
 export function WorkspaceProvider({

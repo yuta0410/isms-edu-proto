@@ -17,6 +17,7 @@ import { formatJst, type DalContext } from "./context";
 export interface DeliverySummary {
   delivery_id: string;
   corp: string; // 会社の slug
+  corp_name: string;
   course_id: string; // 教材の slug
   title: string;
   due_on: string;
@@ -56,6 +57,7 @@ export async function listDeliverySummaries(ctx: DalContext): Promise<DeliverySu
       .select({
         delivery_id: deliveries.id,
         corp: tenants.slug,
+        corp_name: tenants.displayName,
         course_id: courses.slug,
       })
       .from(deliveries)
@@ -95,6 +97,7 @@ export async function listDeliverySummaries(ctx: DalContext): Promise<DeliverySu
         {
           delivery_id: r.delivery_id,
           corp: m.corp,
+          corp_name: m.corp_name,
           course_id: m.course_id,
           title: r.title,
           due_on: r.due_on,

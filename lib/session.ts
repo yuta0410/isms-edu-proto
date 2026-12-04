@@ -7,13 +7,14 @@
  */
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { cache } from "react";
 import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
 import { withDbContext } from "@/lib/db";
 import { memberships, tenants, type MembershipRole } from "@/lib/db/schema";
+import type { TenantProfile } from "@/constants/tenants";
 import type { Session } from "@/lib/workspace";
 
 export interface AdminContext {
@@ -51,16 +52,27 @@ export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
     .sort((a, b) => PRIORITY.indexOf(a.role) - PRIORITY.indexOf(b.role))[0];
   if (!m) return { user, session: null, role: null, tenantDbId: null, partnerDbId: null };
 
-  if (m.role.startsWith("partner_")) {
-    return { user, session: { mode: "oem" }, role: m.role, tenantDbId: null, partnerDbId: m.partnerId };
+  const isPartner = m.role.startsWith("partner_");
+  // 見てよい会社の一覧（RLS：OEM は担当の会社、会社の管理者は自社だけ）
+  const visible: (TenantProfile & { dbId: string })[] = await withDbContext(
+    isPartner ? { userId: user.id, partnerId: m.partnerId } : { userId: user.id, tenantId: m.tenantId },
+    (tx) =>
+      tx
+        .select({ dbId: tenants.id, id: tenants.slug, name: tenants.displayName, industry: tenants.industry })
+        .from(tenants)
+        .where(ne(tenants.status, "deleted"))
+        .orderBy(tenants.displayName),
+  ).then((rows) => rows.map((r) => ({ ...r, industry: r.industry ?? "" })));
+  const list = visible.map(({ id, name, industry }) => ({ id, name, industry }));
+
+  if (isPartner) {
+    return { user, session: { mode: "oem", tenants: list }, role: m.role, tenantDbId: null, partnerDbId: m.partnerId };
   }
-  const [t] = await withDbContext({ userId: user.id, tenantId: m.tenantId }, (tx) =>
-    tx.select({ slug: tenants.slug }).from(tenants).where(eq(tenants.id, m.tenantId!)),
-  );
+  const t = visible.find((v) => v.dbId === m.tenantId);
   if (!t) return { user, session: null, role: null, tenantDbId: null, partnerDbId: null };
   return {
     user,
-    session: { mode: "tenant", tenantId: t.slug },
+    session: { mode: "tenant", tenantId: t.id, tenants: list },
     role: m.role,
     tenantDbId: m.tenantId,
     partnerDbId: null,

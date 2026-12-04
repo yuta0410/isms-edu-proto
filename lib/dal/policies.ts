@@ -7,7 +7,6 @@ import "server-only";
 import { sql } from "drizzle-orm";
 
 import type { RegisteredPolicy } from "@/constants/local-rules";
-import { tenantName } from "@/constants/tenants";
 import { withDbContext } from "@/lib/db";
 
 import type { DalContext } from "./context";
@@ -23,12 +22,13 @@ export async function listPolicies(ctx: DalContext): Promise<PolicyList> {
     const { rows } = await tx.execute<{
       id: string;
       corp: string;
+      company: string;
       file_name: string;
       uploaded_at: string;
       shared_with_partner: boolean;
       rules: { label: string; value: string }[] | null;
     }>(sql`
-      select p.id, t.slug as corp, p.file_name, p.shared_with_partner,
+      select p.id, t.slug as corp, t.display_name as company, p.file_name, p.shared_with_partner,
              to_char(p.uploaded_at at time zone 'Asia/Tokyo', 'YYYY/MM/DD') as uploaded_at,
              (select json_agg(json_build_object('label', r.category, 'value', r.value) order by r.position)
                 from public.policy_rules r where r.policy_id = p.id and r.status <> 'disabled') as rules
@@ -39,7 +39,7 @@ export async function listPolicies(ctx: DalContext): Promise<PolicyList> {
       policies: rows.map((r) => ({
         id: r.id,
         corp: r.corp,
-        company: tenantName(r.corp),
+        company: r.company,
         file_name: r.file_name,
         uploaded_at: r.uploaded_at,
         rules: r.rules ?? [],

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { tenantName } from "@/constants/tenants";
+import { useWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 import type { Enrollment } from "@/constants/enrollments";
 import type { CompanyWeakness } from "@/constants/evidence";
@@ -207,6 +207,7 @@ export function EnrollmentTable({
   description: string;
 }) {
   const courseTitle = (id: string) => courses.find((c) => c.id === id)?.title ?? id;
+  const { tenantName } = useWorkspace();
   const [filter, setFilter] = useState<string>("all");
   const filtered = useMemo(
     () =>
@@ -312,6 +313,7 @@ export function DeliverySummaryTable({
   rows: DeliverySummary[];
   description: string;
 }) {
+  const { tenantName } = useWorkspace();
   return (
     <DashboardSection title="配信ごとの受講状況" description={description}>
       <div className="overflow-x-auto border-y">

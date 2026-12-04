@@ -1,4 +1,4 @@
-import { TENANT_DIRECTORY, type TenantProfile } from "@/constants/tenants";
+import type { TenantProfile } from "@/constants/tenants";
 import type { Workspace } from "@/lib/workspace";
 
 /**
@@ -11,9 +11,8 @@ import type { Workspace } from "@/lib/workspace";
 
 /** 現在のワークスペースが参照できるテナント一覧。 */
 export function visibleTenants(ws: Workspace): TenantProfile[] {
-  return ws.isOem
-    ? TENANT_DIRECTORY
-    : TENANT_DIRECTORY.filter((t) => t.id === ws.tenantId);
+  // 一覧はサーバーが DB（RLS つき）から渡したもの。会社の管理者には自社だけが入っている
+  return ws.isOem ? ws.tenants : ws.tenants.filter((t) => t.id === ws.tenantId);
 }
 
 /** 行配列をテナント単位で絞り込む。 */

@@ -7,7 +7,6 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
-import { tenantName } from "@/constants/tenants";
 import { withDbContext } from "@/lib/db";
 import type { DistributionRecord, NotifyChannel } from "@/lib/types";
 
@@ -41,7 +40,7 @@ export async function listDistributions(ctx: DalContext): Promise<DistributionRe
         course_id: s.course_id,
         course_title: s.title,
         corp: s.corp,
-        corp_name: tenantName(s.corp),
+        corp_name: s.corp_name,
         group: r.groups?.join("・") || "—",
         distributed_at: formatJst(new Date(r.distributed_at)) ?? "",
         due_on: s.due_on,
