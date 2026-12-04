@@ -255,7 +255,7 @@ const deliveries: DeliveryPlan[] = DISTRIBUTIONS.map((d) => ({
   id: uid("delivery", d.id),
   corp: d.corp,
   course: d.course_id,
-  group: d.group,
+  group: d.group as DeliveryGroup, // constants の配信は3種類のどれか
   distributedMin: toMin(d.distributed_at),
   dueOn: d.due_on,
   autoRemind: d.auto_remind,
@@ -310,7 +310,7 @@ const members: MemberPlan[] = MEMBERS.map((m) => ({
   email: m.email,
   department: m.department,
   status: m.status,
-  groups: new Set(m.groups),
+  groups: new Set(m.groups as DeliveryGroup[]), // constants の受講者は3種類のどれか
   lastAccess: m.last_access ?? null,
   dummy: false,
 }));

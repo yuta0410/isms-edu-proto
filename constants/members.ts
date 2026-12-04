@@ -1,4 +1,3 @@
-import type { DeliveryGroup } from "@/lib/types";
 
 /**
  * テナントの受講者（社員）名簿のシードデータ。キーはテナントID
@@ -16,8 +15,8 @@ export interface Member {
   name: string;
   email: string;
   department: string;
-  /** 所属グループ。全員が「全社員」に属し、必要に応じて追加グループを持つ。 */
-  groups: DeliveryGroup[];
+  /** 所属グループ。全員が「全社員」に属し、必要に応じて追加グループを持つ。DB では各社が自由に作る名前 */
+  groups: string[];
   status: MemberStatus;
   last_access: string | null; // "2026/10/12"
 }

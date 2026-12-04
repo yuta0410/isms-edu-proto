@@ -92,7 +92,8 @@ export interface DistributionRecord {
   course_title: string;
   corp: string;
   corp_name: string;
-  group: DeliveryGroup;
+  /** 対象グループ名。DB のグループは各社が自由に作るため文字列（T04）。OEM には見えないので "—" */
+  group: string;
   distributed_at: string;
   due_on: string; // 受講期限 YYYY-MM-DD
   auto_remind: boolean; // 期限3日前に未受講者へ自動リマインド
