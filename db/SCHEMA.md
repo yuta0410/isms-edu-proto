@@ -108,6 +108,15 @@ erDiagram
 - 1日の上限：環境変数 `MAIL_DAILY_LIMIT`（既定100）。配信・手動リマインドは超えるなら何も作らず送らない
 - 自動リマインドの呼び出し：`/api/cron/reminders`（`Authorization: Bearer CRON_SECRET`）。開発中は `npm run ops:remind`
 
+## 受講記録・学習ログ（T08）
+
+| 関数 | 呼ぶ人 | 内容 |
+| --- | --- | --- |
+| `app.learner_record_slide(配信, スライド番号, 滞在秒数)` | 受講者本人 | 本人の受講中の配信だけ。番号が範囲外なら拒否。初回は受講開始（`course_start`）。滞在秒数は 0〜1800 秒に丸める |
+| `app.learner_submit_quiz(配信, 回答の配列)` | 受講者本人 | 全スライドを見ていなければ拒否。DB の正解で採点し、1問ずつ `quiz_answer`（正誤つき）と `quiz_submit` を記録。全問正解で修了（`course_complete`）。修了後の受け直しは記録だけ |
+
+受講者は `enrollments` の更新・`learning_events` の追記を直接はできない（ポリシーを外した）。書き込みはこの2つの関数からだけ。
+
 ## シードの中身（`npm run db:seed:generate`）
 
 | 会社 | 受講者 | グループ | 配信（完了 / 対象） |

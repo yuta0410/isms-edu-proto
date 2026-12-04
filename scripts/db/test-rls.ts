@@ -236,9 +236,11 @@ async function main() {
     expectEq("見える配信は自分が対象のものだけ", await count("select 1 from deliveries"), ownCount);
     expectEq("他社の行は0件", await count("select 1 from members where tenant_id = $1", [tenantB]), 0);
     expectEq("教材（標準）は読める", (await count("select 1 from slides")) > 0, true);
-    expectEq("自分の学習ログを追記 → 成功",
+    expectEq("自分の学習ログでも直接は追記できない（関数から：T08）",
       await rejects(`insert into learning_events (partner_id, tenant_id, enrollment_id, event_type, slide_index, duration_sec)
-                     values ($1, $2, $3, 'slide_view', 1, 30)`, [partner, tenantA, ownEnrollmentA]), false);
+                     values ($1, $2, $3, 'slide_view', 1, 30)`, [partner, tenantA, ownEnrollmentA]), true);
+    expectEq("自分の受講記録でも直接は更新できない → 0行（関数から：T08）",
+      await affected("update enrollments set status = 'completed', completed_at = now() where id = $1", [ownEnrollmentA]), 0);
     expectEq("他人の受講記録に学習ログを追記 → 拒否",
       await rejects(`insert into learning_events (partner_id, tenant_id, enrollment_id, event_type)
                      values ($1, $2, $3, 'slide_view')`, [partner, tenantA, otherEnrollmentA]), true);
@@ -372,6 +374,65 @@ async function main() {
   await db.query("update enrollments set status = 'not_started', completed_at = null where delivery_id = $1 and member_id = $2", [remindDelivery, learnerA]);
   await db.query(`update deliveries set distributed_at = now() where id = $1`, [remindDelivery]);
   expectEq("配信した翌日までは送らない", (await prepare(1000)).length, 0);
+
+  // ---------------------------------------------------------------------------
+  console.log("■ 受講記録・学習ログ（T08）");
+  const t8 = (await db.query<{ delivery_id: string; member_id: string; enrollment_id: string; n: number; keys: number[] }>(`
+    select e.delivery_id, e.member_id, e.id as enrollment_id,
+           (select count(*)::int from slides s where s.course_version_id = d.course_version_id) as n,
+           (select array_agg(q.answer_index::int order by q.position) from quizzes q where q.course_version_id = d.course_version_id) as keys
+      from enrollments e join deliveries d on d.id = e.delivery_id
+     where e.tenant_id = $1 and d.status = 'active' and e.status = 'not_started'
+       and exists (select 1 from quizzes q where q.course_version_id = d.course_version_id)
+     limit 1`, [tenantA])).rows[0];
+  const otherDeliveryT8 = await one(
+    "select delivery_id v from enrollments where tenant_id = $1 and delivery_id not in (select delivery_id from enrollments where member_id = $2) limit 1",
+    [tenantA, t8.member_id]);
+  await as({ memberId: t8.member_id, tenantId: tenantA }, async () => {
+    const slide = (i: number, sec = 20) =>
+      db.query<{ last_slide_index: number; viewed_count: number; slide_count: number }>(
+        "select * from app.learner_record_slide($1, $2, $3)", [t8.delivery_id, i, sec]);
+    const submit = (answers: number[]) =>
+      db.query<{ correct_count: number; question_count: number; passed: boolean; completed_at: Date | null }>(
+        "select * from app.learner_submit_quiz($1, $2::int[])", [t8.delivery_id, answers]);
+    const first = await slide(1, 99999);
+    expectEq("1枚目を見る → 閲覧1枚", [first.rows[0].viewed_count, first.rows[0].slide_count], [1, t8.n]);
+    expectEq("受講開始の記録",
+      [await one("select status v from enrollments where id = $1", [t8.enrollment_id]),
+       await count("select 1 from learning_events where enrollment_id = $1 and event_type = 'course_start'", [t8.enrollment_id])],
+      ["in_progress", 1]);
+    expectEq("滞在秒数は1800秒までに丸める",
+      Number(await one("select max(duration_sec)::int v from learning_events where enrollment_id = $1", [t8.enrollment_id])), 1800);
+    expectEq("存在しないスライド番号 → 拒否", await rejects("select app.learner_record_slide($1, $2, 10)", [t8.delivery_id, t8.n + 1]), true);
+    expectEq("自分が対象でない配信 → 拒否", await rejects("select app.learner_record_slide($1, 1, 10)", [otherDeliveryT8]), true);
+    expectEq("全スライドを見る前のテスト → 拒否",
+      await rejects("select app.learner_submit_quiz($1, $2::int[])", [t8.delivery_id, t8.keys]), true);
+    for (let i = 2; i <= t8.n; i++) await slide(i);
+    expectEq("回答の数が合わない → 拒否",
+      await rejects("select app.learner_submit_quiz($1, $2::int[])", [t8.delivery_id, t8.keys.slice(1)]), true);
+    const wrong = t8.keys.map((k, i) => (i === 0 ? (k + 1) % 2 : k));
+    const r1 = (await submit(wrong)).rows[0];
+    expectEq("1問まちがえる → 不合格・修了にならない", [r1.passed, r1.completed_at], [false, null]);
+    expectEq("不合格のときの正答率と受験回数",
+      (await db.query("select status, score_rate, attempt_count from enrollments where id = $1", [t8.enrollment_id])).rows[0],
+      { status: "in_progress", score_rate: Math.round((100 * (t8.keys.length - 1)) / t8.keys.length), attempt_count: 1 });
+    const r2 = (await submit(t8.keys)).rows[0];
+    expectEq("全問正解 → 合格・修了", [r2.passed, r2.completed_at !== null], [true, true]);
+    expectEq("修了の記録",
+      (await db.query("select status, score_rate, attempt_count, passed from enrollments where id = $1", [t8.enrollment_id])).rows[0],
+      { status: "completed", score_rate: 100, attempt_count: 2, passed: true });
+    expectEq("回答は1問ずつ正誤つきで残る",
+      await count("select 1 from learning_events where enrollment_id = $1 and event_type = 'quiz_answer'", [t8.enrollment_id]),
+      t8.keys.length * 2);
+    const r3 = (await submit(wrong)).rows[0];
+    expectEq("修了後に受け直して間違えても修了日時・合否は変わらない",
+      [r3.completed_at?.toISOString(), (await db.query("select status, passed from enrollments where id = $1", [t8.enrollment_id])).rows[0]],
+      [r2.completed_at?.toISOString(), { status: "completed", passed: true }]);
+  });
+  await as({ userId: users.adminA, partnerId: partner, tenantId: tenantA }, async () => {
+    expectEq("管理者は受講者の関数を使えない（受講者として確認できない）",
+      await rejects("select app.learner_record_slide($1, 1, 10)", [t8.delivery_id]), true);
+  });
 
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);

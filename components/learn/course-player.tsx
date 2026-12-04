@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   ChevronLeft,
@@ -12,12 +12,14 @@ import {
   Printer,
   X,
   Clock,
-  Lock,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { SlideBody } from "@/components/slide-body";
+import { recordSlideAction, submitQuizAction } from "@/app/learn/actions";
+import type { MyProgress, QuizResult } from "@/lib/dal/learner";
 import type { Course } from "@/lib/types";
 
 /** 「株式会社」などを除いた短い社名（ロゴの代わりのマーク・印影に使う） */
@@ -38,117 +40,119 @@ function formatClock(totalSec: number): string {
 type Phase = "slides" | "quiz" | "done";
 
 /**
- * 受講画面（スライド → 確認テスト → 修了）。教材は呼び出し側（app/learn/courses/[deliveryId]）が
- * DB から読み込んで渡す。学習ログの保存は T08 で行う。
+ * 受講画面（スライド → 確認テスト → 修了）。教材と進み具合は呼び出し側（app/learn/courses/[deliveryId]）が
+ * DB から読み込んで渡す。スライドを移るたびに閲覧と滞在秒数を記録し、テストはサーバーで採点する（T08）。
  */
 export function CoursePlayer({
   course,
+  deliveryId,
+  progress,
   learnerName,
   issuerName,
   homeHref,
 }: {
   course: Course;
+  deliveryId: string;
+  progress: MyProgress;
   learnerName: string;
   issuerName: string;
   homeHref: string;
 }) {
-  const [phase, setPhase] = useState<Phase>("slides");
-  const [current, setCurrent] = useState(0);
-  const [maxReached, setMaxReached] = useState(0); // furthest slide viewed
+  const n = course.slides.length;
+  const [phase, setPhase] = useState<Phase>(progress.status === "completed" ? "done" : "slides");
+  // 続きから：記録済みの最後のスライドの次から開く（記録はスライドを離れるときに送る）
+  const [current, setCurrent] = useState(() => Math.min(progress.lastSlideIndex + 1, n) - 1);
+  const [viewed, setViewed] = useState<Set<number>>(() => new Set(progress.viewed));
+  const [completedAt, setCompletedAt] = useState<string | null>(progress.completedAt);
+  const [saveError, setSaveError] = useState<string | null>(
+    progress.open ? null : "この配信は受付を終了しているため、閲覧やテストの結果は記録されません",
+  );
+  const [movingToQuiz, setMovingToQuiz] = useState(false);
+  const [sessionSec, setSessionSec] = useState(0); // この画面を開いてからの学習時間（表示用）
+  const enteredAt = useRef<number>(0);
 
-  // --- 詳細学習ログ（擬似計測）---
-  const [sessionSec, setSessionSec] = useState(0); // 累計学習秒数（ライブ表示）
-  const [logSaved, setLogSaved] = useState(false); // 保存インジケーター表示
-  const [savingLog, setSavingLog] = useState(false);
-  const [savedSummary, setSavedSummary] = useState("");
-  const dwellRef = useRef<number[]>([]); // 各スライドの滞在秒数（擬似）
-  const slideEnterRef = useRef<number | null>(null);
-
-  // スライド受講中は裏でタイマーが回り、累計学習秒数を計測する。
+  // スライド受講中は経過時間を表示する
   useEffect(() => {
     if (phase !== "slides") return;
-    slideEnterRef.current = Date.now();
+    enteredAt.current = Date.now();
     const t = setInterval(() => setSessionSec((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [phase]);
 
+  /** 今のスライドの閲覧と滞在秒数を記録する（1始まりの番号） */
+  function record(index: number): Promise<boolean> {
+    const sec = Math.round((Date.now() - enteredAt.current) / 1000);
+    enteredAt.current = Date.now();
+    setViewed((prev) => new Set(prev).add(index + 1)); // 画面上はすぐ「見た」にする（テストの前にサーバーでも確かめる）
+    if (!progress.open) return Promise.resolve(false);
+    return recordSlideAction(deliveryId, index + 1, sec).then((r) => {
+      if (!r.ok) setSaveError(r.error);
+      return r.ok;
+    });
+  }
 
   if (phase === "quiz") {
     return (
       <QuizView
         course={course}
-        onPass={() => setPhase("done")}
+        deliveryId={deliveryId}
+        canSubmit={progress.open}
+        onPass={(at) => {
+          setCompletedAt(at);
+          setPhase("done");
+        }}
         onBack={() => setPhase("slides")}
       />
     );
   }
 
   if (phase === "done") {
-    return <CompletionView course={course} learnerName={learnerName} issuerName={issuerName} homeHref={homeHref} />;
+    return (
+      <CompletionView
+        course={course}
+        learnerName={learnerName}
+        issuerName={issuerName}
+        homeHref={homeHref}
+        completedAt={completedAt}
+        certificateNo={progress.certificateNo}
+        onReview={() => {
+          setCurrent(0);
+          setPhase("slides");
+        }}
+      />
+    );
   }
 
   // --- slides phase ---
   const slide = course.slides[current];
-  const isLast = current === course.slides.length - 1;
-  const reachedEnd = maxReached >= course.slides.length - 1;
-
-  // 現在スライドの滞在秒数を擬似的に積算し、タイマーをリセットする。
-  function recordDwell() {
-    if (slideEnterRef.current != null) {
-      const sec = (Date.now() - slideEnterRef.current) / 1000;
-      dwellRef.current[current] = (dwellRef.current[current] ?? 0) + sec;
-    }
-    slideEnterRef.current = Date.now();
-  }
+  const isLast = current === n - 1;
+  // 最後の1枚より前をすべて見ていればテストに進める（最後の1枚はテストに進むときに記録する）
+  const reachedEnd = isLast && Array.from({ length: n - 1 }, (_, i) => i + 1).every((i) => viewed.has(i));
 
   function go(next: number) {
-    recordDwell();
-    const clamped = Math.max(0, Math.min(course.slides.length - 1, next));
-    setCurrent(clamped);
-    setMaxReached((m) => Math.max(m, clamped));
+    void record(current); // 待たずに次へ（記録は裏で順番に送られる）
+    setCurrent(Math.max(0, Math.min(n - 1, next)));
     window.scrollTo({ top: 0 });
   }
 
-  // テストに進む直前に学習ログを「暗号化保存」する演出を挟む。
-  function proceedToQuiz() {
-    recordDwell();
-    const total = Math.max(sessionSec, 1);
-    const mm = Math.floor(total / 60);
-    const ss = total % 60;
-    setSavedSummary(`総学習時間 ${mm}分${String(ss).padStart(2, "0")}秒`);
-    setSavingLog(true);
-    setLogSaved(true);
-    setTimeout(() => setPhase("quiz"), 1400);
+  async function proceedToQuiz() {
+    setMovingToQuiz(true);
+    const ok = await record(current);
+    setMovingToQuiz(false);
+    if (ok || !progress.open) setPhase("quiz");
   }
 
   return (
     <div className="relative flex min-h-screen flex-col bg-slate-950 text-slate-100">
-      {/* 学習ログ保存インジケーター（テスト遷移直前に一瞬表示） */}
-      {logSaved && (
-        <div className="fixed inset-x-0 top-4 z-50 flex justify-center px-4 duration-300 animate-in fade-in slide-in-from-top-2">
-          <div className="flex max-w-xl items-center gap-2 rounded-md border border-success/40 bg-slate-900 px-4 py-2 text-xs text-success-bright sm:text-sm">
-            <Lock className="size-4 shrink-0" />
-            <span>
-              学習ログ（スライドごとの滞在時間・総学習時間）を保存しました
-              {savedSummary && (
-                <span className="ml-1 text-success-bright/80">
-                  （{savedSummary}）
-                </span>
-              )}
-            </span>
-            <CheckCircle2 className="size-4 shrink-0 text-success-bright" />
-          </div>
+      {saveError && (
+        <div role="alert" className="border-b border-warning/40 bg-warning/10 px-4 py-2 text-center text-xs text-warning sm:text-sm">
+          {saveError}
         </div>
       )}
 
       {/* progress bar */}
       <div className="h-1 w-full bg-slate-800">
-        <div
-          className="h-full bg-primary-bright transition-all"
-          style={{
-            width: `${((current + 1) / course.slides.length) * 100}%`,
-          }}
-        />
+        <div className="h-full bg-primary-bright transition-all" style={{ width: `${((current + 1) / n) * 100}%` }} />
       </div>
 
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-4 pb-24 sm:px-6 sm:py-8">
@@ -157,33 +161,26 @@ export function CoursePlayer({
             ← 受講する教材の一覧
           </Link>
           <div className="flex items-center gap-3">
-            {/* 裏で回っている学習タイマー */}
-            <span className="flex items-center gap-1 tabular-nums text-slate-300">
+            <span className="flex items-center gap-1 tabular-nums text-slate-300" title="この画面を開いてからの学習時間">
               <Clock className="size-3 text-primary-bright" />
               {formatClock(sessionSec)}
             </span>
             <span className="tabular-nums">
               <span className="hidden sm:inline">{course.title} ・ </span>
-              {current + 1} / {course.slides.length}
+              {current + 1} / {n}
             </span>
           </div>
         </div>
 
         {/* slide */}
         <div className="flex flex-1 flex-col rounded-md border border-slate-800 bg-slate-900 p-4 sm:p-8">
-          <h2 className="mb-4 font-heading text-2xl leading-tight font-bold sm:mb-6 sm:text-3xl">
-            {slide.title}
-          </h2>
+          <h2 className="mb-4 font-heading text-2xl leading-tight font-bold sm:mb-6 sm:text-3xl">{slide.title}</h2>
           <SlideBody slide={slide} />
 
           <div className="mt-auto pt-6 sm:pt-8">
             <div className="border-t border-slate-700 pt-4">
-              <div className="mb-1 text-xs font-medium text-slate-400">
-                講師ナレーション
-              </div>
-              <p className="text-sm leading-relaxed text-slate-300">
-                {slide.narration}
-              </p>
+              <div className="mb-1 text-xs font-medium text-slate-400">講師ナレーション</div>
+              <p className="text-sm leading-relaxed text-slate-300">{slide.narration}</p>
             </div>
           </div>
         </div>
@@ -202,37 +199,17 @@ export function CoursePlayer({
           </Button>
 
           {!isLast ? (
-            <Button
-              size="lg"
-              onClick={() => go(current + 1)}
-              className="h-12 flex-1 gap-1 sm:h-9 sm:flex-none"
-            >
+            <Button size="lg" onClick={() => go(current + 1)} className="h-12 flex-1 gap-1 sm:h-9 sm:flex-none">
               次へ
               <ChevronRight className="size-4" />
             </Button>
           ) : reachedEnd ? (
-            <Button
-              size="lg"
-              onClick={proceedToQuiz}
-              disabled={savingLog}
-              className="h-12 flex-1 gap-2 sm:h-9 sm:flex-none"
-            >
-              {savingLog ? (
-                <>
-                  <Lock className="size-4" />
-                  学習ログを保存中...
-                </>
-              ) : (
-                <>
-                  <ListChecks className="size-4" />
-                  確認テストに進む
-                </>
-              )}
+            <Button size="lg" onClick={proceedToQuiz} disabled={movingToQuiz} className="h-12 flex-1 gap-2 sm:h-9 sm:flex-none">
+              {movingToQuiz ? <Loader2 className="size-4 animate-spin" /> : <ListChecks className="size-4" />}
+              確認テストに進む
             </Button>
           ) : (
-            <span className="text-xs text-slate-500">
-              最後まで読み進めてください
-            </span>
+            <span className="text-xs text-slate-500">まだ見ていないスライドがあります。すべて見てからテストに進めます</span>
           )}
         </div>
       </div>
@@ -241,42 +218,48 @@ export function CoursePlayer({
 }
 
 // ---------------------------------------------------------------------------
-// Quiz view: every question must be answered correctly (100%) to pass.
+// 確認テスト：全問正解で合格。採点はサーバー（DB の正解）で行い、送信後に正解を表示する
 // ---------------------------------------------------------------------------
 function QuizView({
   course,
+  deliveryId,
+  canSubmit,
   onPass,
   onBack,
 }: {
   course: Course;
-  onPass: () => void;
+  deliveryId: string;
+  canSubmit: boolean;
+  onPass: (completedAt: string | null) => void;
   onBack: () => void;
 }) {
-  const [answers, setAnswers] = useState<(number | null)[]>(
-    () => course.quiz.map(() => null)
-  );
-  const [submitted, setSubmitted] = useState(false);
+  const [answers, setAnswers] = useState<(number | null)[]>(() => course.quiz.map(() => null));
+  const [result, setResult] = useState<Extract<QuizResult, { ok: true }> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [sending, startSending] = useTransition();
 
+  const submitted = result !== null;
   const allAnswered = answers.every((a) => a !== null);
-  const correctCount = useMemo(
-    () =>
-      course.quiz.reduce(
-        (acc, q, i) => acc + (answers[i] === q.answer_index ? 1 : 0),
-        0
-      ),
-    [answers, course.quiz]
-  );
-  const passed = submitted && correctCount === course.quiz.length;
-  const failed = submitted && correctCount < course.quiz.length;
+  const passed = !!result?.passed;
+  const failed = submitted && !passed;
 
   function select(qIndex: number, oIndex: number) {
     if (submitted) return;
     setAnswers((prev) => prev.map((a, i) => (i === qIndex ? oIndex : a)));
   }
 
+  function submit() {
+    setError(null);
+    startSending(async () => {
+      const r = await submitQuizAction(deliveryId, answers.map((a) => a ?? -1));
+      if (r.ok) setResult(r);
+      else setError(r.error);
+    });
+  }
+
   function retry() {
     setAnswers(course.quiz.map(() => null));
-    setSubmitted(false);
+    setResult(null);
   }
 
   return (
@@ -297,13 +280,10 @@ function QuizView({
               <div className="flex flex-col gap-2">
                 {q.options.map((o, oi) => {
                   const selected = answers[qi] === oi;
-                  const isAnswer = q.answer_index === oi;
-                  let cls =
-                    "border-slate-700 bg-slate-900 hover:border-primary/60";
-                  if (submitted && isAnswer)
-                    cls = "border-success bg-success/10";
-                  else if (submitted && selected && !isAnswer)
-                    cls = "border-destructive bg-destructive/10";
+                  const isAnswer = result?.answers[qi] === oi;
+                  let cls = "border-slate-700 bg-slate-900 hover:border-primary/60";
+                  if (submitted && isAnswer) cls = "border-success bg-success/10";
+                  else if (submitted && selected && !isAnswer) cls = "border-destructive bg-destructive/10";
                   else if (selected) cls = "border-primary bg-primary/10";
 
                   return (
@@ -311,14 +291,12 @@ function QuizView({
                       key={oi}
                       type="button"
                       onClick={() => select(qi, oi)}
-                      disabled={submitted}
+                      disabled={submitted || sending}
                       className={`flex min-h-12 items-center gap-2 rounded-md border px-4 py-2 text-left text-base transition-colors sm:text-sm ${cls}`}
                     >
                       <span
                         className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${
-                          selected
-                            ? "border-primary/60 bg-primary-bright text-slate-900"
-                            : "border-slate-600 text-slate-400"
+                          selected ? "border-primary/60 bg-primary-bright text-slate-900" : "border-slate-600 text-slate-400"
                         }`}
                       >
                         {String.fromCharCode(65 + oi)}
@@ -328,23 +306,26 @@ function QuizView({
                   );
                 })}
               </div>
-              {submitted && q.explanation && (
-                <p className="mt-2 text-sm text-slate-400">解説：{q.explanation}</p>
-              )}
+              {submitted && q.explanation && <p className="mt-2 text-sm text-slate-400">解説：{q.explanation}</p>}
             </div>
           ))}
         </div>
 
-        {/* result banner */}
-        {failed && (
+        {error && (
+          <p role="alert" className="mt-8 border-y border-destructive/40 py-4 text-center text-sm text-destructive-bright">
+            {error}
+          </p>
+        )}
+        {!canSubmit && (
+          <p className="mt-8 text-center text-sm text-slate-400">この配信は受付を終了しているため、回答を送信できません。</p>
+        )}
+
+        {failed && result && (
           <div className="mt-8 border-y border-destructive/40 py-4 text-center">
             <p className="font-medium text-destructive-bright">
-              不合格：正答率{" "}
-              {Math.round((correctCount / course.quiz.length) * 100)}%
+              不合格：正答率 {result.total ? Math.round((result.correct / result.total) * 100) : 0}%
             </p>
-            <p className="mt-1 text-sm text-slate-400">
-              全問正解が必要です。もう一度挑戦してください。
-            </p>
+            <p className="mt-1 text-sm text-slate-400">全問正解が必要です。もう一度挑戦してください。</p>
           </div>
         )}
 
@@ -360,30 +341,21 @@ function QuizView({
           </Button>
 
           {!submitted ? (
-            <Button
-              size="lg"
-              onClick={() => setSubmitted(true)}
-              disabled={!allAnswered}
-              className="h-12 gap-2 sm:h-9"
-            >
-              <Send className="size-4" />
-              回答を送信
+            <Button size="lg" onClick={submit} disabled={!allAnswered || sending || !canSubmit} className="h-12 gap-2 sm:h-9">
+              {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+              {sending ? "採点しています…" : "回答を送信"}
             </Button>
           ) : passed ? (
             <Button
               size="lg"
-              onClick={onPass}
+              onClick={() => onPass(result?.completedAt ?? null)}
               className="h-12 gap-2 bg-success text-white hover:bg-success/90 sm:h-9"
             >
               受講完了へ
               <ChevronRight className="size-4" />
             </Button>
           ) : (
-            <Button
-              size="lg"
-              onClick={retry}
-              className="h-12 gap-2 sm:h-9"
-            >
+            <Button size="lg" onClick={retry} className="h-12 gap-2 sm:h-9">
               <RotateCcw className="size-4" />
               もう一度挑戦する
             </Button>
@@ -402,11 +374,17 @@ function CompletionView({
   learnerName,
   issuerName,
   homeHref,
+  completedAt,
+  certificateNo,
+  onReview,
 }: {
   course: Course;
   learnerName: string;
   issuerName: string;
   homeHref: string;
+  completedAt: string | null;
+  certificateNo: string;
+  onReview: () => void;
 }) {
   const [showCert, setShowCert] = useState(false);
 
@@ -423,7 +401,10 @@ function CompletionView({
           「{course.title}」の教育コースを全問正解で修了しました。
           お疲れさまでした。
         </p>
-        <p className="mt-2 text-sm text-success-bright">テスト正解率：100%</p>
+        <p className="mt-2 text-sm text-success-bright">
+          テスト正解率：100%
+          {completedAt && <span suppressHydrationWarning>（修了日：{formatJpDate(new Date(completedAt))}）</span>}
+        </p>
 
         <div className="mt-8 flex w-full max-w-sm flex-col gap-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
           <Button
@@ -443,6 +424,14 @@ function CompletionView({
               他の教材を受講する
             </Button>
           </Link>
+          <Button
+            variant="ghost"
+            size="lg"
+            onClick={onReview}
+            className="h-12 text-slate-400 hover:bg-slate-800 hover:text-slate-200 sm:h-9"
+          >
+            スライドをもう一度見る
+          </Button>
         </div>
       </div>
 
@@ -451,6 +440,8 @@ function CompletionView({
           course={course}
           recipient={learnerName}
           issuer={issuerName}
+          completedAt={completedAt}
+          certificateNo={certificateNo}
           onClose={() => setShowCert(false)}
         />
       )}
@@ -467,11 +458,15 @@ function CertificateModal({
   course,
   recipient,
   issuer,
+  completedAt,
+  certificateNo,
   onClose,
 }: {
   course: Course;
   recipient: string;
   issuer: string;
+  completedAt: string | null;
+  certificateNo: string;
   onClose: () => void;
 }) {
   const mark = shortName(issuer).slice(0, 1);
@@ -532,8 +527,8 @@ function CertificateModal({
             {/* Footer */}
             <div className="mt-10 flex flex-col items-center gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="text-center text-xs text-slate-500 sm:text-left">
-                <p suppressHydrationWarning>発行日：{formatJpDate(new Date())}</p>
-                <p className="mt-1">証明番号：CERT-{course.id}-0001</p>
+                <p suppressHydrationWarning>修了日：{completedAt ? formatJpDate(new Date(completedAt)) : "—"}</p>
+                <p className="mt-1">証明番号：{certificateNo}</p>
               </div>
               <div className="flex flex-col items-center">
                 <div className="flex size-16 items-center justify-center rounded-full border-2 border-primary/70 font-heading text-xl font-bold text-primary">

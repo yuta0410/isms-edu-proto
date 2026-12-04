@@ -14,6 +14,13 @@ export default async function LearnCoursePage({ params }: { params: Promise<{ de
   const found = await getMyCourse(ctx, deliveryId);
   if (!found || found.course.slides.length === 0) notFound();
   return (
-    <CoursePlayer course={found.course} learnerName={ctx.name} issuerName={ctx.tenantName} homeHref="/learn" />
+    <CoursePlayer
+      course={found.course}
+      deliveryId={deliveryId}
+      progress={found.progress}
+      learnerName={ctx.name}
+      issuerName={ctx.tenantName}
+      homeHref="/learn"
+    />
   );
 }

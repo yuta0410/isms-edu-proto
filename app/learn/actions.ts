@@ -2,11 +2,14 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { and, eq, sql } from "drizzle-orm";
 
 import { getAuthDb, withDbContext } from "@/lib/db";
 import { memberships, users } from "@/lib/db/schema";
+import { recordSlideView, submitQuiz, type QuizResult } from "@/lib/dal/learner";
 import { requestLearnerLinksByEmail } from "@/lib/dal/learner-links";
+import { getLearnerContext } from "@/lib/learner/session";
 import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/demo/accounts";
 import { redeemLinkAndSetCookie } from "@/lib/learner/redeem";
 import { hashToken, isTokenShape, LEARNER_COOKIE, newToken } from "@/lib/learner/tokens";
@@ -85,4 +88,31 @@ export async function demoLearnerAction(): Promise<void> {
   const deliveryId = await redeemLinkAndSetCookie(link.raw);
   if (deliveryId === null) redirect("/learn/login?demo=missing");
   redirect("/learn");
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIGN_IN_AGAIN = "ログインの期限が切れました。メールのリンクから開き直してください";
+
+/** スライドを見た記録（受講画面がスライドを移るたびに呼ぶ） */
+export async function recordSlideAction(deliveryId: string, slideIndex: number, durationSec: number) {
+  if (!UUID.test(String(deliveryId)) || !Number.isInteger(slideIndex) || !Number.isFinite(durationSec)) {
+    return { ok: false as const, error: "記録の内容が正しくありません" };
+  }
+  const ctx = await getLearnerContext();
+  if (!ctx) return { ok: false as const, error: SIGN_IN_AGAIN };
+  return recordSlideView(ctx, deliveryId, slideIndex, Math.round(durationSec));
+}
+
+/** テストの回答を送る（採点はサーバーと DB で行う） */
+export async function submitQuizAction(deliveryId: string, answers: number[]): Promise<QuizResult> {
+  if (!UUID.test(String(deliveryId)) || !Array.isArray(answers) || answers.length > 100 || !answers.every((a) => Number.isInteger(a) && a >= 0 && a < 10)) {
+    return { ok: false, error: "回答の内容が正しくありません" };
+  }
+  const ctx = await getLearnerContext();
+  if (!ctx) return { ok: false, error: SIGN_IN_AGAIN };
+  const r = await submitQuiz(ctx, deliveryId, answers);
+  if (r.ok && r.passed) {
+    for (const p of ["/learn", "/admin/dashboard", "/admin/distribution"]) revalidatePath(p);
+  }
+  return r;
 }

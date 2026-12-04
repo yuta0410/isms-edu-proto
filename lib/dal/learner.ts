@@ -40,17 +40,34 @@ function toStrings(v: unknown): string[] | undefined {
   return Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : undefined;
 }
 
-/** 配信1件分の教材（スライド・テスト）。本人が対象でなければ null */
+/** 受講の進み具合（続きから開く・修了証に使う） */
+export interface MyProgress {
+  status: MyEnrollment["status"];
+  /** 見たスライド（1始まりの番号） */
+  viewed: number[];
+  lastSlideIndex: number;
+  completedAt: string | null; // ISO
+  certificateNo: string;
+  /** 配信が受付中か（終了した配信は見られるが、記録はしない） */
+  open: boolean;
+}
+
+/**
+ * 配信1件分の教材（スライド・テスト）。本人が対象でなければ null。
+ * テストの正解はブラウザに渡さない（answer_index は -1。採点は app.learner_submit_quiz）
+ */
 export async function getMyCourse(
   ctx: LearnerContext,
   deliveryId: string,
-): Promise<{ course: Course; status: MyEnrollment["status"] } | null> {
+): Promise<{ course: Course; progress: MyProgress } | null> {
   return withDbContext(ctx.db, async (tx) => {
     const head = await tx.execute<{
       version_id: string; slug: string; title: string; description: string; keyword: string;
-      estimated_minutes: number; status: MyEnrollment["status"];
+      estimated_minutes: number; status: MyEnrollment["status"]; enrollment_id: string; last_slide_index: number;
+      completed_at: Date | null; open: boolean;
     }>(sql`
-      select v.id as version_id, c.slug, d.title, c.description, c.keyword, c.estimated_minutes, e.status
+      select v.id as version_id, c.slug, d.title, c.description, c.keyword, c.estimated_minutes, e.status,
+             e.id as enrollment_id, e.last_slide_index, e.completed_at, (d.status = 'active') as open
         from public.deliveries d
         join public.enrollments e on e.delivery_id = d.id
         join public.course_versions v on v.id = d.course_version_id
@@ -62,8 +79,12 @@ export async function getMyCourse(
       sql`select title, bullets, narration, layout, visual, emphasis from public.slides
            where course_version_id = ${h.version_id} order by position`,
     );
-    const quizzes = await tx.execute<{ question: string; options: string[]; answer_index: number; explanation: string | null }>(
-      sql`select question, options, answer_index, explanation from public.quizzes
+    const viewed = await tx.execute<{ i: number }>(
+      sql`select distinct slide_index::int as i from public.learning_events
+           where enrollment_id = ${h.enrollment_id} and event_type = 'slide_view' order by 1`,
+    );
+    const quizzes = await tx.execute<{ question: string; options: string[]; explanation: string | null }>(
+      sql`select question, options, explanation from public.quizzes
            where course_version_id = ${h.version_id} order by position`,
     );
     const course: Course = {
@@ -88,10 +109,76 @@ export async function getMyCourse(
       quiz: quizzes.rows.map((q) => ({
         question: q.question,
         options: q.options,
-        answer_index: q.answer_index,
+        answer_index: -1,
         explanation: q.explanation ?? undefined,
       })),
     };
-    return { course, status: h.status };
+    return {
+      course,
+      progress: {
+        status: h.status,
+        viewed: viewed.rows.map((r) => Number(r.i)),
+        lastSlideIndex: Number(h.last_slide_index),
+        completedAt: h.completed_at ? new Date(h.completed_at).toISOString() : null,
+        certificateNo: `CERT-${h.enrollment_id.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
+        open: h.open,
+      },
+    };
   });
+}
+
+/** DB の関数が返した理由（日本語）を画面に出す。想定外のエラーはコードだけログに残す */
+function learnerError(e: unknown, fallback: string): string {
+  const err = e as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+  const code = err?.cause?.code ?? err?.code;
+  const message = err?.cause?.message ?? err?.message;
+  if (code && ["42501", "22023", "P0001"].includes(code) && message) return message;
+  console.error("[learn] 記録に失敗", code ?? "unknown");
+  return fallback;
+}
+
+/** スライドを見た記録（1始まりの番号・滞在秒数） */
+export async function recordSlideView(
+  ctx: LearnerContext,
+  deliveryId: string,
+  slideIndex: number,
+  durationSec: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await withDbContext(ctx.db, (tx) =>
+      tx.execute(sql`select app.learner_record_slide(${deliveryId}, ${slideIndex}, ${durationSec})`),
+    );
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: learnerError(e, "閲覧の記録に失敗しました") };
+  }
+}
+
+export type QuizResult =
+  | { ok: true; correct: number; total: number; passed: boolean; answers: number[]; completedAt: string | null }
+  | { ok: false; error: string };
+
+/** テストの採点（DB の正解で採点し、全問正解なら修了） */
+export async function submitQuiz(ctx: LearnerContext, deliveryId: string, answers: number[]): Promise<QuizResult> {
+  try {
+    const { rows } = await withDbContext(ctx.db, (tx) =>
+      tx.execute<{ correct_count: number; question_count: number; passed: boolean; answer_indexes: number[]; completed_at: Date | null }>(
+        sql`select * from app.learner_submit_quiz(${deliveryId}, array[${sql.join(
+          answers.map((a) => sql`${a}`),
+          sql`, `,
+        )}]::int[])`,
+      ),
+    );
+    const r = rows[0];
+    return {
+      ok: true,
+      correct: Number(r.correct_count),
+      total: Number(r.question_count),
+      passed: r.passed,
+      answers: r.answer_indexes.map(Number),
+      completedAt: r.completed_at ? new Date(r.completed_at).toISOString() : null,
+    };
+  } catch (e) {
+    return { ok: false, error: learnerError(e, "採点に失敗しました。もう一度送信してください") };
+  }
 }
