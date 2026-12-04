@@ -7,8 +7,9 @@
 
 1. 会社を登録する（本番のパートナーに入れる。デモ用パートナー `demo` には入れない）
    ```
-   npm run ops:tenant:create -- --partner <本番のパートナー> --slug <英小文字の識別名> --name "<会社名>"
+   npm run ops:tenant:create -- --partner <本番のパートナー> --slug <英小文字の識別名> --name "<会社名>" --trial
    ```
+   `--trial` を付けるとモニター（お試し期間）の会社になり、AI 生成の月の上限が 100回（`AI_MONTHLY_LIMIT_TRIAL`）になる。本契約に移るときは DB で `tenants.status` を `active` にする（上限はプランの回数になる）
 2. 会社の管理者を招待する（初回パスワード設定のリンクがメールで届く。有効期限72時間）
    ```
    npm run ops:invite -- --tenant <識別名> --email <管理者のアドレス> --name "<氏名>" --role tenant_owner
