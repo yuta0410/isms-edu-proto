@@ -74,7 +74,16 @@ export function EvidenceView({ options, reports, defaults }: { options: Evidence
         setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "ダウンロードできませんでした");
         return;
       }
-      saveBlob(await res.blob(), fileName(res, `${r.reportNo}.pdf`));
+      // 保存した PDF を期限付きの署名URL（5分）から直接ダウンロードする
+      const { url } = (await res.json()) as { url: string };
+      const a = document.createElement("a");
+      a.href = url;
+      a.rel = "noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch {
+      setError("ダウンロードできませんでした。通信状況を確認して、もう一度お試しください");
     } finally {
       setBusy(null);
     }

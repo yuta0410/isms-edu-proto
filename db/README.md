@@ -65,3 +65,5 @@ npm run db:check
 | `npm run mail:test -- <アドレス>` | 送信テスト |
 
 認証とメールの環境変数：`BETTER_AUTH_SECRET`、`BETTER_AUTH_URL`、`RESEND_API_KEY`、`MAIL_FROM_ADDRESS`、`MAIL_FROM_NAME`、`NEXT_PUBLIC_DEMO_MODE`（`true` のときだけデモ用ボタンを表示。ビルド時に決まる）、`DEMO_ACCOUNT_PASSWORD`、招待リンクの URL は `APP_BASE_URL`（なければ `BETTER_AUTH_URL`）。
+
+ファイル保存（Cloudflare R2、D9）の環境変数：`R2_BUCKET`、`R2_ENDPOINT`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`（開発用はバケット `isms-edu-dev` 専用のトークン。Vercel には Preview・Development だけに登録し、本番用は T24 で別に作る）。バケットは公開せず、ファイルは期限付きの署名URLで渡す（`lib/storage/r2.ts`）。

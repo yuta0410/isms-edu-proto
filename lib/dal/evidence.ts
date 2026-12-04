@@ -279,13 +279,20 @@ export async function setPdfHash(ctx: DalContext, id: string, sha256: string): P
   return (res.rowCount ?? 0) === 1;
 }
 
-/** 発行済みの証跡（再ダウンロード用）。スナップショットと、発行時の PDF のハッシュ値 */
-export async function getEvidence(ctx: DalContext, id: string): Promise<{ snapshot: EvidenceSnapshot; pdfSha256: string | null } | null> {
+/** 発行した PDF の R2 での保存場所（会社ごとのフォルダ・証跡の ID） */
+export function evidenceObjectKey(tenantId: string, id: string): string {
+  return `evidence/${tenantId}/${id}.pdf`;
+}
+
+/** 発行済みの証跡（再ダウンロード用）。スナップショット・発行時の PDF のハッシュ値・会社の ID */
+export async function getEvidence(ctx: DalContext, id: string): Promise<{ snapshot: EvidenceSnapshot; pdfSha256: string | null; tenantId: string } | null> {
   if (!UUID.test(id)) return null;
   const { rows } = await withDbContext(ctx.db, (tx) =>
-    tx.execute<{ snapshot: EvidenceSnapshot; pdf_sha256: string | null }>(sql`select snapshot, pdf_sha256 from public.evidence_reports where id = ${id}`),
+    tx.execute<{ snapshot: EvidenceSnapshot; pdf_sha256: string | null; tenant_id: string }>(
+      sql`select snapshot, pdf_sha256, tenant_id from public.evidence_reports where id = ${id}`,
+    ),
   );
-  return rows[0] ? { snapshot: rows[0].snapshot, pdfSha256: rows[0].pdf_sha256 } : null;
+  return rows[0] ? { snapshot: rows[0].snapshot, pdfSha256: rows[0].pdf_sha256, tenantId: rows[0].tenant_id } : null;
 }
 
 export interface EvidenceVerification {
