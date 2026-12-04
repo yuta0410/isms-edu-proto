@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { withDbContext } from "@/lib/db";
 import type { LearnerContext } from "@/lib/learner/session";
 import { DEFAULT_PASS_RATE } from "@/lib/deck-rules";
+import { toSources } from "@/lib/sources";
 import type { Course, Slide, SlideLayout } from "@/lib/types";
 
 export interface MyEnrollment {
@@ -81,8 +82,8 @@ export async function getMyCourse(
        where d.id = ${deliveryId} and d.status in ('active', 'closed')`);
     const h = head.rows[0];
     if (!h) return null;
-    const slides = await tx.execute<{ title: string; bullets: string[]; narration: string; layout: string | null; visual: unknown; emphasis: unknown }>(
-      sql`select title, bullets, narration, layout, visual, emphasis from public.slides
+    const slides = await tx.execute<{ title: string; bullets: string[]; narration: string; layout: string | null; visual: unknown; emphasis: unknown; sources: unknown }>(
+      sql`select title, bullets, narration, layout, visual, emphasis, sources from public.slides
            where course_version_id = ${h.version_id} order by position`,
     );
     const viewed = await tx.execute<{ i: number }>(
@@ -112,6 +113,7 @@ export async function getMyCourse(
               ? (s.visual as { key: string }).key
               : undefined,
         emphasis: toStrings(s.emphasis),
+        sources: toSources(s.sources),
       })),
       quiz: quizzes.rows.map((q) => ({
         question: q.question,

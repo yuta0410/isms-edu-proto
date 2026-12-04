@@ -25,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { DistributionModal } from "@/components/distribution-modal";
+import { PUBLIC_SOURCES, publicSource, sourceLabel } from "@/lib/sources";
 import { SlideBody } from "@/components/slide-body";
 import { COURSES } from "@/constants/courses";
 import {
@@ -213,6 +214,22 @@ export default function GeneratePage() {
         i === current ? { ...s, [field]: value } : s
       ),
     });
+  }
+
+  function setSources(next: NonNullable<SlideDeck["slides"][number]["sources"]>) {
+    if (!deck) return;
+    setDeck({ ...deck, slides: deck.slides.map((s, i) => (i === current ? { ...s, sources: next } : s)) });
+  }
+
+  function removeSource(index: number) {
+    if (!deck) return;
+    setSources((deck.slides[current].sources ?? []).filter((_, i) => i !== index));
+  }
+
+  function addPublicSource(key: string) {
+    const src = publicSource(key);
+    if (!deck || !src) return;
+    setSources([...(deck.slides[current].sources ?? []), src]);
   }
 
   function updateBullet(index: number, value: string) {
@@ -740,6 +757,34 @@ export default function GeneratePage() {
                     value={slide.narration}
                     onChange={(e) => updateSlide("narration", e.target.value)}
                   />
+                </div>
+
+                <div>
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">出典（受講画面のスライドの下に表示）</p>
+                  <ul className="flex flex-col gap-1">
+                    {(slide.sources ?? []).map((src, i) => (
+                      <li key={`${src.kind}-${src.title}`} className="flex items-center gap-2 text-sm">
+                        <span className="flex-1">{sourceLabel(src)}</span>
+                        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => removeSource(i)}>
+                          外す
+                        </Button>
+                      </li>
+                    ))}
+                    {(slide.sources ?? []).length === 0 && <li className="text-xs text-muted-foreground">（出典なし）</li>}
+                  </ul>
+                  <select
+                    aria-label="公開資料を出典に追加"
+                    value=""
+                    onChange={(e) => addPublicSource(e.target.value)}
+                    className="mt-2 h-8 w-full rounded-md border bg-background px-2 text-xs"
+                  >
+                    <option value="">＋ 公開資料を出典に追加…</option>
+                    {PUBLIC_SOURCES.filter((p) => !(slide.sources ?? []).some((x) => x.kind === "public" && x.key === p.key)).map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {sourceLabel(publicSource(p.key)!)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </TabsContent>
 

@@ -3,6 +3,15 @@
 
 /** スライドの見せ方。bullets＝箇条書き / flow＝手順の流れ / compare＝「ラベル：内容」の対比 */
 export type SlideLayout = "bullets" | "flow" | "compare";
+/**
+ * スライドの出典（T12）。public は決まった公開資料（lib/sources.ts）、instruction は管理者の追加指示、
+ * policy は社内規定の条文（T13 の規定ルールから付く）
+ */
+export type SlideSource =
+  | { kind: "public"; key: string; title: string }
+  | { kind: "instruction"; title: string }
+  | { kind: "policy"; title: string; clause: string; policyId?: string; ruleId?: string };
+
 /** 教材の構成の中での役割（T10。順番と枚数は lib/deck-rules.ts） */
 export type SlideSection = "intro" | "incident" | "risk" | "rule" | "company_rule" | "summary";
 
@@ -18,8 +27,8 @@ export interface Slide {
   emphasis?: string[];
   /** 構成の中での役割（AI 生成。T10）。デモのデータにはない */
   section?: SlideSection;
-  /** 根拠にした公開資料の名称（AI 生成。T09。画面への表示は T12） */
-  sources?: string[];
+  /** 出典（T12。公開資料・管理者の追加指示・社内規定の条文） */
+  sources?: SlideSource[];
 }
 
 export interface QuizQuestion {

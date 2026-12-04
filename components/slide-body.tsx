@@ -13,7 +13,8 @@ import {
   Users,
 } from "lucide-react";
 
-import type { Slide } from "@/lib/types";
+import { sourceLabel } from "@/lib/sources";
+import type { Slide, SlideSource } from "@/lib/types";
 
 /**
  * 受講画面のスライド本文。layout（箇条書き／手順／対比）と visual（図解）を描き分ける。
@@ -35,6 +36,24 @@ export function SlideBody({ slide }: { slide: Slide }) {
           <Visual />
         </figure>
       )}
+      {slide.sources && slide.sources.length > 0 && <SourceList sources={slide.sources} />}
+    </div>
+  );
+}
+
+/** 出典（T12）。「この内容の根拠は？」に画面で答えられるよう、スライドの下に小さく出す */
+function SourceList({ sources }: { sources: SlideSource[] }) {
+  return (
+    <div className="border-t border-slate-700/70 pt-3 text-xs leading-relaxed text-slate-400">
+      <span className="mr-1 font-medium text-slate-300">出典</span>
+      <ul className="inline">
+        {sources.map((s, i) => (
+          <li key={i} className="inline">
+            {i > 0 && <span aria-hidden> ／ </span>}
+            <span className={s.kind === "public" ? "" : "text-primary-bright"}>{sourceLabel(s)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

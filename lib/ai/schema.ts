@@ -4,7 +4,8 @@
  * 合わなければ理由を添えて再試行する（lib/ai/generate.ts）。
  */
 import { charCount, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, structureProblems } from "@/lib/deck-rules";
-import type { QuizCategory, SlideDeck, SlideLayout, SlideSection } from "@/lib/types";
+import { INSTRUCTION_SOURCE, PUBLIC_SOURCE_KEYS, publicSource } from "@/lib/sources";
+import type { QuizCategory, SlideDeck, SlideLayout, SlideSection, SlideSource } from "@/lib/types";
 
 const LAYOUTS: SlideLayout[] = ["bullets", "flow", "compare"];
 
@@ -23,7 +24,7 @@ export const DECK_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["section", "layout", "title", "bullets", "emphasis", "narration", "sources"],
+        required: ["section", "layout", "title", "bullets", "emphasis", "narration", "public_sources", "from_instruction"],
         properties: {
           section: { type: "string", enum: SECTIONS.map((x) => x.key), description: "構成の中での役割" },
           layout: { type: "string", enum: LAYOUTS, description: "見せ方：bullets 箇条書き / flow 手順 / compare 対比（「〜しない：〜する」の形）" },
@@ -31,7 +32,12 @@ export const DECK_JSON_SCHEMA = {
           emphasis: { type: "array", items: { type: "string" }, description: "要点の中で強調する語（要点の文字列にそのまま含まれる語。0〜3個）" },
           bullets: { type: "array", items: { type: "string" } },
           narration: { type: "string", description: "講師の読み上げ原稿" },
-          sources: { type: "array", items: { type: "string" }, description: "根拠にした公開資料の名称（なければ空）" },
+          public_sources: {
+            type: "array",
+            items: { type: "string", enum: PUBLIC_SOURCE_KEYS },
+            description: "このスライドの根拠にした公開資料（決まった一覧から。なければ空）",
+          },
+          from_instruction: { type: "boolean", description: "管理者の追加指示（自社のルール）から作った内容か" },
         },
       },
     },
@@ -56,7 +62,7 @@ export const DECK_JSON_SCHEMA = {
 
 type Raw = {
   title?: unknown; description?: unknown; estimated_minutes?: unknown;
-  slides?: { section?: unknown; layout?: unknown; title?: unknown; bullets?: unknown; emphasis?: unknown; narration?: unknown; sources?: unknown }[];
+  slides?: { section?: unknown; layout?: unknown; title?: unknown; bullets?: unknown; emphasis?: unknown; narration?: unknown; public_sources?: unknown; from_instruction?: unknown }[];
   quiz?: { category?: unknown; question?: unknown; options?: unknown; answer_index?: unknown; explanation?: unknown; option_explanations?: unknown }[];
 };
 
@@ -85,7 +91,15 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
       return;
     }
     for (const x of slideTextProblems({ title: s.title, bullets: s.bullets, narration: s.narration })) p.push(`スライド${i + 1}：${x}`);
-    if (!Array.isArray(s.sources) || !s.sources.every((x) => typeof x === "string")) p.push(`スライド${i + 1}：sources は文字列の配列にしてください`);
+    const pub = Array.isArray(s.public_sources) ? s.public_sources : null;
+    if (!pub || !pub.every((x) => (PUBLIC_SOURCE_KEYS as string[]).includes(x as string))) {
+      p.push(`スライド${i + 1}：public_sources は決まった公開資料の一覧から選んでください`);
+    } else if (s.section === "rule" && pub.length === 0) {
+      p.push(`スライド${i + 1}：一般ルールのスライドには、根拠にした公開資料（public_sources）を1つ以上付けてください`);
+    }
+    if (typeof s.from_instruction !== "boolean") p.push(`スライド${i + 1}：from_instruction を指定してください`);
+    else if (s.from_instruction && !hasCompanyRule) p.push(`スライド${i + 1}：追加指示がないので from_instruction は false にしてください`);
+    else if (s.section === "company_rule" && !s.from_instruction) p.push(`スライド${i + 1}：自社のルールのスライドは from_instruction を true にしてください`);
   });
   const quiz = Array.isArray(r.quiz) ? r.quiz : [];
   if (quiz.length < L.quiz.min || quiz.length > L.quiz.max) p.push(`クイズは ${L.quiz.min}〜${L.quiz.max} 問にしてください（今は ${quiz.length} 問）`);
@@ -126,7 +140,10 @@ export function validateDeck(raw: unknown, keyword: string, hasCompanyRule: bool
         bullets,
         ...(emphasis.length > 0 ? { emphasis } : {}),
         narration: (s.narration as string).trim(),
-        sources: (s.sources as string[]).map((x) => x.trim()).filter(Boolean),
+        sources: [
+          ...(s.from_instruction ? [INSTRUCTION_SOURCE] : []),
+          ...[...new Set(s.public_sources as string[])].map(publicSource).filter((x): x is SlideSource => x !== null),
+        ],
         };
       }),
       quiz: quiz.map((q) => ({
