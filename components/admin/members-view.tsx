@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import {
   UserPlus,
   FileSpreadsheet,
   Search,
   Mail,
-  X,
+  Users,
 } from "lucide-react";
 
 import {
@@ -29,25 +29,35 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { MEMBER_STATUS_META, type Member } from "@/constants/members";
-import { tenantName } from "@/constants/tenants";
-import { useWorkspace } from "@/lib/workspace";
+import { setMemberActiveAction } from "@/app/admin/members/actions";
+import { CsvImportDialog } from "@/components/admin/members/csv-import-dialog";
+import { GroupsDialog } from "@/components/admin/members/groups-dialog";
+import { MemberDialog } from "@/components/admin/members/member-dialog";
+import type { GroupInfo } from "@/lib/dal/members";
+import { useTenantWorkspace } from "@/lib/workspace";
 import { cn } from "@/lib/utils";
 
-type Notice = "add" | "csv" | null;
-
-const NOTICE_TEXT: Record<Exclude<Notice, null>, string> = {
-  add: "社員の個別追加（氏名・メールアドレス・所属グループ入力 → 招待メール送信）はプロトタイプでは未実装です。",
-  csv: "CSV一括登録（列：氏名, メールアドレス, 所属部署, 所属グループ）はプロトタイプでは未実装です。",
-};
-
 /** 受講者管理の表示。データは app/admin/members/page.tsx が DAL（RLS つき）から渡す */
-export function MembersView({ members, groupNames }: { members: Member[]; groupNames: string[] }) {
-  const ws = useWorkspace();
-  const { isOem } = ws;
+export function MembersView({ members, groups }: { members: Member[]; groups: GroupInfo[] }) {
+  const ws = useTenantWorkspace();
+  const groupNames = groups.map((g) => g.name);
 
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<string>("all");
-  const [notice, setNotice] = useState<Notice>(null);
+  const [dialog, setDialog] = useState<"add" | "csv" | "groups" | null>(null);
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function toggleActive(m: Member) {
+    const active = m.status === "inactive";
+    if (!active && !confirm(`${m.name} さんを無効にしますか？（受講記録は残り、配信の対象から外れます）`)) return;
+    setRowError(null);
+    startTransition(async () => {
+      const r = await setMemberActiveAction(m.id, active);
+      if (!r.ok) setRowError(r.error);
+    });
+  }
 
   const q = query.trim().toLowerCase();
   const filtered = members.filter(
@@ -69,19 +79,25 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
           <div>
             <h1 className="font-heading text-base font-semibold">受講者管理</h1>
             <p className="text-xs text-muted-foreground">
-              {isOem
-                ? "全契約企業の受講者（社員）名簿"
-                : `${ws.tenant.name} の社員名簿・所属グループ`}
+              {`${ws.tenant.name} の社員名簿・所属グループ`}
             </p>
           </div>
         </div>
-        {/* ダミー：登録フローは未実装 */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             className="gap-2"
-            onClick={() => setNotice("csv")}
+            onClick={() => setDialog("groups")}
+          >
+            <Users className="size-3.5" />
+            グループの管理
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => setDialog("csv")}
           >
             <FileSpreadsheet className="size-3.5" />
             CSVで一括登録
@@ -89,7 +105,7 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
           <Button
             size="sm"
             className="gap-2"
-            onClick={() => setNotice("add")}
+            onClick={() => setDialog("add")}
           >
             <UserPlus className="size-3.5" />
             社員を追加
@@ -98,25 +114,11 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
       </header>
 
       <div className="mx-auto max-w-6xl px-6 py-6">
-        {notice && (
-          <div className="mb-6 flex items-center gap-4 rounded-lg border bg-card px-4 py-4 text-sm duration-200 animate-in fade-in">
-            {notice === "csv" ? (
-              <FileSpreadsheet className="size-4 shrink-0 text-primary" />
-            ) : (
-              <UserPlus className="size-4 shrink-0 text-primary" />
-            )}
-            <span className="flex-1">{NOTICE_TEXT[notice]}</span>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label="閉じる"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
+        {rowError && (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            {rowError}
+          </p>
         )}
-
         <StatRow
           items={[
             { label: "登録社員数", value: `${members.length} 名` },
@@ -133,7 +135,7 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
           <CardHeader>
             <CardTitle>社員一覧</CardTitle>
             <CardDescription>
-              所属グループは配信時の対象グループ（全社員・新入社員・管理職）と連動します。
+              所属グループは配信時の対象グループと連動します。無効にした受講者は配信の対象から外れます（受講記録は残ります）。
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -177,11 +179,11 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
                 <TableHeader>
                   <TableRow>
                     <TableHead>氏名</TableHead>
-                    {isOem && <TableHead>企業</TableHead>}
                     <TableHead>メールアドレス</TableHead>
                     <TableHead>所属グループ</TableHead>
                     <TableHead>最終アクセス</TableHead>
                     <TableHead>ステータス</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -197,15 +199,10 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
                             </span>
                           </span>
                         </TableCell>
-                        {isOem && (
-                          <TableCell className="text-muted-foreground">
-                            {tenantName(m.corp)}
-                          </TableCell>
-                        )}
                         <TableCell className="text-muted-foreground">
                           <span className="flex items-center gap-2">
                             <Mail className="size-3.5 shrink-0" />
-                            {m.email}
+                            {m.email || "—"}
                           </span>
                         </TableCell>
                         <TableCell>
@@ -226,13 +223,27 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
                         <TableCell>
                           <Badge variant={status.variant}>{status.label}</Badge>
                         </TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <Button size="sm" variant="ghost" onClick={() => setEditing(m)} disabled={pending}>
+                            編集
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className={m.status === "inactive" ? undefined : "text-destructive"}
+                            onClick={() => toggleActive(m)}
+                            disabled={pending}
+                          >
+                            {m.status === "inactive" ? "有効に戻す" : "無効にする"}
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
                   {filtered.length === 0 && (
                     <TableRow>
                       <TableCell
-                        colSpan={isOem ? 6 : 5}
+                        colSpan={6}
                         className="py-6 text-center text-muted-foreground"
                       >
                         条件に一致する社員がいません。
@@ -245,6 +256,17 @@ export function MembersView({ members, groupNames }: { members: Member[]; groupN
           </CardContent>
         </Card>
       </div>
+      <MemberDialog
+        open={dialog === "add" || editing !== null}
+        member={editing}
+        groups={groups}
+        onClose={() => {
+          setDialog(null);
+          setEditing(null);
+        }}
+      />
+      <CsvImportDialog open={dialog === "csv"} onClose={() => setDialog(null)} />
+      <GroupsDialog open={dialog === "groups"} groups={groups} onClose={() => setDialog(null)} />
     </div>
   );
 }

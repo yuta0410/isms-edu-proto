@@ -10,7 +10,16 @@ import { withDbContext } from "@/lib/db";
 
 import type { DalContext } from "./context";
 
-export async function listMembers(ctx: DalContext): Promise<{ members: Member[]; groupNames: string[] }> {
+export interface GroupInfo {
+  id: string;
+  name: string;
+  kind: "all" | "custom";
+  member_count: number;
+  /** 配信の対象になっているか（なっていれば削除できない） */
+  in_use: boolean;
+}
+
+export async function listMembers(ctx: DalContext): Promise<{ members: Member[]; groups: GroupInfo[] }> {
   return withDbContext(ctx.db, async (tx) => {
     const { rows } = await tx.execute<{
       id: string;
@@ -29,9 +38,12 @@ export async function listMembers(ctx: DalContext): Promise<{ members: Member[];
                where gm.member_id = m.id) as groups
         from public.members m join public.tenants t on t.id = m.tenant_id
        order by m.status = 'inactive', m.name`);
-    const groups = await tx.execute<{ name: string }>(
-      sql`select name from public.groups order by kind, name`,
-    );
+    const groups = await tx.execute<GroupInfo & Record<string, unknown>>(sql`
+      select g.id, g.name, g.kind,
+             (select count(*) from public.group_members gm join public.members m on m.id = gm.member_id
+               where gm.group_id = g.id and m.status <> 'inactive')::int as member_count,
+             exists (select 1 from public.delivery_targets t where t.group_id = g.id) as in_use
+        from public.groups g order by g.kind, g.name`);
     return {
       members: rows.map((r) => ({
         ...r,
@@ -39,7 +51,7 @@ export async function listMembers(ctx: DalContext): Promise<{ members: Member[];
         department: r.department ?? "",
         groups: r.groups ?? [],
       })),
-      groupNames: [...new Set(groups.rows.map((g) => g.name))],
+      groups: groups.rows,
     };
   });
 }
