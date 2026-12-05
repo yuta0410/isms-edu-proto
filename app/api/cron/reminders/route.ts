@@ -4,17 +4,8 @@
  * CRON_SECRET（16文字以上）を Authorization: Bearer で送った呼び出しだけを受け付ける。
  * CRON_SECRET が未設定なら、だれも呼べない（503）。
  */
-import { timingSafeEqual } from "node:crypto";
-
+import { cronAuthorized as authorized } from "@/lib/cron/auth";
 import { runAutoReminders } from "@/lib/dal/delivery-writes";
-
-function authorized(request: Request): boolean | null {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || secret.length < 16) return null;
-  const given = Buffer.from(request.headers.get("authorization") ?? "");
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
 
 async function handle(request: Request): Promise<Response> {
   const ok = authorized(request);

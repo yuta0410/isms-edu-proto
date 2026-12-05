@@ -69,6 +69,9 @@ npm run db:check
 | `npm run ops:invite -- [--partner <slug>] --tenant acme --email <アドレス> --name "<氏名>"` | 管理者を招待（所属を登録し、72時間有効の初回パスワード設定リンクをメールで送る。`--no-send` で送らない）。同じ slug の会社が複数のパートナーにあるときは `--partner` が必要 |
 | `npm run ops:demo-accounts` | デモ用アカウント3件を作成・パスワードを合わせ直す（`DEMO_ACCOUNT_PASSWORD`） |
 | `npm run mail:test -- <アドレス>` | 送信テスト |
+| `npm run db:prod:setup [-- --check \| --apply --confirm <接続先の名前>]` | 本番 DB の初期設定（マイグレーション・app_user）と確認。`.env.production.local` だけを読む（`docs/operations.md` の「本番 DB の初期設定」） |
+| `npm run db:backup -- --out <ファイル> \| --upload` | DB のバックアップを手で作る（本番は毎日自動。`docs/backup.md`） |
+| `npm run db:restore -- --file <ファイル> --pglite \| --target <ファイル> --rehearse` | バックアップを空の DB に復元する（`docs/backup.md` の「復元のしかた」） |
 
 ### テスト用データとモニター企業のデータの分け方（T22）
 

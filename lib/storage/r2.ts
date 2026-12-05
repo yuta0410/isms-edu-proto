@@ -60,19 +60,21 @@ function query(q: Record<string, string>) {
 }
 
 /** ヘッダーで署名したリクエストを送る */
-async function send(c: R2Config, method: string, key: string, o: { body?: Uint8Array; headers?: Record<string, string> } = {}) {
+async function send(c: R2Config, method: string, key: string, o: { body?: Uint8Array; headers?: Record<string, string>; query?: Record<string, string> } = {}) {
   const { amz, date } = stamp();
-  const path = `/${enc(c.bucket)}/${encPath(key)}`;
+  // key が空ならバケットそのもの（一覧の取得）
+  const path = key ? `/${enc(c.bucket)}/${encPath(key)}` : `/${enc(c.bucket)}`;
+  const qs = o.query ? query(o.query) : "";
   const payloadHash = sha256(o.body ?? "");
   const headers: Record<string, string> = { host: c.host, "x-amz-content-sha256": payloadHash, "x-amz-date": amz };
   for (const [k, v] of Object.entries(o.headers ?? {})) headers[k.toLowerCase()] = v.trim();
   const names = Object.keys(headers).sort();
-  const canonical = [method, path, "", names.map((n) => `${n}:${headers[n]}\n`).join(""), names.join(";"), payloadHash].join("\n");
+  const canonical = [method, path, qs, names.map((n) => `${n}:${headers[n]}\n`).join(""), names.join(";"), payloadHash].join("\n");
   const scope = `${date}/${REGION}/${SERVICE}/aws4_request`;
   const signature = hmac(signingKey(c, date), ["AWS4-HMAC-SHA256", amz, scope, sha256(canonical)].join("\n")).toString("hex");
   const { host: _host, ...sendHeaders } = headers;
   void _host;
-  return fetch(`${c.endpoint}${path}`, {
+  return fetch(`${c.endpoint}${path}${qs ? `?${qs}` : ""}`, {
     method,
     body: o.body ? Buffer.from(o.body) : undefined,
     headers: { ...sendHeaders, authorization: `AWS4-HMAC-SHA256 Credential=${c.accessKeyId}/${scope}, SignedHeaders=${names.join(";")}, Signature=${signature}` },
@@ -147,4 +149,43 @@ export function presignGet(key: string, o: { expiresSec?: number; downloadName?:
   const canonical = ["GET", path, qs, `host:${c.host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n");
   const signature = hmac(signingKey(c, date), ["AWS4-HMAC-SHA256", amz, scope, sha256(canonical)].join("\n")).toString("hex");
   return `${c.endpoint}${path}?${qs}&X-Amz-Signature=${signature}`;
+}
+
+/** ファイルの中身を読む（運営の手順専用：バックアップの復元）。ないときは null */
+export async function getObject(key: string): Promise<Uint8Array | null> {
+  const c = need();
+  const res = await send(c, "GET", key);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new R2Error(`R2 からの読み取りに失敗しました（${res.status}）`, res.status);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+export interface R2Object {
+  key: string;
+  size: number;
+  lastModified: Date;
+}
+
+const xmlDecode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+
+/** prefix で始まるファイルの一覧（ListObjectsV2。1000件ずつ続きを取る） */
+export async function listObjects(prefix: string): Promise<R2Object[]> {
+  const c = need();
+  const out: R2Object[] = [];
+  let token: string | undefined;
+  for (let page = 0; page < 100; page++) {
+    const q: Record<string, string> = { "list-type": "2", prefix };
+    if (token) q["continuation-token"] = token;
+    const res = await send(c, "GET", "", { query: q });
+    if (!res.ok) throw new R2Error(`R2 の一覧の取得に失敗しました（${res.status}）`, res.status);
+    const xml = await res.text();
+    for (const m of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+      const pick = (tag: string) => m[1].match(new RegExp(`<${tag}>([^<]*)</${tag}>`))?.[1] ?? "";
+      out.push({ key: xmlDecode(pick("Key")), size: Number(pick("Size")), lastModified: new Date(pick("LastModified")) });
+    }
+    const next = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/)?.[1];
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !next) break;
+    token = xmlDecode(next);
+  }
+  return out;
 }

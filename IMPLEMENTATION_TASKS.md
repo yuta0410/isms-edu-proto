@@ -261,9 +261,9 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 - [x] 依存パッケージの脆弱性チェック（`npm audit`）
 
 ### T24. 監視・バックアップ・環境
-- [ ] 本番と検証の2環境（Vercel と Neon それぞれ）
+- [ ] 本番と検証の2環境（Vercel と Neon それぞれ） → 本番の Neon（isms-edu-prod・シンガポール）と R2（isms-edu-prod・APAC）は運営が用意。実行地域を sin1 に。Production の環境変数を登録（RESEND_API_KEY・ANTHROPIC_API_KEY は運営が登録）。本番 DB へのマイグレーションは、接続文字列を手元に用意してから `npm run db:prod:setup`（`docs/operations.md` 7章）
 - [ ] エラー監視（Sentry など） → 比較を `docs/error-monitoring.md` にまとめた（モニター期間は Vercel の Observability Plus を推奨、正式展開で Sentry を検討。未登録。Vercel のプランは要確認）
-- [ ] DBのバックアップ設定（Neon のプランで、過去の時点に戻せる期間を確認）
+- [ ] DBのバックアップ設定（Neon のプランで、過去の時点に戻せる期間を確認） → Neon 無料プランは6時間。毎日 R2 の backups/ に書き出して30日保存する仕組みを実装（`docs/backup.md`。Vercel Schedules の daily-backup）。開発用 DB で書き出し→復元→全表一致を確認。本番での初回の確認はデプロイ後
 - [ ] 本番ドメインの設定（D4）と、メール送信ドメインの認証（SPF / DKIM） → 送信ドメインは e-and-n.co.jp に決定（`docs/email-domain.md`）。DNS・Resend の確認・新しいキー（運営）・Vercel（Preview・Development）と `.env.local` の送信元の変更・テスト送信まで済み（2026-12-05）。受信の確認と古いキーの無効化、本番（Production）の設定と本番ドメイン（D4）が残り
 - [ ] 正式展開（複数社への提供）の前に Resend を Pro プランに切り替え、MAIL_DAILY_LIMIT を見直す
 - [x] OEM が配信を代行する場合の運用手順（OEM 担当者にその会社の管理者の所属を付与する）を運用マニュアルに書く → `docs/operations.md`。OEM のアカウントに会社の所属を足すと OEM の画面が優先されるため、代行用の別アドレスで招待する
@@ -444,3 +444,4 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 | 2026-12-05 | T24・T25 追記 | ユーザー確認：テストメールは受信トレイに届き SPF・DKIM・DMARC はすべて PASS（送信ドメインの切り替え完了）。Anthropic は Console のワークスペース設定で保存が米国・処理は既定のグローバルと確認し、プライバシーポリシーの【要確認】を「保存は米国、処理は米国を含む各地域」に記入 |
 | 2026-12-05 | V05 修正・V03 確認 | 不審メールの見本の囲み枠の内側に余白（上下左右 約7px）を付け、差出人の名前と ① の枠の間を広げた（ほかの行の間隔を詰めてメールの枠に収めた）。標的型メール教材を同じ条件で書き出し直し（3分17秒・書き出し約10.6分・メモリ最大1.81GB・自動再開なし）、中盤の静止画で重なりがないことを確認。VOICEVOX No.7 の利用規約を公式ページで確認し `video/docs/licenses/voicevox-No.7.md` にまとめた（**商用利用は権利者への事前の相談が必要・費用がかかる場合あり【要確認】**）。今の MP4 は最後の画面に「VOICEVOX:No.7」があり規約の「動画内」の表記を満たす。受講画面・chapters.json・メタデータへの追加の提案は `video/docs/credit-proposal.md`（直すのは確認のあと） |
 | 2026-12-05 | T24・T26 準備 | (1) 作業一覧に残っていた Supabase の表記を Neon に合わせた（Phase V の V08 と過去の記録は残した）。(2) 開発用 DB の作り直しのスクリプト `db:rebuild-dev`（確認／リハーサル／`--execute --confirm <接続先の名前>`。表を消してマイグレーション13件とシードを1つのトランザクションで入れ直す。本番のパートナーがある DB では止まる）と手順書 `docs/dev-db-rebuild.md`。リハーサルは通過（28.6秒、取り消し後の件数は元と同じ）。実際の作り直しはしていない。(3) 2社でデータが混ざらないことの画面確認は、空きメモリが 0.6GB（2GB 未満）のため飛ばした。(4) モニターの指標の案 `docs/monitor-metrics.md`（集計の SQL は確認用の会社で動作を確認）。(5) エラー監視の比較 `docs/error-monitoring.md`（未登録） |
+| 2026-12-05 | T24 本番の準備 | 運営が本番の Neon（isms-edu-prod・シンガポール・無料プラン）と R2（isms-edu-prod・APAC）を用意。(1) `vercel.json` の実行地域を sin1 に。(2) Production の環境変数を登録：APP_DB_PASSWORD・BETTER_AUTH_SECRET・CRON_SECRET は乱数で新しく作成（値は表示していない）、R2_ENDPOINT（開発用と同じアカウント）・R2_BUCKET=isms-edu-prod・BETTER_AUTH_URL・MAIL_FROM_ADDRESS・MAIL_FROM_NAME・ANTHROPIC_MODEL。デモ用（NEXT_PUBLIC_DEMO_MODE・DEMO_ACCOUNT_PASSWORD）は本番に入れない。RESEND_API_KEY・ANTHROPIC_API_KEY は運営が登録。(3) Production の DB の接続文字列は読み出せない設定のため、本番 DB の設定は `npm run db:prod:setup`（構造を開発用 DB と比較・RLS の拒否を確認、データを残さない）を用意し、開発用 DB で動作を確認して止めた。運営が `.env.production.local` に接続文字列を貼ってから実行する。(4) 毎日のバックアップ（`/api/cron/backup`・R2 の backups/・30日保存・最新7件は必ず残す）と復元のスクリプトを実装。開発用 DB で書き出し→組み込みの Postgres に復元→全23表の中身が一致、開発用 R2 への保存・読み戻し・削除を確認。GitHub Actions との比較と Neon の有料プランとの費用の比較を `docs/backup.md` に。(5) 規約類のバックアップの期間を「毎日1回取得・30日保存」に、委託先の地域を本番の値に |
