@@ -39,12 +39,22 @@ const COUNT_TABLES = [
   "public.audit_events",
   "public.mail_logs",
   "public.ai_generations",
+  "public.ai_api_calls",
   "auth.users",
 ];
 
 async function counts(db: Client): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (const t of COUNT_TABLES) {
+    // マイグレーションの前の DB にはまだない表もある（そのときは 0 件）
+    const { rows: exists } = await db.query<{ ok: boolean }>(
+      "select to_regclass($1) is not null as ok",
+      [t],
+    );
+    if (!exists[0].ok) {
+      out[t] = 0;
+      continue;
+    }
     const { rows } = await db.query<{ n: number }>(
       `select count(*)::int n from ${t}`,
     );

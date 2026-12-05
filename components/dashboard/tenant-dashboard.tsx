@@ -28,10 +28,13 @@ export function TenantDashboard({
   rows,
   summaries,
   insights,
+  aiUsage,
 }: {
   rows: Enrollment[];
   summaries: DeliverySummary[];
   insights: TenantInsights;
+  /** 今月の教材の生成回数と上限（料金は出さない） */
+  aiUsage?: { used: number; limit: number };
 }) {
   const ws = useTenantWorkspace();
   const firstCourse = (category: string) =>
@@ -48,6 +51,11 @@ export function TenantDashboard({
             <p className="text-xs text-muted-foreground">
               {ws.tenant.name} の教育実施状況
             </p>
+            {aiUsage && (
+              <p className="text-xs text-muted-foreground" data-testid="ai-usage">
+                {`今月の教材の生成：${aiUsage.used} / ${aiUsage.limit} 回（残り ${Math.max(aiUsage.limit - aiUsage.used, 0)} 回）`}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2">

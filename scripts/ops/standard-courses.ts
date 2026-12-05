@@ -25,6 +25,7 @@ import { join } from "node:path";
 import type { Client } from "pg";
 
 import { generateDeck } from "@/lib/ai/generate";
+import { recordParams, type ApiCallRecord } from "@/lib/ai/usage";
 import { aiConfig } from "@/lib/ai/config";
 import { deckSha256 } from "@/lib/deck-hash";
 import { estimateMinutes, MINUTES_RULE, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, standardDeckProblems, structureProblems } from "@/lib/deck-rules";
@@ -228,9 +229,19 @@ async function cmdGenerate(db: Client, a: Args) {
     const genId = rows[0].id;
     const t0 = Date.now();
     process.stdout.write(`${t.slug}：生成中…`);
+    const calls: ApiCallRecord[] = [];
     const out = await generateDeck({ keyword: t.keyword, outline: t.outline, standard: true, companyName: null, policyRules: [] }, (p) => {
       if (p.type === "retry") process.stdout.write("（作り直し）");
-    });
+    }, undefined, { onCall: (c) => void calls.push(c) });
+    // Claude API の使用量（呼び出しごと。運営の分＝会社なし。API 使用量の画面に出る）
+    for (const c of calls) {
+      await db.query(
+        `insert into public.ai_api_calls (partner_id, tenant_id, user_id, feature, generation_id, attempt, requested_model, model,
+           fallback_count, status, error_code, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, duration_ms, cost_usd)
+         values ($1, null, $2, 'standard_deck', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+        [partner, userId, genId, ...recordParams(c)],
+      );
+    }
     await db.query(
       `update public.ai_generations set status = $2, attempts = $3, input_tokens = $4, output_tokens = $5, duration_ms = $6,
               error = $7, model = $8, finished_at = now() where id = $1`,

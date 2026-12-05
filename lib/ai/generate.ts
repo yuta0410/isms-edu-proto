@@ -15,6 +15,7 @@ import type { SlideDeck } from "@/lib/types";
 import { aiConfig } from "./config";
 import { buildAdditionPrompt, buildUserPrompt, SYSTEM } from "./prompts";
 import { ADDITION_JSON_SCHEMA, DECK_JSON_SCHEMA, type DeckPolicyRule, validateAddition, validateDeck } from "./schema";
+import { type AiHooks, callFromMessage, errorCodeOf, failedCall } from "./usage";
 
 export type GenerateProgress =
   | { type: "attempt"; attempt: number; maxAttempts: number }
@@ -74,12 +75,21 @@ async function runStructured<T>(
   },
   onProgress: (p: GenerateProgress) => void,
   signal?: AbortSignal,
+  hooks: AiHooks = {},
 ): Promise<{ status: GenerateOutcome["status"]; value: T | null; model: string; attempts: number; inputTokens: number; outputTokens: number; error: string | null }> {
   const cfg = aiConfig();
   if (!cfg.model || !cfg.hasKey) {
     return { status: "failed", value: null, model: cfg.model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0, error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません" };
   }
-  const client = new Anthropic();
+  const client = hooks.client ?? new Anthropic();
+  // 呼び出しごとの使用量の記録（API 使用量の画面用）。記録の失敗で生成を止めない
+  const report = (c: Parameters<NonNullable<AiHooks["onCall"]>>[0]) => {
+    try {
+      hooks.onCall?.(c);
+    } catch {
+      // 記録できなくても続ける
+    }
+  };
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.firstPrompt }];
   let inputTokens = 0;
   let outputTokens = 0;
@@ -95,6 +105,7 @@ async function runStructured<T>(
     let text = "";
     let last = { slides: -1, questions: -1 };
     let message: Anthropic.Beta.BetaMessage;
+    const callStartedAt = Date.now();
     try {
       const stream = client.beta.messages.stream(
         {
@@ -122,6 +133,7 @@ async function runStructured<T>(
       });
       message = await stream.finalMessage();
     } catch (e) {
+      report(failedCall({ attempt, requestedModel: cfg.model, errorCode: errorCodeOf(e, Boolean(signal?.aborted)), durationMs: Date.now() - callStartedAt }));
       const reason = signal?.aborted
         ? "生成に時間がかかりすぎたため打ち切りました。もう一度お試しください"
         : e instanceof Anthropic.AuthenticationError
@@ -148,7 +160,10 @@ async function runStructured<T>(
       onProgress({ type: "fallback", model: message.model });
     }
 
+    const call = (status: "succeeded" | "invalid_output" | "refused") =>
+      report(callFromMessage(message, { attempt, requestedModel: cfg.model!, status, durationMs: Date.now() - callStartedAt }));
     if (message.stop_reason === "refusal") {
+      call("refused");
       return {
         status: "failed", value: null, model, attempts: attempt, inputTokens, outputTokens,
         error: "このテーマは AI が安全上の理由で作成を断りました。テーマや追加指示の書き方を変えてください",
@@ -171,9 +186,13 @@ async function runStructured<T>(
     else if (parsed === null) problems = ["JSON として読み取れませんでした"];
     else {
       const v = opts.validate(parsed);
-      if (v.ok) return { status: "succeeded", value: v.value, model, attempts: attempt, inputTokens, outputTokens, error: null };
+      if (v.ok) {
+        call("succeeded");
+        return { status: "succeeded", value: v.value, model, attempts: attempt, inputTokens, outputTokens, error: null };
+      }
       problems = v.problems;
     }
+    call("invalid_output");
     lastProblem = problems.join(" / ");
     if (attempt < cfg.maxAttempts && Date.now() - startedAt < cfg.retryDeadlineMs) {
       onProgress({ type: "retry", reason: problems[0] ?? "形式が合いませんでした" });
@@ -204,6 +223,7 @@ export async function generateDeck(
   input: GenerateInput,
   onProgress: (p: GenerateProgress) => void,
   signal?: AbortSignal,
+  hooks: AiHooks = {},
 ): Promise<GenerateOutcome> {
   const vopts = input.standard
     ? { hasInstruction: false, policyRules: [], standard: true }
@@ -221,6 +241,7 @@ export async function generateDeck(
     },
     onProgress,
     signal,
+    hooks,
   );
   return { status: r.status, deck: r.value, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error };
 }
@@ -233,6 +254,7 @@ export async function customizeDeck(
   input: { base: SlideDeck; instruction?: string; companyName?: string | null; policyRules?: PolicyRuleInput[] },
   onProgress: (p: GenerateProgress) => void,
   signal?: AbortSignal,
+  hooks: AiHooks = {},
 ): Promise<GenerateOutcome> {
   const L = TEXT_LIMITS;
   const maxSlides = Math.min(2, L.slides.max - input.base.slides.length);
@@ -254,6 +276,7 @@ export async function customizeDeck(
     },
     onProgress,
     signal,
+    hooks,
   );
   if (!r.value) return { status: r.status, deck: null, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error };
   const base = input.base;

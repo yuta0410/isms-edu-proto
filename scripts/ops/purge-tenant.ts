@@ -30,6 +30,7 @@ const GUARDS: [string, string][] = [
   ["public.evidence_reports", "evidence_reports_no_delete"],
   ["public.evidence_reports", "evidence_reports_guard"],
   ["public.mail_logs", "mail_logs_append_only"],
+  ["public.ai_api_calls", "ai_api_calls_append_only"],
   ["public.ai_generations", "ai_generations_guard"],
   ["public.course_versions", "course_versions_guard"],
   ["public.slides", "slides_content_guard"],
@@ -48,6 +49,13 @@ const STEPS: [string, string][] = [
     "delete from public.evidence_reports where tenant_id = $1",
   ],
   ["送信履歴", "delete from public.mail_logs where tenant_id = $1"],
+  [
+    "Claude API の使用量",
+    `delete from public.ai_api_calls where tenant_id = $1
+        or generation_id in (select id from public.ai_generations where tenant_id = $1
+          or course_version_id in (select id from public.course_versions where tenant_id = $1)
+          or policy_id in (select id from public.policies where tenant_id = $1))`,
+  ],
   [
     "AI の記録",
     `delete from public.ai_generations where tenant_id = $1

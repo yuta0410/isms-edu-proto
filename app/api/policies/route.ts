@@ -10,8 +10,10 @@
 import { createHash } from "node:crypto";
 
 import { extractPolicy } from "@/lib/ai/policy-extract";
+import type { ApiCallRecord } from "@/lib/ai/usage";
 import { aiConfig } from "@/lib/ai/config";
 import { recordAiUsage } from "@/lib/dal/ai-generations";
+import { recordAiCalls } from "@/lib/dal/ai-usage";
 import { recordAudit } from "@/lib/dal/audit";
 import type { DalContext } from "@/lib/dal/context";
 import { createPolicy, failExtraction, saveExtraction } from "@/lib/dal/policies";
@@ -58,7 +60,13 @@ export async function POST(request: Request) {
   const timer = setTimeout(() => abort.abort(), HARD_STOP_MS);
   const t0 = Date.now();
   try {
-    const out = await extractPolicy(bytes, abort.signal);
+    // Claude API の呼び出しごとの使用量（抽出・書き起こしの2回）
+    const calls: { kind: "extract" | "transcribe"; call: ApiCallRecord }[] = [];
+    const out = await extractPolicy(bytes, abort.signal, { onCall: (kind, call) => void calls.push({ kind, call }) });
+    for (const kind of ["extract", "transcribe"] as const) {
+      await recordAiCalls(ctx, kind === "extract" ? "policy_extract" : "policy_transcribe", null,
+        calls.filter((c) => c.kind === kind).map((c) => c.call));
+    }
     console.info(
       `[policy] ${out.status} model=${out.model} in=${out.inputTokens} out=${out.outputTokens} rules=${out.rules.length} ${Date.now() - t0}ms`,
     );

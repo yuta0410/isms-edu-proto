@@ -17,6 +17,9 @@
  *   AI_TRANSCRIBE_MAX_TOKENS  書き起こしの出力の上限（既定 32000、最大 64000）
  *   POLICY_MONTHLY_LIMIT      会社ごとの月の規定登録数（既定 10）
  *   POLICY_BURST_LIMIT        同じ人が10分間に登録できる数（既定 3）
+ * API 使用量の料金の見込み（lib/ai/pricing.ts・docs/api-usage.md）
+ *   AI_PRICING_JSON           モデルごとの単価の上書き（既定は Anthropic の料金ページの値）
+ *   AI_USD_JPY                円に直す為替（既定 150）
  */
 import "server-only";
 

@@ -17,6 +17,7 @@ import {
   CalendarRange,
   SquareKanban,
   Users,
+  Activity,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -46,6 +47,7 @@ const NAV: Record<WorkspaceMode, NavItem[]> = {
     { href: "/admin/schedule", label: "監査スケジュール", icon: CalendarRange },
     { href: "/admin/opportunities", label: "提案パイプライン", icon: SquareKanban },
     { href: "/admin/courses", label: "監修教材ライブラリ", icon: Layers },
+    { href: "/admin/usage", label: "API 使用量", icon: Activity },
   ],
 };
 

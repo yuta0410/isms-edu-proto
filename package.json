@@ -15,6 +15,7 @@
     "db:verify": "tsx scripts/db/verify.ts",
     "db:test:rls": "tsx scripts/db/test-rls.ts",
     "test:empty": "tsx scripts/test/empty-state.ts",
+    "test:ai-usage": "tsx --conditions=react-server scripts/test/ai-usage.ts",
     "db:rebuild-dev": "tsx --conditions=react-server scripts/db/rebuild-dev.ts",
     "db:prod:setup": "tsx scripts/db/prod-setup.ts",
     "db:backup": "tsx --conditions=react-server scripts/db/backup.ts",

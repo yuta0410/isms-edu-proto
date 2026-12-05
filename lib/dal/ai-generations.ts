@@ -18,7 +18,10 @@ export interface GenerationUsage {
   companyName: string | null;
 }
 
-/** 今月の生成回数と上限 */
+/**
+ * 今月の生成回数と上限。DB の上限の確認（app.ai_generations_this_month）と同じ数え方：
+ * 教材の生成（kind = 'deck'。作り直しを含めて1回）で、失敗したものは数えない。規定の読み取りは数えない
+ */
 export async function getGenerationUsage(ctx: DalContext): Promise<GenerationUsage> {
   return withDbContext(ctx.db, async (tx) => {
     const t = ctx.isOem
@@ -30,7 +33,7 @@ export async function getGenerationUsage(ctx: DalContext): Promise<GenerationUsa
         ).rows[0] ?? null;
     const used = await tx.execute<{ n: number }>(
       sql`select count(*)::int as n from public.ai_generations
-           where status <> 'failed'
+           where kind = 'deck' and status <> 'failed'
              and created_at >= (date_trunc('month', now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo')
              and ${ctx.isOem ? sql`tenant_id is null` : sql`tenant_id = app.active_tenant_id()`}`,
     );

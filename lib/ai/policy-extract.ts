@@ -13,6 +13,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
 
 import { aiConfig } from "./config";
+import { type AiHooks, type ApiCallRecord, callFromMessage, errorCodeOf, failedCall } from "./usage";
 
 const CATEGORY_KEYS = [...QUIZ_CATEGORIES.map((c) => c.key), "other"] as const;
 
@@ -123,13 +124,38 @@ function errorText(e: unknown, signal?: AbortSignal): string {
   return "AI の呼び出しに失敗しました";
 }
 
-export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<PolicyExtractOutcome> {
+/** 呼び出しが終わるまでの時間を測る（使用量の記録用） */
+async function timed<T>(p: Promise<T>): Promise<{ value: T; ms: number }> {
+  const t0 = Date.now();
+  try {
+    return { value: await p, ms: Date.now() - t0 };
+  } catch (e) {
+    throw Object.assign(new Error("call failed"), { cause: e, ms: Date.now() - t0 });
+  }
+}
+
+/**
+ * hooks.onCall：Claude API の呼び出しごとの使用量（抽出・書き起こしの2回）。種類は呼ぶ側が付ける
+ * （extract = ルールの抽出、transcribe = 本文の書き起こし）
+ */
+export async function extractPolicy(
+  pdf: Buffer,
+  signal?: AbortSignal,
+  hooks: Omit<AiHooks, "onCall"> & { onCall?: (kind: "extract" | "transcribe", call: ApiCallRecord) => void } = {},
+): Promise<PolicyExtractOutcome> {
   const cfg = aiConfig();
   const transcribeModel = process.env.AI_TRANSCRIBE_MODEL?.trim() || "claude-haiku-5-5";
   const base = { title: "", rules: [], text: null, textTruncated: false, model: cfg.model ?? "", inputTokens: 0, outputTokens: 0 };
   if (!cfg.model || !cfg.hasKey) return { ...base, status: "failed", error: "AI の設定（ANTHROPIC_MODEL / ANTHROPIC_API_KEY）がされていません", usage: { extract: { model: "", status: "failed", inputTokens: 0, outputTokens: 0, error: null }, transcribe: { model: "", status: "failed", inputTokens: 0, outputTokens: 0, error: null } } };
 
-  const client = new Anthropic();
+  const client = hooks.client ?? new Anthropic();
+  const report = (kind: "extract" | "transcribe", c: ApiCallRecord) => {
+    try {
+      hooks.onCall?.(kind, c);
+    } catch {
+      // 記録できなくても続ける
+    }
+  };
   const doc: Anthropic.Beta.BetaRequestDocumentBlock = {
     type: "document",
     source: { type: "base64", media_type: "application/pdf", data: pdf.toString("base64") },
@@ -166,7 +192,25 @@ export async function extractPolicy(pdf: Buffer, signal?: AbortSignal): Promise<
     )
     .finalMessage();
 
-  const [rulesRes, textRes] = await Promise.allSettled([rulesCall, textCall]);
+  const [rulesTimed, textTimed] = await Promise.allSettled([timed(rulesCall), timed(textCall)]);
+  // 呼び出しごとの使用量を記録する（応答の中身は渡さない）
+  const record = (kind: "extract" | "transcribe", requestedModel: string, r: typeof rulesTimed | typeof textTimed) => {
+    if (r.status === "fulfilled") {
+      const m = r.value.value;
+      report(kind, callFromMessage(m, { attempt: 1, requestedModel, status: m.stop_reason === "refusal" ? "refused" : "succeeded", durationMs: r.value.ms }));
+    } else {
+      const err = r.reason as { cause?: unknown; ms?: number };
+      report(kind, failedCall({ attempt: 1, requestedModel, errorCode: errorCodeOf(err?.cause, Boolean(signal?.aborted)), durationMs: err?.ms ?? 0 }));
+    }
+  };
+  record("extract", cfg.model, rulesTimed);
+  record("transcribe", transcribeModel, textTimed);
+  const unwrap = <T,>(r: PromiseSettledResult<{ value: T; ms: number }>): PromiseSettledResult<T> =>
+    r.status === "fulfilled"
+      ? { status: "fulfilled", value: r.value.value }
+      : { status: "rejected", reason: (r.reason as { cause?: unknown })?.cause ?? r.reason };
+  const rulesRes = unwrap(rulesTimed);
+  const textRes = unwrap(textTimed);
   const usage = {
     extract: { model: cfg.model, status: "failed", inputTokens: 0, outputTokens: 0, error: null } as CallUsage,
     transcribe: { model: transcribeModel, status: "failed", inputTokens: 0, outputTokens: 0, error: null } as CallUsage,

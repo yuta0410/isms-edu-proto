@@ -19,7 +19,7 @@
 | A7  | 受講リンクが使われた割合                 | メールが読まれて開かれたか         | `learner_link_tokens`（`used_at`）                                           |
 | A8  | 教材ごとの版の数（改訂の回数）           | 承認後に直す必要がどれだけ出たか   | `course_versions`（`version_no`）                                            |
 | A9  | 下書きを作ってから承認までの時間         | 教材づくりにかかった日数           | `course_versions`（`created_at` → `approved_at`）                            |
-| A10 | AI 生成の回数・成功率・時間・トークン数  | AI 生成の使われ方と費用の見積もり  | `ai_generations`                                                             |
+| A10 | AI 生成の回数・成功率・時間・トークン数  | AI 生成の使われ方と費用の見積もり  | `ai_generations`（呼び出しごとのトークン数・料金の見込みは `ai_api_calls`。`docs/api-usage.md`） |
 | A11 | 社内規定の登録から有効化までの時間       | 社内規定の取り込みの手間           | `policies`（`uploaded_at` → `activated_at`）、`policy_rules`（確認した件数） |
 | A12 | 証跡の発行回数・ダウンロード回数         | 証跡の機能が使われたか             | `evidence_reports`、`audit_events`（`evidence.download`）                    |
 | A13 | 管理者のログイン回数・操作の回数         | 管理画面がどれだけ使われたか       | `audit_events`（`auth.login`・`delivery.create` など）                       |

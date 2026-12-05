@@ -12,7 +12,9 @@
  */
 import { aiConfig } from "@/lib/ai/config";
 import { customizeDeck, generateDeck, type GenerateProgress } from "@/lib/ai/generate";
+import type { ApiCallRecord } from "@/lib/ai/usage";
 import { finishGeneration, startGeneration } from "@/lib/dal/ai-generations";
+import { recordAiCalls } from "@/lib/dal/ai-usage";
 import type { DalContext } from "@/lib/dal/context";
 import { getApprovedVersionForUse } from "@/lib/dal/courses";
 import { getActivePolicyRules } from "@/lib/dal/policies";
@@ -104,9 +106,12 @@ export async function POST(request: Request) {
       }, HEARTBEAT_MS);
       const stop = new AbortController();
       const timer = setTimeout(() => stop.abort(), HARD_STOP_MS);
+      // Claude API の呼び出しごとの使用量（作り直しも1回ずつ）。生成の記録の後でまとめて保存する
+      const calls: ApiCallRecord[] = [];
+      const hooks = { onCall: (c: ApiCallRecord) => void calls.push(c) };
       const outcome = await (base
-        ? customizeDeck({ base: base.deck, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal)
-        : generateDeck({ keyword, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal)
+        ? customizeDeck({ base: base.deck, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal, hooks)
+        : generateDeck({ keyword, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal, hooks)
       ).catch((): Awaited<ReturnType<typeof generateDeck>> => ({
         status: "failed", deck: null, model: cfg.model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0,
         error: "生成中に問題が起きました",
@@ -114,6 +119,7 @@ export async function POST(request: Request) {
       clearInterval(heartbeat);
       clearTimeout(timer);
       await finishGeneration(ctx, started.id, { ...outcome, durationMs: Date.now() - t0 });
+      await recordAiCalls(ctx, base ? "deck_customize" : "deck_generate", started.id, calls);
       console.info(`[ai] 生成 ${outcome.status}：${outcome.attempts}回・入力 ${outcome.inputTokens}・出力 ${outcome.outputTokens} トークン・${Math.round((Date.now() - t0) / 1000)}秒`);
       if (outcome.deck) send({ type: "done", deck: outcome.deck, generationId: started.id, sourceVersionId: base?.versionId ?? null });
       else send({ type: "error", error: outcome.error ?? "生成に失敗しました" });

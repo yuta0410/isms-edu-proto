@@ -1,5 +1,6 @@
 import { OemDashboard } from "@/components/dashboard/oem-dashboard";
 import { TenantDashboard } from "@/components/dashboard/tenant-dashboard";
+import { getGenerationUsage } from "@/lib/dal/ai-generations";
 import { requireDalContext } from "@/lib/dal/context";
 import {
   listDeliverySummaries,
@@ -18,12 +19,19 @@ export default async function DashboardPage() {
     ]);
     return <OemDashboard summaries={summaries} categoryStats={categoryStats} />;
   }
-  const [summaries, rows, insights] = await Promise.all([
+  const [summaries, rows, insights, usage] = await Promise.all([
     listDeliverySummaries(ctx),
     listTenantEnrollments(ctx),
     getTenantInsights(ctx),
+    getGenerationUsage(ctx),
   ]);
+  // 会社の管理者には、今月の教材の生成回数と上限までの残りだけを出す（料金は出さない）
   return (
-    <TenantDashboard rows={rows} summaries={summaries} insights={insights} />
+    <TenantDashboard
+      rows={rows}
+      summaries={summaries}
+      insights={insights}
+      aiUsage={{ used: usage.used, limit: usage.limit }}
+    />
   );
 }

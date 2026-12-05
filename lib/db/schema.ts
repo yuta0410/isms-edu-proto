@@ -12,6 +12,7 @@ import {
   inet,
   integer,
   jsonb,
+  numeric,
   pgSchema,
   pgTable,
   primaryKey,
@@ -486,4 +487,29 @@ export const aiGenerations = pgTable("ai_generations", {
   /** 種類（T14）：教材生成／規定の抽出／本文の書き起こし。月の上限は教材生成だけを数える */
   kind: text("kind", { enum: ["deck", "standard_deck", "policy_extract", "policy_transcribe"] }).notNull().default("deck"),
   policyId: uuid("policy_id"),
+});
+
+/** Claude API の呼び出しごとの使用量（0013。追記のみ。プロンプト・返答の中身は持たない。tenant_id が空は運営の分） */
+export const aiApiCalls = pgTable("ai_api_calls", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: createdAt(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id"),
+  userId: uuid("user_id"),
+  feature: text("feature", {
+    enum: ["deck_generate", "deck_customize", "standard_deck", "policy_extract", "policy_transcribe"],
+  }).notNull(),
+  generationId: uuid("generation_id"),
+  attempt: smallint("attempt").notNull().default(1),
+  requestedModel: text("requested_model").notNull(),
+  model: text("model").notNull(),
+  fallbackCount: smallint("fallback_count").notNull().default(0),
+  status: text("status", { enum: ["succeeded", "invalid_output", "refused", "failed"] }).notNull(),
+  errorCode: text("error_code"),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+  cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+  durationMs: integer("duration_ms"),
+  costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
 });
