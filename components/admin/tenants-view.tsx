@@ -48,7 +48,8 @@ const STATUS_META: Record<
   { label: string; variant: "success" | "warning" | "destructive" }
 > = {
   active: { label: "稼働中", variant: "success" },
-  trial: { label: "トライアル", variant: "warning" },
+  // trial は画面に出さない（DAL で active に寄せている）。型を満たすための保険
+  trial: { label: "稼働中", variant: "success" },
   suspended: { label: "停止中", variant: "destructive" },
 };
 

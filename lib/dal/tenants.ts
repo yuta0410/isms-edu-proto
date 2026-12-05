@@ -40,7 +40,8 @@ export async function listTenantAccounts(ctx: DalContext): Promise<TenantAccount
   return rows.map((r) => ({
     ...r,
     employee_count: r.employee_count ?? 0,
-    status: (["active", "trial"].includes(r.status) ? r.status : "suspended") as TenantStatus,
+    // trial（モニター企業）は内部の判定（AI 生成の上限など）にだけ使い、画面には出さない。表示上は稼働中と同じ
+    status: (["active", "trial"].includes(r.status) ? "active" : "suspended") as TenantStatus,
     contract_started_on: r.contract_started_on ?? "",
     contract_renewal_on: r.contract_renewal_on ?? "",
     audit_on: r.audit_on ?? "",
