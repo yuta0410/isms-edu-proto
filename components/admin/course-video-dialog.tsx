@@ -9,8 +9,10 @@ import { RenderPanel } from "@/components/admin/render-panel";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { VideoSources } from "@/components/video-sources";
 import type { VersionInfo } from "@/lib/dal/courses";
 import type { VideoInfo } from "@/lib/dal/videos";
+import { deckSourceList } from "@/lib/sources";
 import { keepSourceFresh } from "@/video/src/player/mp4";
 
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
@@ -93,7 +95,7 @@ function Body({ versionId }: { versionId: string }) {
           </p>
         )}
         {videos.map((v) => (
-          <RenderedVideo key={v.id} v={v} versionId={versionId} />
+          <RenderedVideo key={v.id} v={v} versionId={versionId} sources={version ? deckSourceList(version.deck.slides) : null} />
         ))}
       </TabsContent>
       <TabsContent value="preview" className="mt-3">
@@ -112,7 +114,16 @@ function Body({ versionId }: { versionId: string }) {
   );
 }
 
-function RenderedVideo({ v, versionId }: { v: VideoInfo; versionId: string }) {
+function RenderedVideo({
+  v,
+  versionId,
+  sources,
+}: {
+  v: VideoInfo;
+  versionId: string;
+  /** その版の出典（版を読み込めていないときは null） */
+  sources: { public: string[]; policy: string[] } | null;
+}) {
   // 署名付き URL の期限（1時間）の前に取り直し、再生位置を保ったまま差し替える
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -153,6 +164,7 @@ function RenderedVideo({ v, versionId }: { v: VideoInfo; versionId: string }) {
         <p className="text-sm text-destructive">動画の保存先（R2）が設定されていないため、再生できません。</p>
       )}
       {v.voiceCredit && <p className="text-xs text-muted-foreground">ナレーション　{v.voiceCredit}</p>}
+      {sources && <VideoSources sources={sources} />}
       <ol className="text-xs text-muted-foreground">
         {v.chapters.map((c) => (
           <li key={c.index} className="flex gap-2">

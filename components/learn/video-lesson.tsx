@@ -10,6 +10,7 @@ import type { MyProgress } from "@/lib/dal/learner";
 import type { VideoInfo } from "@/lib/dal/videos";
 // 受講用の再生部品（video/ の部品。Remotion は読み込まない。video/docs/integration-guide.md）
 import { LessonMp4Player, type LessonVideoEvent } from "@/video/src/player/mp4";
+import { VideoSources } from "@/components/video-sources";
 
 type Ranges = [number, number][];
 
@@ -37,6 +38,7 @@ export function VideoLesson({
   progress,
   homeHref,
   onProceed,
+  sources,
 }: {
   title: string;
   deliveryId: string;
@@ -44,6 +46,8 @@ export function VideoLesson({
   progress: MyProgress;
   homeHref: string;
   onProceed: () => void;
+  /** その版の出典（動画の下にクレジットと並べて出す） */
+  sources?: { public: string[]; policy: string[] };
 }) {
   const [completed, setCompleted] = useState(progress.videoCompleted);
   const [clientDone, setClientDone] = useState(false);
@@ -196,6 +200,11 @@ export function VideoLesson({
 
         {/* クレジット（VOICEVOX の規約により、動画の最後に加えて受講画面にも表示する） */}
         {video.voiceCredit && <p className="mt-3 text-xs text-slate-400">ナレーション　{video.voiceCredit}</p>}
+        {sources && (
+          <div className="mt-2">
+            <VideoSources sources={sources} tone="dark" />
+          </div>
+        )}
 
         <div className="mt-6 flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-slate-300">

@@ -22,6 +22,7 @@ import { recordSlideAction, submitQuizAction } from "@/app/learn/actions";
 import type { MyProgress, QuizResult } from "@/lib/dal/learner";
 import type { VideoInfo } from "@/lib/dal/videos";
 import { VideoLesson } from "@/components/learn/video-lesson";
+import { deckSourceList } from "@/lib/sources";
 import { passRateText } from "@/lib/deck-rules";
 import { DEMO_MODE } from "@/lib/demo/mode";
 import type { Course } from "@/lib/types";
@@ -151,6 +152,7 @@ export function CoursePlayer({
         progress={progress}
         homeHref={homeHref}
         onProceed={() => setPhase("quiz")}
+        sources={deckSourceList(course.slides)}
       />
     );
   }

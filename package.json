@@ -18,6 +18,7 @@
     "start:dev-db": "node scripts/test/start-dev-db.mjs",
     "test:ai-usage": "tsx --conditions=react-server scripts/test/ai-usage.ts",
     "test:render": "tsx --conditions=react-server scripts/test/render.ts",
+    "test:video-sources": "tsx scripts/test/video-sources.ts",
     "db:rebuild-dev": "tsx --conditions=react-server scripts/db/rebuild-dev.ts",
     "db:prod:setup": "tsx scripts/db/prod-setup.ts",
     "db:backup": "tsx --conditions=react-server scripts/db/backup.ts",

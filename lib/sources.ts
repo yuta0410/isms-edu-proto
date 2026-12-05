@@ -134,3 +134,27 @@ export function deckPublicSources(slides: { sources?: SlideSource[] }[]): string
   };
   return out.sort((a, b) => order(a) - order(b));
 }
+
+/**
+ * 動画の下に出す出典（その版のスライドに入っている出典をまとめたもの）。
+ * public：公開資料（スライドと同じ書き方。重複なし・一覧の順）、policy：社内規定（重複なし・出てきた順）。
+ * 管理者の追加指示は出典の一覧には出さない（スライドでだけ示す）
+ */
+export function deckSourceList(slides: { sources?: SlideSource[] }[]): { public: string[]; policy: string[] } {
+  const policy: string[] = [];
+  for (const s of slides)
+    for (const x of s.sources ?? []) {
+      if (x.kind !== "policy") continue;
+      const label = sourceLabel(x);
+      if (!policy.includes(label)) policy.push(label);
+    }
+  return { public: deckPublicSources(slides), policy };
+}
+
+/** 出典の1行を、文字と URL の部分に分ける（URL はリンクにするため） */
+export function splitSourceUrls(label: string): { text: string; url?: string }[] {
+  return label
+    .split(/(https?:\/\/[^\s）)」]+)/)
+    .filter((t) => t !== "")
+    .map((t) => (/^https?:\/\//.test(t) ? { text: t, url: t } : { text: t }));
+}

@@ -201,7 +201,13 @@ async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: L
         { path: "/learn", label: "受講する教材の一覧", has: ["動画なし", "動画が消えた", "動画あり"], not: [] },
         { path: `/learn/courses/${plainId}`, label: "動画のない教材（スライドで受講）", has: [plain.first_slide], not: [VIDEO_UI] },
         { path: `/learn/courses/${removedId}`, label: "動画が消えた動画の配信（スライドに戻る）", has: [removed.first_slide], not: [VIDEO_UI, "VOICEVOX"] },
-        { path: `/learn/courses/${videoId}`, label: "動画のある配信（動画とクレジット）", has: [VIDEO_UI, "ナレーション", "VOICEVOX:No.7", "<video"], not: [] },
+        {
+          path: `/learn/courses/${videoId}`,
+          label: "動画のある配信（動画とクレジット・出典）",
+          // 標準教材の版には公開資料の出典がある：動画の下に、スライドと同じ書き方とリンクで出る
+          has: [VIDEO_UI, "ナレーション", "VOICEVOX:No.7", "<video", 'data-testid="video-sources"', "を基に作成", 'target="_blank"'],
+          not: [],
+        },
       ],
     },
     admin: {
