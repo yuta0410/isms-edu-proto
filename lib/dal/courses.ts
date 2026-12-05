@@ -37,6 +37,8 @@ export interface CourseRow {
   draft: { versionId: string; versionNo: number } | null;
   /** 元にした教材の名前（標準教材＋自社規定の差し込みで作ったとき） */
   sourceTitle: string | null;
+  /** 動画のある版のうち最も新しい版の番号（見える動画だけ。今の版より古ければ「内容が古い」） */
+  videoVersionNo: number | null;
 }
 
 export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
@@ -57,6 +59,7 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
       draft_id: string | null;
       draft_no: number | null;
       source_title: string | null;
+      video_version_no: number | null;
     }>(sql`
       select c.id as course_id, c.slug, c.title, c.scope, c.estimated_minutes, t.slug as tenant_slug,
              (select count(*) from public.slides s
@@ -69,7 +72,10 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
              cv.id as cur_id, cv.version_no as cur_no, cv.supervision as cur_supervision,
              to_char(cv.approved_at at time zone 'Asia/Tokyo', 'YYYY/MM/DD') as cur_approved_at,
              d.id as draft_id, d.version_no as draft_no,
-             src.title as source_title
+             src.title as source_title,
+             (select max(vv.version_no) from public.course_videos x
+                join public.course_versions vv on vv.id = x.course_version_id
+               where vv.course_id = c.id) as video_version_no
         from public.courses c
         left join public.tenants t on t.id = c.tenant_id
         left join public.course_versions cv on cv.id = c.current_version_id
@@ -96,6 +102,7 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
       : null,
     draft: r.draft_id ? { versionId: r.draft_id, versionNo: r.draft_no ?? 1 } : null,
     sourceTitle: r.source_title,
+    videoVersionNo: r.video_version_no,
   }));
 }
 

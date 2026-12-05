@@ -116,7 +116,7 @@ export const planFeatures = pgTable(
   "plan_features",
   {
     planCode: text("plan_code").notNull(),
-    feature: text("feature", { enum: ["deck_generate", "deck_customize", "policy_extract", "video_lesson"] }).notNull(),
+    feature: text("feature", { enum: ["deck_generate", "deck_customize", "policy_extract", "video_lesson", "video_generate"] }).notNull(),
     enabled: boolean("enabled").notNull().default(false),
     monthlyLimit: integer("monthly_limit"),
   },
@@ -562,4 +562,33 @@ export const courseVideos = pgTable("course_videos", {
   renderSeconds: integer("render_seconds"),
   renderedAt: tstz("rendered_at"),
   uploadedAt: tstz("uploaded_at").notNull().defaultNow(),
+});
+
+/** 動画の書き出しの依頼（0017。1回の依頼につき1行・追記のみ。依頼は app.request_render だけ） */
+export const renderJobs = pgTable("render_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdAt: tstz("created_at").notNull().defaultNow(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id"),
+  courseVersionId: uuid("course_version_id").notNull(),
+  requestedBy: uuid("requested_by"),
+  contentHash: text("content_hash").notNull(),
+  voice: text("voice").notNull(),
+  outputKey: text("output_key").notNull(),
+});
+
+/** 書き出しの依頼の状態の記録（0017。追記のみ。今の状態は最後の行） */
+export const renderJobEvents = pgTable("render_job_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  jobId: uuid("job_id").notNull(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id"),
+  createdAt: tstz("created_at").notNull().defaultNow(),
+  status: text("status", { enum: ["queued", "rendering", "succeeded", "failed"] }).notNull(),
+  error: text("error"),
+  durationSec: numeric("duration_sec", { precision: 8, scale: 3 }),
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
+  renderSeconds: numeric("render_seconds", { precision: 10, scale: 1 }),
+  chapters: jsonb("chapters"),
+  courseVideoId: uuid("course_video_id"),
 });

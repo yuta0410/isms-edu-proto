@@ -809,13 +809,14 @@ async function main() {
         { feature: "deck_customize", enabled: true, monthly_limit: null },
         { feature: "deck_generate", enabled: true, monthly_limit: 100 },
         { feature: "policy_extract", enabled: true, monthly_limit: 10 },
+        { feature: "video_generate", enabled: true, monthly_limit: null },
         { feature: "video_lesson", enabled: true, monthly_limit: null },
       ]);
     expectEq("ないプランは割り当てられない", await ownerRejects("update tenants set plan_code = 'no-such-plan' where id = $1", [tenantB]), true);
     expectEq("回数を数えない機能に上限 → 拒否",
       await ownerRejects("update plan_features set monthly_limit = 5 where plan_code = 'monitor' and feature = 'video_lesson'", []), true);
     await as(adminB, async () => {
-      expectEq("会社の管理者はプランを読める", Number(await one("select count(*)::int v from plan_features where plan_code = 'monitor'")), 4);
+      expectEq("会社の管理者はプランを読める", Number(await one("select count(*)::int v from plan_features where plan_code = 'monitor'")), 5);
       expectEq("会社の管理者はプランを書き換えられない",
         await rejects("update plan_features set monthly_limit = 999 where plan_code = 'monitor'"), true);
       expectEq("会社の管理者はプランを足せない", await rejects("insert into plans (code, name) values ('x-plan', 'x')"), true);

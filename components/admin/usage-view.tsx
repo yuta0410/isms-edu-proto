@@ -36,6 +36,8 @@ export function UsageScreen({
   breakdown,
   unpricedModels,
   source,
+  renders = [],
+  renderUsdPerHour = 0,
 }: {
   period: Period;
   rate: number;
@@ -45,6 +47,10 @@ export function UsageScreen({
   breakdown: UsageBreakdown | null;
   unpricedModels: string[];
   source: { url: string; checkedOn: string };
+  /** 動画の書き出し（企業ごと。tenantId が null は OEM・運営の分） */
+  renders?: { tenantId: string | null; renders: number; failedRenders: number; renderSeconds: number }[];
+  /** 書き出し1時間あたりの料金の見込み（ドル。設定 RENDER_COST_USD_PER_HOUR） */
+  renderUsdPerHour?: number;
 }) {
   const total = rows.reduce(
     (a, r) => ({ calls: a.calls + r.calls, tokens: a.tokens + r.inputTokens + r.outputTokens + r.cacheReadTokens + r.cacheWriteTokens, usd: a.usd + r.costUsd }),
@@ -168,6 +174,47 @@ export function UsageScreen({
           <p className="mt-2 text-xs text-muted-foreground">
             企業名を選ぶと、機能別・モデル別・日別の内訳が出ます。「運営」は OEM・運営の操作（標準教材の作成など）の分です。
             「教材の生成」は作り直しを含めて1回と数えます（月の上限と同じ数え方。上限は失敗した生成を数えません）。
+          </p>
+        </section>
+
+        <section className="mb-8" aria-label="動画の書き出し">
+          <h2 className="mb-2 text-sm font-semibold">動画の書き出し</h2>
+          {renders.length === 0 ? (
+            <p className="text-sm text-muted-foreground">この期間の書き出しはありません。</p>
+          ) : (
+            <div className="overflow-x-auto rounded-md border bg-card">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>企業</TableHead>
+                    <TableHead className="text-right">書き出し</TableHead>
+                    <TableHead className="text-right">失敗</TableHead>
+                    <TableHead className="text-right">書き出し時間</TableHead>
+                    <TableHead className="text-right">見込み（ドル）</TableHead>
+                    <TableHead className="text-right">見込み（円）</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {renders.map((r) => {
+                    const cost = (r.renderSeconds / 3600) * renderUsdPerHour;
+                    const name = r.tenantId === null ? "運営" : (rows.find((x) => x.tenantId === r.tenantId)?.tenantName ?? "（不明な企業）");
+                    return (
+                      <TableRow key={r.tenantId ?? OPS_KEY}>
+                        <TableCell className="font-medium">{name}</TableCell>
+                        <TableCell className="text-right tabular-nums">{n(r.renders)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{n(r.failedRenders)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{`${(r.renderSeconds / 60).toLocaleString("ja-JP", { maximumFractionDigits: 1 })} 分`}</TableCell>
+                        <TableCell className="text-right tabular-nums">{usd(cost)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{toJpy(cost, rate).toLocaleString("ja-JP")}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            {`完了・失敗した日で数えます。書き出し時間は完了した分だけです。Google Cloud の料金の見込みは、書き出し1時間あたり ${usd(renderUsdPerHour)}（設定 RENDER_COST_USD_PER_HOUR）で計算しています。実際の請求額は Google Cloud の管理画面で確かめてください。`}
           </p>
         </section>
 

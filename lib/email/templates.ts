@@ -120,3 +120,23 @@ export function reminderMail(
     html: layout(lines, { label: "受講画面を開く", url: opts.url }),
   };
 }
+
+/** 動画の書き出しが終わった知らせ（依頼した管理者へ。完了・失敗の両方） */
+export function renderDoneMail(
+  to: string,
+  opts: { name: string | null; title: string; versionNo: number; succeeded: boolean; error: string | null; url: string },
+): MailMessage {
+  const lines = [
+    `${opts.name ? `${opts.name} 様` : "ご担当者様"}`,
+    opts.succeeded
+      ? `ご依頼の教材「${opts.title}」第${opts.versionNo}版の動画の書き出しが終わりました。教材ライブラリの「動画」から確認し、配信で受講形式を「動画」にすると受講者が動画で受講できます。`
+      : `ご依頼の教材「${opts.title}」第${opts.versionNo}版の動画の書き出しが、うまくいきませんでした。お手数ですが、教材ライブラリの「動画」からもう一度依頼してください。`,
+    ...(!opts.succeeded && opts.error ? [`内容：${opts.error}`] : []),
+  ];
+  return {
+    to,
+    subject: opts.succeeded ? `【動画の書き出し完了】${opts.title}` : `【動画の書き出しの失敗】${opts.title}`,
+    text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
+    html: layout(lines, { label: "教材ライブラリを開く", url: opts.url }),
+  };
+}

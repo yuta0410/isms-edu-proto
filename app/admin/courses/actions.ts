@@ -6,6 +6,7 @@ import { linkGeneration } from "@/lib/dal/ai-generations";
 import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
 import { approveVersion, discardDraft, getVersion, saveDraft, type VersionInfo } from "@/lib/dal/courses";
+import { listRenderJobs, renderAvailable, requestRender, type RenderJobRow } from "@/lib/dal/render-jobs";
 import { listVersionVideos, type VideoInfo } from "@/lib/dal/videos";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
 import { toSources } from "@/lib/sources";
@@ -126,4 +127,29 @@ export async function getVersionAction(versionId: string): Promise<VersionInfo |
 export async function getVersionVideosAction(versionId: string): Promise<VideoInfo[]> {
   if (!UUID.test(String(versionId))) return [];
   return listVersionVideos(await requireDalContext(), versionId);
+}
+
+/**
+ * 承認済みの今の版から動画を書き出す（「動画にする」）。スライドと同じ版を使い、AI は使わない。
+ * 会社の管理者はプランの「動画の生成」が必要。同じ会社で同時に書き出すのは1本まで（DB が確かめる）
+ */
+export async function requestRenderAction(versionId: string): Promise<{ ok: boolean; error?: string; jobId?: string; status?: string }> {
+  if (!UUID.test(String(versionId))) return { ok: false, error: "版が見つかりません" };
+  const ctx = await requireDalContext();
+  const res = await requestRender(ctx, versionId);
+  revalidatePath("/admin/courses");
+  if (!res.ok) return res;
+  await recordAudit(ctx, {
+    action: "video.render_request",
+    targetType: "course_version",
+    targetId: versionId,
+    metadata: { job_id: res.jobId, status: res.status },
+  });
+  return { ok: true, jobId: res.jobId, status: res.status, ...(res.error ? { error: res.error } : {}) };
+}
+
+/** 版の書き出しの依頼の状態（新しい順）と、書き出しを使える設定か */
+export async function listRenderJobsAction(versionId: string): Promise<{ available: boolean; jobs: RenderJobRow[] }> {
+  if (!UUID.test(String(versionId))) return { available: false, jobs: [] };
+  return { available: renderAvailable(), jobs: await listRenderJobs(await requireDalContext(), versionId) };
 }

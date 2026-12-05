@@ -40,11 +40,14 @@ export function CoursesView({
   courses,
   initialDeliver = null,
   videoVersionIds = [],
+  renderingVersionIds = [],
 }: {
   courses: CourseRow[];
   initialDeliver?: string | null;
   /** 書き出した動画のある版（V08） */
   videoVersionIds?: string[];
+  /** 動画の書き出しが進んでいる版 */
+  renderingVersionIds?: string[];
 }) {
   const { isOem, tenantId, tenantName } = useWorkspace();
   const router = useRouter();
@@ -54,6 +57,7 @@ export function CoursesView({
   const [busy, setBusy] = useState<string | null>(null);
   const [videoFor, setVideoFor] = useState<{ title: string; versionId: string } | null>(null);
   const withVideo = new Set(videoVersionIds);
+  const rendering = new Set(renderingVersionIds);
   const [error, setError] = useState<string | null>(null);
 
   function scopeLabel(c: CourseRow): string {
@@ -161,9 +165,22 @@ export function CoursesView({
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <Badge variant={badge.variant}>{badge.label}</Badge>
-                      {c.current && withVideo.has(c.current.versionId) && (
+                      {c.current && withVideo.has(c.current.versionId) ? (
                         <Badge variant="info" className="ml-1">
                           動画あり
+                        </Badge>
+                      ) : (
+                        c.current &&
+                        c.videoVersionNo !== null &&
+                        c.videoVersionNo < c.current.versionNo && (
+                          <Badge variant="warning" className="ml-1" title="新しい版が承認されたため、動画は古い版の内容です">
+                            {`動画は第${c.videoVersionNo}版（内容が古い）`}
+                          </Badge>
+                        )
+                      )}
+                      {c.current && rendering.has(c.current.versionId) && (
+                        <Badge variant="muted" className="ml-1">
+                          動画を書き出し中
                         </Badge>
                       )}
                       {editable && c.current && c.draft && (

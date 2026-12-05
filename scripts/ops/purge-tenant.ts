@@ -31,6 +31,8 @@ const GUARDS: [string, string][] = [
   ["public.evidence_reports", "evidence_reports_guard"],
   ["public.mail_logs", "mail_logs_append_only"],
   ["public.ai_api_calls", "ai_api_calls_append_only"],
+  ["public.render_job_events", "render_job_events_append_only"],
+  ["public.render_jobs", "render_jobs_append_only"],
   ["public.ai_generations", "ai_generations_guard"],
   ["public.course_versions", "course_versions_guard"],
   ["public.slides", "slides_content_guard"],
@@ -69,6 +71,15 @@ const STEPS: [string, string][] = [
   ["受講リンク", "delete from public.learner_link_tokens where tenant_id = $1"],
   ["受講の状況", "delete from public.enrollments where tenant_id = $1"],
   [
+    "動画の書き出しの状態",
+    `delete from public.render_job_events where tenant_id = $1
+        or job_id in (select id from public.render_jobs where course_version_id in (select id from public.course_versions where tenant_id = $1))`,
+  ],
+  [
+    "動画の書き出しの依頼",
+    "delete from public.render_jobs where tenant_id = $1 or course_version_id in (select id from public.course_versions where tenant_id = $1)",
+  ],
+  [
     "動画の記録",
     "delete from public.course_videos where tenant_id = $1 or course_version_id in (select id from public.course_versions where tenant_id = $1)",
   ],
@@ -101,6 +112,8 @@ const COUNT_TABLES = [
   "learner_sessions",
   "learner_link_tokens",
   "enrollments",
+  "render_job_events",
+  "render_jobs",
   "course_videos",
   "delivery_targets",
   "deliveries",

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { getVersionAction, getVersionVideosAction } from "@/app/admin/courses/actions";
 import { LessonVideoPreview } from "@/components/admin/lesson-video-preview";
+import { RenderPanel } from "@/components/admin/render-panel";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { VersionInfo } from "@/lib/dal/courses";
@@ -15,7 +17,8 @@ const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 
 
 /**
  * 教材の動画の確認（V06・V08）。
- * - 書き出した動画：運営が R2 に置いた MP4（受講者が見るもの）。クレジットも表示する
+ * - 書き出した動画：R2 に置いた MP4（受講者が見るもの）。クレジットも表示する。「動画にする」で書き出しを依頼できる
+ * - 新しい版が承認された教材の古い版の動画には「内容が古い」を出す
  * - プレビュー：版の中身から、書き出さずにその場で作る動画（音声なし・仮の長さ）
  */
 export function CourseVideoDialog({
@@ -47,6 +50,9 @@ export function CourseVideoDialog({
 function Body({ versionId }: { versionId: string }) {
   const [version, setVersion] = useState<VersionInfo | null | undefined>(undefined);
   const [videos, setVideos] = useState<VideoInfo[] | null>(null);
+  const reloadVideos = useCallback(() => {
+    void getVersionVideosAction(versionId).then(setVideos);
+  }, [versionId]);
   useEffect(() => {
     let alive = true;
     // サーバーアクションは順番に動くので、1つずつ待つ
@@ -78,6 +84,9 @@ function Body({ versionId }: { versionId: string }) {
         <TabsTrigger value="preview">プレビュー（書き出し前）</TabsTrigger>
       </TabsList>
       <TabsContent value="rendered" className="mt-3 flex flex-col gap-6">
+        {version !== undefined && (
+          <RenderPanel versionId={versionId} canRequest={version?.status === "approved"} onFinished={reloadVideos} />
+        )}
         {videos.length === 0 && (
           <p className="text-sm text-muted-foreground">
             この版の動画はまだ書き出されていません。受講者には動画で配信できません（スライドで配信できます）。
@@ -116,8 +125,16 @@ function RenderedVideo({ v, versionId }: { v: VideoInfo; versionId: string }) {
   }, [v.id, v.url, v.urlRefreshSec, versionId]);
   return (
     <section className="flex flex-col gap-2">
+      {v.stale && (
+        <p className="text-xs text-warning">
+          <Badge variant="warning" className="mr-2">
+            内容が古い
+          </Badge>
+          この教材には新しい版があります。この動画は古い版の内容です（新しい版を開いて「動画にする」で作り直せます）。
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
-        {v.tenantName ? `${v.tenantName} 向け（社内規定を反映）` : "全社共通"}・長さ {fmt(v.durationSec)}・チャプター {v.chapters.length}
+        {v.tenantName ? `${v.tenantName} 向け` : "全社共通"}・長さ {fmt(v.durationSec)}・チャプター {v.chapters.length}
         {v.renderedAt && `・書き出し ${new Date(v.renderedAt).toLocaleDateString("ja-JP")}`}・ハッシュ {v.sha256.slice(0, 12)}…
       </p>
       {v.url ? (

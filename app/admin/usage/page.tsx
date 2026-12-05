@@ -3,6 +3,8 @@ import { OPS_KEY, UsageScreen } from "@/components/admin/usage-view";
 import { PRICING_SOURCE, priceFor, usdJpy } from "@/lib/ai/pricing";
 import { getUsageBreakdown, getUsageByTenant, listUsedModels } from "@/lib/dal/ai-usage";
 import { requireDalContext } from "@/lib/dal/context";
+import { getRenderUsageByTenant } from "@/lib/dal/render-jobs";
+import { renderCostUsdPerHour } from "@/lib/render/contract";
 import { resolvePeriod } from "@/lib/usage-report";
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -20,9 +22,10 @@ export default async function Page({
   const period = resolvePeriod({ period: one(sp.period), from: one(sp.from), to: one(sp.to) });
   const tenant = one(sp.tenant);
   const selected = tenant === OPS_KEY || (tenant && /^[0-9a-f-]{36}$/i.test(tenant)) ? tenant : null;
-  const [rows, models] = await Promise.all([
+  const [rows, models, renders] = await Promise.all([
     getUsageByTenant(ctx, period.from, period.to),
     listUsedModels(ctx, period.from, period.to),
+    getRenderUsageByTenant(ctx, period.from, period.to),
   ]);
   // 一覧にない企業（他のパートナーの企業など）の内訳は読まない
   const visible = selected !== null && rows.some((r) => (r.tenantId ?? OPS_KEY) === selected);
@@ -38,6 +41,8 @@ export default async function Page({
       breakdown={breakdown}
       unpricedModels={models.filter((m) => !priceFor(m))}
       source={PRICING_SOURCE}
+      renders={renders}
+      renderUsdPerHour={renderCostUsdPerHour()}
     />
   );
 }

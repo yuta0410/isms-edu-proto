@@ -2,7 +2,7 @@
  * 契約プランの機能（0015_plans.sql の plan_features.feature と同じ）。画面・自動テストで共通（DB は使わない）。
  * プランの中身（使える機能・月の上限）は DB の plans / plan_features にある。足し方は docs/plans.md
  */
-export const PLAN_FEATURES = ["deck_generate", "deck_customize", "policy_extract", "video_lesson"] as const;
+export const PLAN_FEATURES = ["deck_generate", "deck_customize", "policy_extract", "video_lesson", "video_generate"] as const;
 export type PlanFeature = (typeof PLAN_FEATURES)[number];
 
 export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
@@ -10,6 +10,7 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
   deck_customize: "自社規定の差し込み（AI）",
   policy_extract: "社内規定の読み取り（AI）",
   video_lesson: "動画での受講",
+  video_generate: "動画の生成（書き出し）",
 };
 
 /** 月の上限の単位（上限を持つ機能だけ） */

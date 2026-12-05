@@ -25,6 +25,7 @@ export type AuditAction =
   | "delivery.remind"
   | "delivery.learning_mode"
   | "course_version.approve"
+  | "video.render_request"
   | "evidence.issue"
   | "evidence.download"
   | "policy.upload"

@@ -47,6 +47,8 @@ export interface VideoInfo {
   sha256: string;
   renderedAt: string | null;
   uploadedAt: string;
+  /** 教材に新しい版が承認され、この動画の版が今の版でない（内容が古い） */
+  stale: boolean;
 }
 
 interface VideoRow {
@@ -62,6 +64,7 @@ interface VideoRow {
   sha256: string;
   rendered_at: Date | null;
   uploaded_at: Date;
+  stale: boolean;
 }
 
 /** DB に保存した chapters を、壊れた値を捨てて読む */
@@ -93,13 +96,17 @@ function toInfo(r: VideoRow): VideoInfo {
     sha256: r.sha256,
     renderedAt: r.rendered_at ? new Date(r.rendered_at).toISOString() : null,
     uploadedAt: new Date(r.uploaded_at).toISOString(),
+    stale: r.stale === true,
   };
 }
 
 const SELECT = sql`
   select v.id, v.lesson_id, t.slug as tenant_slug, t.display_name as tenant_name, v.storage_path, v.poster_path,
-         v.duration_sec, v.chapters, v.voice_credit, v.sha256, v.rendered_at, v.uploaded_at
-    from public.course_videos v left join public.tenants t on t.id = v.tenant_id`;
+         v.duration_sec, v.chapters, v.voice_credit, v.sha256, v.rendered_at, v.uploaded_at,
+         coalesce(c.current_version_id <> v.course_version_id, false) as stale
+    from public.course_videos v left join public.tenants t on t.id = v.tenant_id
+    left join public.course_versions cv on cv.id = v.course_version_id
+    left join public.courses c on c.id = cv.course_id`;
 
 /**
  * 教材の版の動画（管理画面の確認用）。会社の管理者には自社の動画と共通の動画、OEM には担当する会社の動画と共通の動画。

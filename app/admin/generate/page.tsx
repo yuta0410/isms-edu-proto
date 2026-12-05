@@ -28,7 +28,7 @@ import { PUBLIC_SOURCES, publicSource, sourceName } from "@/lib/sources";
 import { SlideBody } from "@/components/slide-body";
 import { LessonVideoPreview } from "@/components/admin/lesson-video-preview";
 import { getActivePolicyRulesAction } from "@/app/admin/generate/actions";
-import { approveVersionAction, getVersionAction, saveDraftAction } from "@/app/admin/courses/actions";
+import { approveVersionAction, getVersionAction, requestRenderAction, saveDraftAction } from "@/app/admin/courses/actions";
 import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -64,6 +64,13 @@ type Progress =
   | { type: "fallback"; model: string };
 
 /** 進み具合を画面の1行にする */
+type OutputKind = "slides" | "video" | "both";
+const OUTPUT_OPTIONS: { value: OutputKind; label: string }[] = [
+  { value: "slides", label: "スライド" },
+  { value: "video", label: "動画" },
+  { value: "both", label: "スライドと動画" },
+];
+
 function progressText(p: Progress | null): string {
   if (!p || p.type === "started") return "AI に依頼しています…";
   if (p.type === "attempt") return p.attempt === 1 ? "AI が構成を考えています…" : `作り直しています（${p.attempt}回目）…`;
@@ -111,6 +118,9 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
   // 保存した下書き（deck が保存時と同じなら「保存済み」）と、承認の結果
   const [saved, setSaved] = useState<{ courseId: string; versionId: string; versionNo: number; deck: SlideDeck } | null>(null);
   const [approved, setApproved] = useState<{ slug: string; versionNo: number } | null>(null);
+  // 作るもの：スライド／動画／スライドと動画。どれでも AI の生成は1回で、動画は承認した同じ版から書き出す
+  const [output, setOutput] = useState<OutputKind>("slides");
+  const [renderNote, setRenderNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   // ?version= / ?base= の版を読み込む
   useEffect(() => {
@@ -346,7 +356,15 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
         return;
       }
       setApproved({ slug: res.slug, versionNo: saved.versionNo });
-      setDistOpen(true);
+      if (output !== "slides") {
+        const r = await requestRenderAction(saved.versionId);
+        setRenderNote(
+          r.ok && !r.error
+            ? { ok: true, text: "動画の書き出しを依頼しました。終わるとメールでお知らせします（教材ライブラリの「動画」で状態を確認できます）。" }
+            : { ok: false, text: `動画の書き出しを依頼できませんでした：${r.error ?? "不明なエラー"}（教材ライブラリの「動画」からもう一度依頼できます）` },
+        );
+      }
+      if (output !== "video") setDistOpen(true);
     } finally {
       setPublishing(false);
     }
@@ -459,6 +477,37 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
               />
             )}
           </div>
+
+          {/* 作るもの（会社の管理者）。AI の生成は1回で、動画は承認した版から書き出す */}
+          {!isOem && (
+            <fieldset>
+              <legend className="mb-2 block text-xs font-medium text-muted-foreground">作るもの</legend>
+              <div className="flex flex-wrap gap-2">
+                {OUTPUT_OPTIONS.map((o) => (
+                  <label
+                    key={o.value}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm ${
+                      output === o.value ? "border-primary bg-primary/10 text-foreground" : "border-input text-muted-foreground"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="output"
+                      value={o.value}
+                      checked={output === o.value}
+                      onChange={() => setOutput(o.value)}
+                      disabled={!!approved}
+                      className="accent-primary"
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                どれを選んでも AI の生成は1回分です。スライドの文章とナレーションの台本を1つの版として作り、動画はその版を承認したあとに書き出します（数分〜十数分）。スライドだけで作った教材も、あとから教材ライブラリの「動画」で動画にできます。
+              </p>
+            </fieldset>
+          )}
 
           {/* 社内規定：会社の管理者は、確認・有効化したルールを自動で反映。OEM の生成では使わない */}
           {!isOem ? (
@@ -908,6 +957,11 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                       第{approved.versionNo}版を承認済み
                     </Badge>
                     <span className="ml-2">配信できます。教材ライブラリにも表示されます。</span>
+                    {renderNote && (
+                      <p role="status" className={`mt-1 ${renderNote.ok ? "text-muted-foreground" : "text-destructive"}`}>
+                        {renderNote.text}
+                      </p>
+                    )}
                   </>
                 ) : isSaved ? (
                   <>
@@ -958,7 +1012,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                         title={isSaved ? undefined : "先に下書きとして保存してください"}
                       >
                         {publishing && isSaved ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-                        承認して配信できるようにする
+                        {output === "slides" ? "承認して配信できるようにする" : "承認して動画を書き出す"}
                       </Button>
                     </>
                   )}
