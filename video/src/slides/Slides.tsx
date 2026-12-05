@@ -6,7 +6,7 @@
 import type React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import type { PolicyEmphasis, SlideLayout } from "../types.ts";
-import { FONT, FRAME, THEME } from "../theme.ts";
+import { FONT, FRAME, THEME, sides } from "../theme.ts";
 import { FULL_VISUALS, FULL_W, VH, VISUALS, VW } from "../visuals/Visuals.tsx";
 
 /** 場面の中での時間の情報（フレームは場面の先頭から） */
@@ -485,8 +485,8 @@ const FlowStep: React.FC<{
           height: h,
           boxSizing: "border-box",
           background: active ? THEME.primarySoft : THEME.surface,
-          border: `2px solid ${active ? THEME.primary : THEME.border}`,
-          borderTop: `8px solid ${THEME.primary}`,
+          // 一括の border と1辺だけの指定を混ぜない（途中で border だけが書き換わると、1辺の指定が消える）
+          ...sides(`2px solid ${active ? THEME.primary : THEME.border}`, { top: `8px solid ${THEME.primary}` }),
           borderRadius: THEME.radius,
           padding: "26px 30px",
           opacity: p,

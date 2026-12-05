@@ -5,7 +5,7 @@
 // - 画面に出すドメイン・アドレスは、実在しない例示用のもの（example.com など）だけを使う
 import type React from "react";
 import { interpolate, useCurrentFrame } from "remotion";
-import { FONT, FRAME, THEME, alpha } from "../theme.ts";
+import { FONT, FRAME, THEME, alpha, sides } from "../theme.ts";
 
 export const VW = 940;
 /** 図の高さ：内容の下端（FRAME.contentBottom）までに収め、字幕の帯との間をあける */
@@ -451,8 +451,7 @@ const Node: React.FC<{ title: string; sub: string; p: number; on?: boolean; tone
       width: 250,
       height: 120,
       boxSizing: "border-box",
-      border: `2px solid ${tone}`,
-      borderTop: `6px solid ${tone}`,
+      ...sides(`2px solid ${tone}`, { top: `6px solid ${tone}` }),
       borderRadius: 4,
       background: on ? THEME.primarySoft : "#ffffff",
       padding: "12px 16px",
@@ -739,8 +738,8 @@ const IncidentStep: React.FC<{
         alignItems: "center",
         gap: wide ? 34 : 26,
         padding: wide ? "26px 40px" : "20px 28px",
-        border: `2px solid ${on ? THEME.primary : THEME.border}`,
-        borderLeft: `8px solid ${THEME.primary}`,
+        // 一括の border と1辺だけの指定を混ぜない（途中で border だけが書き換わると、左の太い線が消える）
+        ...sides(`2px solid ${on ? THEME.primary : THEME.border}`, { left: `8px solid ${THEME.primary}` }),
         borderRadius: 4,
         background: on ? THEME.primarySoft : "#ffffff",
         opacity: p,

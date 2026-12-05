@@ -65,3 +65,15 @@ export const FRAME = {
   captionTop: 884,
   footerH: 40,
 };
+
+/**
+ * 4辺の枠線を1辺ずつ指定する（一部の辺だけ太さや色を変えるとき）。
+ * React で一括の border と borderLeft などを混ぜると、border だけが書き換わったときに1辺の指定が消える
+ * （書き出しを区間に分けないと表に出る。video/worker で見つかった）
+ */
+export const sides = (all: string, o: { top?: string; right?: string; bottom?: string; left?: string } = {}) => ({
+  borderTop: o.top ?? all,
+  borderRight: o.right ?? all,
+  borderBottom: o.bottom ?? all,
+  borderLeft: o.left ?? all,
+});
