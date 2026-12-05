@@ -1,0 +1,3 @@
+# vercel deploy で送らないもの（手元の秘密の設定・PJ Hub の進捗ファイル）
+.env*.local
+.pjhub/
