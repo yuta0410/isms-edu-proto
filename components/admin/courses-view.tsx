@@ -24,6 +24,8 @@ import { useWorkspace } from "@/lib/workspace";
 
 /** 教材の状態の表示（T14） */
 function stateBadge(c: CourseRow): { label: string; variant: "success" | "warning" | "info" | "muted" } {
+  // 一度も承認していない標準教材の下書きは、運営（OEM の管理者）にだけ見える
+  if (c.scope === "standard" && !c.current) return { label: "下書き（未承認）", variant: "muted" };
   if (c.scope === "standard") {
     return c.current?.supervision === "supervised" ? { label: "監修済み", variant: "success" } : { label: "監修前", variant: "warning" };
   }
@@ -59,6 +61,7 @@ export function CoursesView({
   const withVideo = new Set(videoVersionIds);
   const rendering = new Set(renderingVersionIds);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   function scopeLabel(c: CourseRow): string {
     if (c.scope === "standard") return "標準教材（IPA などの公開資料）";
@@ -69,12 +72,19 @@ export function CoursesView({
 
   async function approve(c: CourseRow) {
     if (!c.draft) return;
-    if (!confirm(`「${c.title}」第${c.draft.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`)) return;
+    const msg = isOem
+      ? `「${c.title}」第${c.draft.versionNo}版を「確認済み（監修前）」として承認しますか？承認すると全社共通の標準教材として各社の教材ライブラリに並び、この版の内容は変更できなくなります。`
+      : `「${c.title}」第${c.draft.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`;
+    if (!confirm(msg)) return;
     setBusy(`approve-${c.courseId}`);
     setError(null);
+    setNotice(null);
     const res = await approveVersionAction(c.draft.versionId);
     setBusy(null);
     if (!res.ok) setError(res.error ?? "承認できませんでした");
+    // 「動画」「スライドと動画」で作った版は、承認と同時に動画の書き出しを依頼する
+    else if (res.render?.ok) setNotice(`「${c.title}」の動画の書き出しを依頼しました${isOem ? "（全社共通の動画）" : ""}。終わるとメールでお知らせします。`);
+    else if (res.render) setError(`承認しました。動画の書き出しは依頼できませんでした：${res.render.error ?? "不明なエラー"}（「動画」からもう一度依頼できます）`);
     router.refresh();
   }
 
@@ -128,12 +138,17 @@ export function CoursesView({
       <div className="mx-auto max-w-6xl px-6 py-6">
         <p className="mb-4 text-xs leading-relaxed text-muted-foreground">
           {isOem
-            ? "標準教材は運営が内容を確認したもの（監修前）と、監修済みのものだけが並びます。"
+            ? "教材スタジオで作った教材は「下書き（未承認）」として入り、各社からは見えません。編集して「承認」すると「確認済み（監修前）」の標準教材として各社の教材ライブラリに並びます（承認済みの版は消せません）。"
             : "自社の教材は「承認」すると配信できるようになります。改訂すると新しい版の下書きができ、承認すると切り替わります（前の版の受講記録はそのまま残ります）。標準教材は「自社規定を差し込む」で、自社のルールを入れた自社版を作れます。「監修前」は運営が内容を確認済みで、監修者の監修はこれからの教材です。"}
         </p>
         {error && (
           <p role="alert" className="mb-2 text-sm text-destructive">
             {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="mb-2 text-sm text-muted-foreground">
+            {notice}
           </p>
         )}
         <section className="rounded-md border bg-card">
@@ -156,7 +171,8 @@ export function CoursesView({
               {courses.map((c) => {
                 const badge = stateBadge(c);
                 const exportVersion = c.current?.versionId ?? c.draft?.versionId ?? null;
-                const editable = !isOem && c.scope === "tenant";
+                // 会社の管理者は自社の教材、運営（OEM）は標準教材を編集・承認・下書きの削除ができる
+                const editable = isOem ? c.scope === "standard" : c.scope === "tenant";
                 return (
                   <TableRow key={c.courseId}>
                     <TableCell className="pl-4">

@@ -7,6 +7,8 @@
  * 改訂は新しい版（version_no + 1）を下書きで作り、承認すると前の版は「廃止」になる。
  * 旧版の配信・受講記録は旧版に紐づいたまま残る（承認済みの版の中身は DB のトリガーで変えられない）。
  * 標準教材（運営が登録）：下書き＝AI下書き（配信不可）、承認済み＝確認済み（監修前）、監修済み。
+ * 運営（OEM のパートナーの管理者）は教材スタジオから標準教材を下書きとして保存・承認できる（0019）。
+ * 承認前の下書きは各社からは見えない（RLS）。監修済みにするのはこれまでどおり運営のスクリプトだけ。
  */
 import "server-only";
 
@@ -80,12 +82,11 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
         left join public.tenants t on t.id = c.tenant_id
         left join public.course_versions cv on cv.id = c.current_version_id
         left join lateral (select v.id, v.version_no from public.course_versions v
-                            where v.course_id = c.id and v.status = 'draft' and c.scope = 'tenant'
+                            where v.course_id = c.id and v.status = 'draft' and c.scope in ('tenant', 'standard')
                             order by v.version_no desc limit 1) d on true
         left join public.courses src on src.id = c.source_course_id
        where c.archived_at is null
-         -- 標準教材の AI 下書き（まだ一度も確認されていないもの）は、一覧に出さない（運営が確認してから）
-         and (c.scope <> 'standard' or c.current_version_id is not null)
+         -- 標準教材の下書き（まだ一度も承認されていないもの）は、運営（OEM の管理者）にだけ見える（RLS。0019）
        order by c.scope = 'tenant' desc, c.updated_at desc, c.title`),
   );
   return rows.map((r) => ({
@@ -118,8 +119,12 @@ export interface VersionInfo {
   versionNo: number;
   status: "draft" | "approved" | "retired";
   supervision: "unsupervised" | "supervised";
+  /** 作るときに選んだもの（video・both なら承認したときに動画の書き出しを依頼する） */
+  outputKind: OutputKind;
   deck: SlideDeck;
 }
+
+export type OutputKind = "slides" | "video" | "both";
 
 /** 版の中身（スライドとクイズ）を教材の形で読む。正解・解説も含む（管理者用） */
 export async function getVersion(ctx: DalContext, versionId: string): Promise<VersionInfo | null> {
@@ -129,10 +134,10 @@ export async function getVersion(ctx: DalContext, versionId: string): Promise<Ve
 async function readVersion(tx: DbTx, versionId: string): Promise<VersionInfo | null> {
   const { rows } = await tx.execute<{
     id: string; course_id: string; slug: string; scope: CourseRow["scope"]; version_no: number;
-    status: VersionInfo["status"]; supervision: VersionInfo["supervision"];
+    status: VersionInfo["status"]; supervision: VersionInfo["supervision"]; output_kind: OutputKind;
     title: string; description: string; keyword: string; estimated_minutes: number;
   }>(sql`
-    select v.id, v.course_id, c.slug, c.scope, v.version_no, v.status, v.supervision,
+    select v.id, v.course_id, c.slug, c.scope, v.version_no, v.status, v.supervision, v.output_kind,
            c.title, c.description, c.keyword, c.estimated_minutes
       from public.course_versions v join public.courses c on c.id = v.course_id
      where v.id = ${versionId}`);
@@ -156,6 +161,7 @@ async function readVersion(tx: DbTx, versionId: string): Promise<VersionInfo | n
     versionNo: v.version_no,
     status: v.status,
     supervision: v.supervision,
+    outputKind: v.output_kind ?? "slides",
     deck: {
       keyword: v.keyword || v.title,
       title: v.title,
@@ -214,22 +220,34 @@ async function writeContent(tx: DbTx, versionId: string, deck: SlideDeck) {
 export type SaveDraftResult = { ok: true; courseId: string; versionId: string; versionNo: number } | { ok: false; error: string };
 
 /**
- * 下書きとして保存する（会社の管理者）。
- * - courseId なし：自社の教材を新しく作り、版1の下書きにする（sourceVersionId があれば、その教材を元にした系譜を残す）
- * - courseId あり（自社の教材）：下書きの版があれば中身を置き換え、なければ次の版の下書きを作る（改訂）
+ * 下書きとして保存する。
+ * 会社の管理者は自社の教材、運営（OEM の管理者）は標準教材（全社共通。承認するまで各社からは見えない）。
+ * - courseId なし：教材を新しく作り、版1の下書きにする（sourceVersionId があれば、その教材を元にした系譜を残す。会社の管理者だけ）
+ * - courseId あり：下書きの版があれば中身を置き換え、なければ次の版の下書きを作る（改訂）
  */
 export async function saveDraft(
   ctx: DalContext,
-  input: { courseId: string | null; deck: SlideDeck; sourceVersionId?: string | null; generatedBy: "ai" | "manual"; changeNote: string; appliedPolicyId?: string | null },
+  input: {
+    courseId: string | null; deck: SlideDeck; sourceVersionId?: string | null; generatedBy: "ai" | "manual"; changeNote: string; appliedPolicyId?: string | null;
+    /** 作るときに選んだもの（省くと下書きの今の値のまま。新しい版はスライド） */
+    outputKind?: OutputKind;
+  },
 ): Promise<SaveDraftResult> {
-  if (ctx.isOem || !ctx.db.tenantId) return { ok: false, error: "教材の保存は各社の管理者が行います" };
+  const standard = ctx.isOem;
+  if (!standard && !ctx.db.tenantId) return { ok: false, error: "教材を保存する権限がありません" };
   const d = input.deck;
   const title = (d.title || d.keyword).trim().slice(0, 100);
   const minutes = Math.min(Math.max(Math.round(d.estimated_minutes ?? 10), 1), 180);
   try {
     return await withDbContext(ctx.db, async (tx) => {
       let courseId = input.courseId;
-      if (!courseId) {
+      if (!courseId && standard) {
+        const { rows } = await tx.execute<{ id: string }>(sql`
+          insert into public.courses (scope, partner_id, tenant_id, slug, title, description, keyword, estimated_minutes, created_by)
+          values ('standard', null, null, ${`s-${randomBytes(5).toString("hex")}`}, ${title}, ${d.description ?? ""}, ${d.keyword}, ${minutes}, ${ctx.db.userId})
+          returning id`);
+        courseId = rows[0].id;
+      } else if (!courseId) {
         let sourceCourse: string | null = null;
         if (input.sourceVersionId) {
           const { rows } = await tx.execute<{ course_id: string }>(
@@ -248,9 +266,18 @@ export async function saveDraft(
         if (!rows[0]) return { ok: false as const, error: "教材を保存する権限がありません" };
         courseId = rows[0].id;
       }
-      const { rows: own } = await tx.execute<{ id: string }>(
-        sql`select id from public.courses where id = ${courseId} and scope = 'tenant' and tenant_id = app.active_tenant_id()`);
-      if (!own[0]) return { ok: false as const, error: "この教材は改訂できません（自社の教材だけ改訂できます）" };
+      const { rows: own } = await tx.execute<{ id: string; current_version_id: string | null }>(
+        standard
+          ? sql`select id, current_version_id from public.courses where id = ${courseId} and scope = 'standard' and partner_id is null and tenant_id is null and archived_at is null`
+          : sql`select id, current_version_id from public.courses where id = ${courseId} and scope = 'tenant' and tenant_id = app.active_tenant_id()`);
+      if (!own[0]) {
+        return { ok: false as const, error: standard ? "この教材は改訂できません（標準教材だけ改訂できます）" : "この教材は改訂できません（自社の教材だけ改訂できます）" };
+      }
+      // 標準教材で一度も承認していないものは、題名・説明も下書きに合わせる（承認済みのものは承認のときに合わせる）
+      if (standard && !own[0].current_version_id) {
+        await tx.execute(sql`update public.courses set title = ${title}, description = ${d.description ?? ""}, keyword = ${d.keyword},
+                               estimated_minutes = ${minutes}, updated_at = now() where id = ${courseId}`);
+      }
       const { rows: drafts } = await tx.execute<{ id: string; version_no: number }>(
         sql`select id, version_no from public.course_versions where course_id = ${courseId} and status = 'draft' order by version_no desc limit 1`);
       let versionId: string;
@@ -259,13 +286,14 @@ export async function saveDraft(
         versionId = drafts[0].id;
         versionNo = drafts[0].version_no;
         await tx.execute(sql`update public.course_versions set change_note = ${input.changeNote}, generated_by = ${input.generatedBy},
-                               applied_policy_id = coalesce(${input.appliedPolicyId ?? null}::uuid, applied_policy_id)
+                               applied_policy_id = coalesce(${input.appliedPolicyId ?? null}::uuid, applied_policy_id),
+                               output_kind = coalesce(${input.outputKind ?? null}, output_kind)
                               where id = ${versionId}`);
       } else {
         const { rows } = await tx.execute<{ id: string; version_no: number }>(sql`
-          insert into public.course_versions (course_id, version_no, status, change_note, generated_by, applied_policy_id, created_by)
+          insert into public.course_versions (course_id, version_no, status, change_note, generated_by, applied_policy_id, created_by, output_kind)
           select ${courseId}, coalesce(max(version_no), 0) + 1, 'draft', ${input.changeNote}, ${input.generatedBy},
-                 ${input.appliedPolicyId ?? null}, ${ctx.db.userId}
+                 ${input.appliedPolicyId ?? null}, ${ctx.db.userId}, ${input.outputKind ?? "slides"}
             from public.course_versions where course_id = ${courseId}
           returning id, version_no`);
         versionId = rows[0].id;
@@ -281,16 +309,22 @@ export async function saveDraft(
   }
 }
 
-/** 下書きの版を承認する。前の承認済みの版は「廃止」にし、教材の現在の版にする（以後この版の中身は変えられない） */
+/**
+ * 下書きの版を承認する。前の承認済みの版は「廃止」にし、教材の現在の版にする（以後この版の中身は変えられない）。
+ * 運営（OEM の管理者）が標準教材を承認すると「確認済み（監修前）」になり、各社の教材ライブラリに並ぶ
+ */
 export async function approveVersion(ctx: DalContext, versionId: string): Promise<{ ok: boolean; error?: string }> {
-  if (ctx.isOem || !ctx.db.tenantId) return { ok: false, error: "承認は各社の管理者が行います" };
+  const standard = ctx.isOem;
+  if (!standard && !ctx.db.tenantId) return { ok: false, error: "承認する権限がありません" };
   try {
     return await withDbContext(ctx.db, async (tx) => {
       const v = await readVersion(tx, versionId);
-      if (!v || v.scope !== "tenant" || v.status !== "draft") return { ok: false, error: "承認できる下書きが見つかりません" };
+      if (!v || v.scope !== (standard ? "standard" : "tenant") || v.status !== "draft") return { ok: false, error: "承認できる下書きが見つかりません" };
       if (v.deck.slides.length === 0 || v.deck.quiz.length === 0) return { ok: false, error: "スライドと確認テストのある版だけ承認できます" };
       const { rows: cur } = await tx.execute<{ current_version_id: string | null }>(
-        sql`select current_version_id from public.courses where id = ${v.courseId} and tenant_id = app.active_tenant_id() for update`);
+        standard
+          ? sql`select current_version_id from public.courses where id = ${v.courseId} and scope = 'standard' and partner_id is null and tenant_id is null for update`
+          : sql`select current_version_id from public.courses where id = ${v.courseId} and tenant_id = app.active_tenant_id() for update`);
       if (!cur[0]) return { ok: false, error: "承認する権限がありません" };
       const res = await tx.execute(sql`
         update public.course_versions
@@ -301,6 +335,12 @@ export async function approveVersion(ctx: DalContext, versionId: string): Promis
         await tx.execute(sql`update public.course_versions set status = 'retired' where id = ${cur[0].current_version_id} and status = 'approved'`);
       }
       await tx.execute(sql`update public.courses set current_version_id = ${versionId}, updated_at = now() where id = ${v.courseId}`);
+      if (standard) {
+        // 標準教材は、承認した版の題名・説明・所要時間を教材の表示に使う（運営のスクリプトの承認と同じ）
+        await tx.execute(sql`update public.courses set title = ${(v.deck.title || v.deck.keyword).slice(0, 100)},
+                               description = ${v.deck.description ?? ""}, estimated_minutes = ${v.deck.estimated_minutes ?? 10}
+                              where id = ${v.courseId}`);
+      }
       return { ok: true };
     });
   } catch (e) {
@@ -310,12 +350,19 @@ export async function approveVersion(ctx: DalContext, versionId: string): Promis
   }
 }
 
-/** 下書きの版を捨てる（一度も承認していない教材なら、教材ごと一覧から外す） */
+/**
+ * 下書きの版を捨てる（一度も承認していない教材なら、教材ごと一覧から外す）。承認済みの版は捨てられない（DB のトリガー）。
+ * 会社の管理者は自社の教材、運営（OEM の管理者）は標準教材の下書き
+ */
 export async function discardDraft(ctx: DalContext, versionId: string): Promise<boolean> {
+  const standard = ctx.isOem;
   return withDbContext(ctx.db, async (tx) => {
     const { rows } = await tx.execute<{ course_id: string; current_version_id: string | null }>(sql`
       select v.course_id, c.current_version_id from public.course_versions v join public.courses c on c.id = v.course_id
-       where v.id = ${versionId} and v.status = 'draft' and c.scope = 'tenant' and c.tenant_id = app.active_tenant_id()`);
+       where v.id = ${versionId} and v.status = 'draft'
+         and ${standard
+           ? sql`c.scope = 'standard' and c.partner_id is null and c.tenant_id is null and app.can_manage_standard()`
+           : sql`c.scope = 'tenant' and c.tenant_id = app.active_tenant_id()`}`);
     if (!rows[0]) return false;
     if (!rows[0].current_version_id) {
       // 一度も承認していない教材：生成履歴が版を指しているので版は消さず、教材ごと一覧から外す

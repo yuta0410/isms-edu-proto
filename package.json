@@ -34,7 +34,8 @@
     "video:upload": "tsx --conditions=react-server scripts/ops/upload-video.ts",
     "check:app-url": "tsx scripts/check-app-url.ts",
     "check:members-csv": "tsx scripts/check-members-csv.ts",
-    "test:generate-options": "tsx --conditions=react-server scripts/test/generate-options.ts && tsx scripts/test/generate-settings-ui.ts"
+    "test:generate-options": "tsx --conditions=react-server scripts/test/generate-options.ts && tsx scripts/test/generate-settings-ui.ts",
+    "test:standard-studio": "tsx --conditions=react-server scripts/test/standard-studio.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

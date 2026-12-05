@@ -134,6 +134,13 @@
       "when": 1797400800000,
       "tag": "0018_render_retry",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797487200000,
+      "tag": "0019_standard_studio",
+      "breakpoints": true
     }
   ]
 }

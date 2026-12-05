@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { linkGeneration } from "@/lib/dal/ai-generations";
 import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
-import { approveVersion, discardDraft, getVersion, saveDraft, type VersionInfo } from "@/lib/dal/courses";
-import { listRenderJobs, renderAvailable, requestRender, retryDueRenderJobs, type RenderJobRow } from "@/lib/dal/render-jobs";
+import { discardDraft, getVersion, type OutputKind, saveDraft, type VersionInfo } from "@/lib/dal/courses";
+import { approveAndRequestRender, listRenderJobs, renderAvailable, requestRender, retryDueRenderJobs, type RenderJobRow } from "@/lib/dal/render-jobs";
 import { listVersionVideos, type VideoInfo } from "@/lib/dal/videos";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
 import { toSources } from "@/lib/sources";
@@ -74,6 +74,8 @@ export async function saveDraftAction(input: {
   generationId?: string | null;
   sourceVersionId?: string | null;
   changeNote?: string;
+  /** 作るときに選んだもの（スライド／動画／スライドと動画） */
+  outputKind?: string;
 }): Promise<SaveResult> {
   const deck = cleanDeck(input?.deck);
   if (!deck) return { ok: false, error: "スライドと確認テストの内容が足りません（タイトル・問題文・選択肢2つ以上が必要です）" };
@@ -87,32 +89,51 @@ export async function saveDraftAction(input: {
     sourceVersionId: courseId ? null : sourceVersionId,
     generatedBy: generationId ? "ai" : "manual",
     changeNote: text(input?.changeNote, 200) || (courseId ? "改訂" : sourceVersionId ? "標準教材に自社規定を差し込み" : "AI で生成"),
+    ...(["slides", "video", "both"].includes(String(input?.outputKind)) ? { outputKind: input.outputKind as OutputKind } : {}),
   });
   if (res.ok && generationId) await linkGeneration(ctx, generationId, res.versionId);
   revalidatePath("/admin/courses");
   return res;
 }
 
-/** 下書きの版を承認する（配信できるようになる。以後この版の中身は変えられない） */
-export async function approveVersionAction(versionId: string): Promise<{ ok: boolean; error?: string; slug?: string }> {
+/**
+ * 下書きの版を承認する（配信できるようになる。以後この版の中身は変えられない）。
+ * 作るときに「動画」「スライドと動画」を選んでいた版は、承認に続けて動画の書き出しを依頼する
+ * （運営が標準教材を承認したときは全社共通の動画）。render は書き出しの依頼の結果
+ */
+export async function approveVersionAction(
+  versionId: string,
+): Promise<{ ok: boolean; error?: string; slug?: string; render?: { ok: boolean; error?: string } }> {
   if (!UUID.test(String(versionId))) return { ok: false, error: "版が見つかりません" };
   const ctx = await requireDalContext();
-  const res = await approveVersion(ctx, versionId);
+  const res = await approveAndRequestRender(ctx, versionId);
   revalidatePath("/admin/courses");
-  if (!res.ok) return res;
+  if (!res.ok) return { ok: false, error: res.error };
   const v = await getVersion(ctx, versionId);
   await recordAudit(ctx, {
     action: "course_version.approve",
     targetType: "course_version",
     targetId: versionId,
-    metadata: { course_slug: v?.courseSlug ?? null, title: v?.deck.title ?? null, version_no: v?.versionNo ?? null },
+    metadata: { course_slug: v?.courseSlug ?? null, title: v?.deck.title ?? null, version_no: v?.versionNo ?? null, scope: v?.scope ?? null },
   });
-  return { ok: true, slug: v?.courseSlug };
+  if (res.render?.ok) {
+    await recordAudit(ctx, {
+      action: "video.render_request",
+      targetType: "course_version",
+      targetId: versionId,
+      metadata: { job_id: res.render.jobId, status: res.render.status },
+    });
+  }
+  return {
+    ok: true,
+    slug: v?.courseSlug,
+    ...(res.render ? { render: { ok: res.render.ok && !res.render.error, ...(res.render.error ? { error: res.render.error } : {}) } } : {}),
+  };
 }
 
 export async function discardDraftAction(versionId: string): Promise<{ ok: boolean }> {
   if (!UUID.test(String(versionId))) return { ok: false };
-  const ok = await discardDraft(await requireDalContext(), versionId);
+  const ok = await discardDraft(await requireDalContext(), versionId).catch(() => false);
   revalidatePath("/admin/courses");
   return { ok };
 }

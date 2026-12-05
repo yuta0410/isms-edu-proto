@@ -18,7 +18,7 @@ import { handleRenderCallback, retryDueRenders, startRender, type CallbackRespon
 import { getObject, headObject, r2Config } from "@/lib/storage/r2";
 
 import type { DalContext } from "./context";
-import { getVersion } from "./courses";
+import { approveVersion, getVersion } from "./courses";
 
 export type RenderStatus = "queued" | "rendering" | "succeeded" | "failed";
 
@@ -143,6 +143,21 @@ export async function requestRender(ctx: DalContext, versionId: string): Promise
       contentHash: deckSha256(v.deck),
     },
   );
+}
+
+/**
+ * 下書きを承認し、作るときに「動画」「スライドと動画」を選んでいた版（output_kind）なら、続けて動画の書き出しを依頼する
+ * （AI は使わない）。会社の管理者は自社の動画、運営（OEM）が標準教材を承認したときは全社共通の動画になる。
+ * 書き出しを依頼できなくても承認はそのまま（あとから教材ライブラリの「動画」で依頼できる）
+ */
+export async function approveAndRequestRender(
+  ctx: DalContext,
+  versionId: string,
+): Promise<{ ok: boolean; error?: string; render?: StartResult }> {
+  const before = await getVersion(ctx, versionId);
+  const res = await approveVersion(ctx, versionId);
+  if (!res.ok || !before || before.outputKind === "slides") return res;
+  return { ok: true, render: await requestRender(ctx, versionId) };
 }
 
 /** サーバーからの完了の知らせ（route handler から。本文は読んだままの文字列） */

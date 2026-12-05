@@ -250,6 +250,8 @@ export const courseVersions = pgTable("course_versions", {
   approvedAt: tstz("approved_at"),
   /** 監修の状態（T14）。標準教材：下書き＝AI下書き、承認済み＋unsupervised＝確認済み（監修前）、承認済み＋supervised＝監修済み */
   supervision: text("supervision", { enum: ["unsupervised", "supervised"] }).notNull().default("unsupervised"),
+  /** 作るときに選んだもの（0019）。video・both なら承認したときに動画の書き出しを依頼する */
+  outputKind: text("output_kind", { enum: ["slides", "video", "both"] }).notNull().default("slides"),
 });
 
 export const slides = pgTable("slides", {

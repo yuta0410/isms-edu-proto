@@ -30,7 +30,7 @@ import { LessonVideoPreview } from "@/components/admin/lesson-video-preview";
 import { getActivePolicyRulesAction, getEstimateBasisAction } from "@/app/admin/generate/actions";
 import { GenerateSettings, type OutputKind } from "@/components/admin/generate-settings";
 import { DEFAULT_GENERATE_OPTIONS, type EstimateBasis, type GenerateOptions } from "@/lib/generate-options";
-import { approveVersionAction, getVersionAction, requestRenderAction, saveDraftAction } from "@/app/admin/courses/actions";
+import { approveVersionAction, getVersionAction, saveDraftAction } from "@/app/admin/courses/actions";
 import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -133,8 +133,9 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
 
   // ?version= / ?base= の版を読み込む
   useEffect(() => {
-    const id = openVersionId ?? baseVersionId;
-    if (!id || isOem) return;
+    // 教材スタジオ（OEM）は標準教材の下書き・改訂だけ開ける（自社規定の差し込みは各社の管理者）
+    const id = openVersionId ?? (isOem ? null : baseVersionId);
+    if (!id) return;
     let alive = true;
     void getVersionAction(id).then((v) => {
       if (!alive) return;
@@ -143,10 +144,16 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
         return;
       }
       if (openVersionId) {
-        if (v.scope !== "tenant") {
-          setOpenError("この教材は改訂できません。標準教材は「自社規定を差し込む」で自社版を作ってください");
+        if (v.scope !== (isOem ? "standard" : "tenant")) {
+          setOpenError(
+            isOem
+              ? "教材スタジオで開けるのは標準教材だけです"
+              : "この教材は改訂できません。標準教材は「自社規定を差し込む」で自社版を作ってください",
+          );
           return;
         }
+        // 作るときに選んだもの（承認したときに動画を書き出すか）を引き継ぐ
+        if (v.status === "draft") setOutput(v.outputKind);
         setOpened({ courseId: v.courseId, versionNo: v.versionNo, status: v.status, title: v.deck.title ?? v.deck.keyword });
         setDeck(v.deck);
         // 下書きを開いたときは、その下書きに上書き保存する
@@ -340,6 +347,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
         deck,
         generationId: generation?.id ?? null,
         sourceVersionId: courseId ? null : (generation?.sourceVersionId ?? null),
+        outputKind: output,
       });
       if (!res.ok) {
         setSaveError(res.error);
@@ -357,7 +365,14 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
   /** 保存した下書きを承認する（配信できるようになる） */
   async function handleApprove() {
     if (!saved || !isSaved || publishing) return;
-    if (!confirm(`第${saved.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`)) return;
+    if (
+      !confirm(
+        isOem
+          ? `第${saved.versionNo}版を「確認済み（監修前）」として承認しますか？承認すると全社共通の標準教材として各社の教材ライブラリに並び、この版の内容は変更できなくなります。`
+          : `第${saved.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`,
+      )
+    )
+      return;
     setPublishing(true);
     setSaveError(null);
     try {
@@ -367,15 +382,15 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
         return;
       }
       setApproved({ slug: res.slug, versionNo: saved.versionNo });
-      if (output !== "slides") {
-        const r = await requestRenderAction(saved.versionId);
+      // 「動画」「スライドと動画」で作った版は、承認と同時に書き出しを依頼している（運営が承認したときは全社共通の動画）
+      if (res.render) {
         setRenderNote(
-          r.ok && !r.error
-            ? { ok: true, text: "動画の書き出しを依頼しました。終わるとメールでお知らせします（教材ライブラリの「動画」で状態を確認できます）。" }
-            : { ok: false, text: `動画の書き出しを依頼できませんでした：${r.error ?? "不明なエラー"}（教材ライブラリの「動画」からもう一度依頼できます）` },
+          res.render.ok
+            ? { ok: true, text: `動画の書き出しを依頼しました${isOem ? "（全社共通の動画）" : ""}。終わるとメールでお知らせします（教材ライブラリの「動画」で状態を確認できます）。` }
+            : { ok: false, text: `動画の書き出しを依頼できませんでした：${res.render.error ?? "不明なエラー"}（教材ライブラリの「動画」からもう一度依頼できます）` },
         );
       }
-      if (output !== "video") setDistOpen(true);
+      if (output !== "video" && !isOem) setDistOpen(true);
     } finally {
       setPublishing(false);
     }
@@ -941,15 +956,15 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
             {/* 保存・承認（T14）：下書きとして保存 → 承認すると配信できる */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-4">
               <div className="text-xs text-muted-foreground">
-                {isOem ? (
-                  <span>OEM の画面では保存しません（教材の保存・承認・配信は各社の管理者が行います）。</span>
-                ) : approved ? (
+                {approved ? (
                   <>
                     <Badge variant="success">
                       <CheckCircle2 className="size-3" />
-                      第{approved.versionNo}版を承認済み
+                      {isOem ? `第${approved.versionNo}版を確認済み（監修前）として承認` : `第${approved.versionNo}版を承認済み`}
                     </Badge>
-                    <span className="ml-2">配信できます。教材ライブラリにも表示されます。</span>
+                    <span className="ml-2">
+                      {isOem ? "全社共通の標準教材として、各社の教材ライブラリに並びます。" : "配信できます。教材ライブラリにも表示されます。"}
+                    </span>
                     {renderNote && (
                       <p role="status" className={`mt-1 ${renderNote.ok ? "text-muted-foreground" : "text-destructive"}`}>
                         {renderNote.text}
@@ -959,7 +974,11 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                 ) : isSaved ? (
                   <>
                     <Badge variant="info">第{saved!.versionNo}版の下書きを保存済み</Badge>
-                    <span className="ml-2">内容を確認したら「承認」してください。承認するまで配信できません。</span>
+                    <span className="ml-2">
+                      {isOem
+                        ? "内容を確認したら「確認済み（監修前）として承認」してください。承認するまで各社からは見えません。"
+                        : "内容を確認したら「承認」してください。承認するまで配信できません。"}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -967,7 +986,9 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                     <span className="ml-2">
                       {opened?.status === "approved" && !saved
                         ? `保存すると第${opened.versionNo + 1}版の下書きになります（承認済みの第${opened.versionNo}版と受講記録はそのまま残ります）。`
-                        : "保存すると下書きになります。"}
+                        : isOem
+                          ? "保存すると監修教材ライブラリに下書きとして入ります（各社からは見えません）。"
+                          : "保存すると下書きになります。"}
                     </span>
                   </>
                 )}
@@ -977,20 +998,22 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                   </p>
                 )}
               </div>
-              {!isOem && (
+              {
                 <div className="flex flex-wrap items-center gap-2">
                   {approved ? (
                     <>
                       <Link href="/admin/courses">
                         <Button variant="outline" className="gap-2">
                           <FolderOpen className="size-4" />
-                          教材ライブラリへ
+                          {isOem ? "監修教材ライブラリへ" : "教材ライブラリへ"}
                         </Button>
                       </Link>
-                      <Button onClick={() => setDistOpen(true)} className="gap-2">
-                        <Send className="size-4" />
-                        配信設定
-                      </Button>
+                      {!isOem && (
+                        <Button onClick={() => setDistOpen(true)} className="gap-2">
+                          <Send className="size-4" />
+                          配信設定
+                        </Button>
+                      )}
                     </>
                   ) : (
                     <>
@@ -1005,12 +1028,18 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                         title={isSaved ? undefined : "先に下書きとして保存してください"}
                       >
                         {publishing && isSaved ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-                        {output === "slides" ? "承認して配信できるようにする" : "承認して動画を書き出す"}
+                        {isOem
+                          ? output === "slides"
+                            ? "確認済み（監修前）として承認"
+                            : "確認済み（監修前）として承認し、動画を書き出す"
+                          : output === "slides"
+                            ? "承認して配信できるようにする"
+                            : "承認して動画を書き出す"}
                       </Button>
                     </>
                   )}
                 </div>
-              )}
+              }
             </div>
           </section>
         </div>
