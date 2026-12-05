@@ -14,6 +14,7 @@
     "db:setup-app-role": "tsx scripts/db/setup-app-role.ts",
     "db:verify": "tsx scripts/db/verify.ts",
     "db:test:rls": "tsx scripts/db/test-rls.ts",
+    "db:rebuild-dev": "tsx --conditions=react-server scripts/db/rebuild-dev.ts",
     "mail:test": "tsx scripts/mail/send-test.ts",
     "ops:demo-accounts": "tsx scripts/ops/demo-accounts.ts",
     "ops:partner:create": "tsx scripts/ops/create-partner.ts",

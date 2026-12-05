@@ -53,6 +53,10 @@ npm run db:check
 
 受講者の人数・配信ごとの完了人数は `scripts/db/generate-seed.ts` の `TENANT_PLAN` と `constants/distribution.ts` で決まる。
 
+## 開発用 DB の作り直し
+
+`npm run db:rebuild-dev`（確認だけ）→ `-- --rehearse`（作り直してから取り消す）→ `-- --execute --confirm <接続先の名前>`。表をすべて消してマイグレーションとシードを入れ直す（1つのトランザクション）。本番のパートナーがある DB では止まる。手順と、作り直した後の作業は `docs/dev-db-rebuild.md`。
+
 ## 運営用スクリプト（T03）
 
 運営（プラットフォーム管理者）向けの画面と RLS ポリシーはまだないため、モニター期間は所有者ロールで動くスクリプトで運用する。
