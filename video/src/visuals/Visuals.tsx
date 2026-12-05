@@ -75,6 +75,12 @@ const Hl: React.FC<{
   <span
     style={{
       position: "relative",
+      // 枠の内側に余白：文字の上下左右に約7px（内側の余白4px＋枠までの間隔3px）
+      display: "inline-block",
+      lineHeight: 1.15,
+      padding: "4px 6px",
+      // 枠（太さ3px＋間隔3px）が上下の行や前の文字に重ならないよう外側にも余白を取る
+      margin: "8px 0 8px 8px",
       outline: `3px solid ${alpha(THEME.rule, p)}`,
       outlineOffset: 3,
       borderRadius: 2,
@@ -87,7 +93,7 @@ const Hl: React.FC<{
         style={{
           position: "absolute",
           left: "100%",
-          marginLeft: 14,
+          marginLeft: 20,
           top: "50%",
           transform: "translateY(-50%)",
           width: 34,
@@ -126,7 +132,7 @@ export const PhishingMail: React.FC<VisualProps> = ({ t, w }) => {
       style={{
         display: "flex",
         gap: 16,
-        padding: "12px 0",
+        padding: wide ? "6px 0" : "12px 0",
         borderBottom: `1px solid ${THEME.border}`,
       }}
     >
@@ -182,8 +188,8 @@ export const PhishingMail: React.FC<VisualProps> = ({ t, w }) => {
           {row(
             "差出人",
             <>
-              情報システム部
-              <br />
+              {/* 下の ① の枠と重ならないよう、行の間隔を広げる */}
+              <div style={{ marginBottom: 6 }}>情報システム部</div>
               <Hl n={1} p={p[0]} on={on[0]}>
                 it-support@examp1e.com
               </Hl>
@@ -195,17 +201,17 @@ export const PhishingMail: React.FC<VisualProps> = ({ t, w }) => {
               【至急】アカウントが本日停止されます
             </Hl>,
           )}
-          <div style={{ paddingTop: 16 }}>
+          <div style={{ paddingTop: wide ? 8 : 16 }}>
             <Txt size={fs}>不正なログインを検知しました。</Txt>
             <Txt size={fs}>下記から本人確認を行ってください。</Txt>
-            <Txt size={fs} style={{ marginTop: 8 }}>
+            <Txt size={fs} style={{ marginTop: wide ? 2 : 8 }}>
               <Hl n={2} p={p[1]} on={on[1]}>
                 確認がない場合、本日17時に停止します。
               </Hl>
             </Txt>
             <div
               style={{
-                marginTop: 20,
+                marginTop: wide ? 6 : 20,
                 display: "inline-block",
                 background: THEME.primary,
                 color: "#ffffff",
@@ -218,12 +224,12 @@ export const PhishingMail: React.FC<VisualProps> = ({ t, w }) => {
             >
               本人確認はこちら
             </div>
-            <Txt size={fs - 3} color={THEME.sub} style={{ marginTop: 12 }}>
+            <Txt size={fs - 3} color={THEME.sub} style={{ marginTop: wide ? 4 : 12 }}>
               <Hl n={3} p={p[2]} on={on[2]}>
                 https://examp1e.com.login-check.example/
               </Hl>
             </Txt>
-            <div style={{ marginTop: 20, display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ marginTop: wide ? 0 : 20, display: "flex", alignItems: "center", gap: 10 }}>
               <svg width={24} height={28} viewBox="0 0 26 30">
                 <path
                   d="M3 2 H17 L23 8 V28 H3 Z"

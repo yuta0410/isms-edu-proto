@@ -1,10 +1,10 @@
 {
   "lesson_id": "phishing--smart-flow",
-  "rendered_at": "2026-12-04T13:37:24.239Z",
+  "rendered_at": "2026-12-05T10:03:27.391Z",
   "video_seconds": 196.654,
-  "render_seconds": 641.009,
-  "loudnorm_seconds": 29.789,
-  "seconds_per_video_second": 3.26,
+  "render_seconds": 635.169,
+  "loudnorm_seconds": 19.666,
+  "seconds_per_video_second": 3.23,
   "settings": {
     "concurrency": 1,
     "gl": "指定なし（2Dのみ）",
@@ -43,9 +43,9 @@
     "target_true_peak": -2
   },
   "memory": {
-    "peak_video_mb": 1818,
-    "min_free_gb": 0.51,
-    "samples": 181,
+    "peak_video_mb": 1814,
+    "min_free_gb": 0.2,
+    "samples": 180,
     "attempts": 1,
     "resumes": 0,
     "min_free_condition_gb": 2,
