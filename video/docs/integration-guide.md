@@ -222,3 +222,11 @@ npm run lesson -- password-mfa --policy=d     # 台本 → ナレーション（
 ```
 
 出力は `video/out/<動画ID>.mp4`・`.chapters.json`・`.render.json`（ハッシュは `sha256sum` などで計算）。アップロードの自動化は V08 で行います。
+
+## 8. 組み込みの結果（2026-12-05）
+
+この手順書に沿って本線に組み込みました。実際の形と、計画から変えた点は `docs/video-lessons.md` にまとめています。
+
+- 受講形式は教材ごとではなく**配信ごと**（`deliveries.learning_mode`）にしました。承認済みの版は変えられないため
+- `course_videos` は版ごと・会社ごとに1本（会社の動画を優先）。置き場所は Cloudflare R2（D9）、アップロードは `npm run video:upload`
+- 視聴の範囲は、受け付けた時刻からの経過時間を超えて進まないことを DB の関数で確かめます

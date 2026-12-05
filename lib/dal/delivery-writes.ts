@@ -78,6 +78,15 @@ async function resolveCourse(tx: DbTx, slug: string) {
   return rows[0] ?? null;
 }
 
+/** その版に、この会社で使える動画（会社の動画か共通の動画）があるか */
+async function hasVideo(tx: DbTx, versionId: string): Promise<boolean> {
+  const { rows } = await tx.execute<{ ok: boolean }>(sql`
+    select exists (select 1 from public.course_videos v
+                    where v.course_version_id = ${versionId}
+                      and (v.tenant_id = app.active_tenant_id() or v.tenant_id is null)) as ok`);
+  return rows[0]?.ok === true;
+}
+
 async function groupRecipients(tx: DbTx, groupIds: string[]): Promise<Recipient[]> {
   if (groupIds.length === 0) return [];
   const { rows } = await tx.execute<Recipient & Record<string, unknown>>(sql`
@@ -91,6 +100,8 @@ async function groupRecipients(tx: DbTx, groupIds: string[]): Promise<Recipient[
 
 export interface DeliveryPreview {
   courseTitle: string | null;
+  /** この会社で使える動画があるか（あれば「動画で受講」を選べる。V07） */
+  hasVideo: boolean;
   targets: number;
   withEmail: number;
   quota: QuotaInfo;
@@ -105,6 +116,7 @@ export async function previewDelivery(ctx: DalContext, courseSlug: string, group
     const people = await groupRecipients(tx, groupIds);
     return {
       courseTitle: course?.title ?? null,
+      hasVideo: course ? await hasVideo(tx, course.version_id) : false,
       targets: people.length,
       withEmail: people.filter((p) => p.email).length,
       quota: await quota(tx),
@@ -150,7 +162,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** 配信を作り、対象者に受講リンク付きの案内を送る */
 export async function createDelivery(
   ctx: DalContext,
-  input: { courseSlug: string; groupIds: string[]; dueOn: string; autoRemind: boolean },
+  input: { courseSlug: string; groupIds: string[]; dueOn: string; autoRemind: boolean; learningMode?: "slides" | "video" },
 ): Promise<SendSummary | QuotaExceeded | { ok: false; error: string }> {
   const no = denied(ctx);
   if (no) return { ok: false, error: no };
@@ -169,15 +181,19 @@ export async function createDelivery(
     const q = await quota(tx);
     const needed = people.filter((p) => p.email).length;
     if (needed > q.remaining) return overQuota(q, needed);
+    const mode = input.learningMode === "video" ? "video" : "slides";
+    if (mode === "video" && !(await hasVideo(tx, course.version_id))) {
+      return { ok: false as const, error: "この教材には動画がまだありません。スライドで受講する配信にしてください" };
+    }
 
     const t = await tx.execute<{ partner_id: string; tenant_id: string; tenant_name: string }>(
       sql`select partner_id, id as tenant_id, display_name as tenant_name from public.tenants where id = app.active_tenant_id()`,
     );
     const ids0 = t.rows[0];
     const d = await tx.execute<{ id: string }>(sql`
-      insert into public.deliveries (partner_id, tenant_id, course_version_id, title, due_on, auto_remind, channels, status, created_by)
+      insert into public.deliveries (partner_id, tenant_id, course_version_id, title, due_on, auto_remind, channels, status, created_by, learning_mode)
       values (${ids0.partner_id}, ${ids0.tenant_id}, ${course.version_id}, ${course.title}, ${input.dueOn}::date,
-              ${input.autoRemind}, '{email}', 'active', ${ctx.db.userId})
+              ${input.autoRemind}, '{email}', 'active', ${ctx.db.userId}, ${mode})
       returning id`);
     const ids = { partnerId: ids0.partner_id, tenantId: ids0.tenant_id, deliveryId: d.rows[0].id };
     for (const g of new Set(input.groupIds)) {
@@ -195,10 +211,42 @@ export async function createDelivery(
       action: "delivery.create",
       targetType: "delivery",
       targetId: ids.deliveryId,
-      metadata: { title: course.title, course_version_id: course.version_id, due_on: input.dueOn, groups: input.groupIds.length,
+      metadata: { title: course.title, course_version_id: course.version_id, due_on: input.dueOn, learning_mode: mode, groups: input.groupIds.length,
                   targets: people.length, sent: result.sent, failed: result.failed, no_email: result.noEmail },
     });
     return result;
+  });
+}
+
+/**
+ * 配信の受講形式を変える（V07）。動画のない教材を動画にはできない（DB のトリガーでも確かめる）。
+ * 途中で変えた場合、テストに進む条件は新しい形式で確かめる（スライドなら全スライド、動画なら最後まで視聴）
+ */
+export async function setDeliveryMode(
+  ctx: DalContext,
+  deliveryId: string,
+  mode: "slides" | "video",
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const no = denied(ctx);
+  if (no) return { ok: false, error: no };
+  return withDbContext(ctx.db, async (tx) => {
+    const { rows } = await tx.execute<{ version_id: string; title: string }>(
+      sql`select course_version_id as version_id, title from public.deliveries where id = ${deliveryId} and status in ('scheduled', 'active')`,
+    );
+    const d = rows[0];
+    if (!d) return { ok: false as const, error: "配信が見つかりません（受付を終えた配信は変えられません）" };
+    if (mode === "video" && !(await hasVideo(tx, d.version_id))) {
+      return { ok: false as const, error: "この教材には動画がまだありません" };
+    }
+    const r = await tx.execute(sql`update public.deliveries set learning_mode = ${mode} where id = ${deliveryId}`);
+    if (!r.rowCount) return { ok: false as const, error: "変更できませんでした（権限がない可能性があります）" };
+    await auditInTx(tx, ctx, {
+      action: "delivery.learning_mode",
+      targetType: "delivery",
+      targetId: deliveryId,
+      metadata: { title: d.title, learning_mode: mode },
+    });
+    return { ok: true as const };
   });
 }
 

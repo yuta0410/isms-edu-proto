@@ -20,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { SlideBody } from "@/components/slide-body";
 import { recordSlideAction, submitQuizAction } from "@/app/learn/actions";
 import type { MyProgress, QuizResult } from "@/lib/dal/learner";
+import type { VideoInfo } from "@/lib/dal/videos";
+import { VideoLesson } from "@/components/learn/video-lesson";
 import { passRateText } from "@/lib/deck-rules";
 import { DEMO_MODE } from "@/lib/demo/mode";
 import type { Course } from "@/lib/types";
@@ -44,6 +46,7 @@ type Phase = "slides" | "quiz" | "done";
 /**
  * 受講画面（スライド → 確認テスト → 修了）。教材と進み具合は呼び出し側（app/learn/courses/[deliveryId]）が
  * DB から読み込んで渡す。スライドを移るたびに閲覧と滞在秒数を記録し、テストはサーバーで採点する（T08）。
+ * 動画で受講する配信（V07）では、スライドの代わりに動画を再生し、最後まで見たらテストに進む。
  */
 export function CoursePlayer({
   course,
@@ -52,6 +55,7 @@ export function CoursePlayer({
   learnerName,
   issuerName,
   homeHref,
+  video = null,
 }: {
   course: Course;
   deliveryId: string;
@@ -59,6 +63,8 @@ export function CoursePlayer({
   learnerName: string;
   issuerName: string;
   homeHref: string;
+  /** 動画で受講する配信のときの動画（V07） */
+  video?: VideoInfo | null;
 }) {
   const n = course.slides.length;
   const [phase, setPhase] = useState<Phase>(progress.status === "completed" ? "done" : "slides");
@@ -110,6 +116,7 @@ export function CoursePlayer({
           setPhase("done");
         }}
         onBack={() => setPhase("slides")}
+        backLabel={progress.mode === "video" && video ? "動画に戻る" : undefined}
       />
     );
   }
@@ -129,6 +136,21 @@ export function CoursePlayer({
           setCurrent(0);
           setPhase("slides");
         }}
+        reviewLabel={progress.mode === "video" && video ? "動画をもう一度見る" : undefined}
+      />
+    );
+  }
+
+  // --- 動画で受講する配信（V07）---
+  if (progress.mode === "video" && video) {
+    return (
+      <VideoLesson
+        title={course.title}
+        deliveryId={deliveryId}
+        video={video}
+        progress={progress}
+        homeHref={homeHref}
+        onProceed={() => setPhase("quiz")}
       />
     );
   }
@@ -257,6 +279,7 @@ function QuizView({
   passRate,
   onPass,
   onBack,
+  backLabel = "スライドに戻る",
 }: {
   course: Course;
   deliveryId: string;
@@ -264,6 +287,7 @@ function QuizView({
   passRate: number;
   onPass: (completedAt: string | null, scoreRate: number) => void;
   onBack: () => void;
+  backLabel?: string;
 }) {
   // 画面を開いた後（クリックで表示）にだけ作るので、サーバーの描画と食い違わない
   const [order, setOrder] = useState<QuizOrder>(() => makeOrder(course));
@@ -397,7 +421,7 @@ function QuizView({
             className="h-12 text-slate-400 hover:bg-slate-800 hover:text-slate-200 sm:h-8"
           >
             <ChevronLeft className="size-4" />
-            スライドに戻る
+            {backLabel}
           </Button>
 
           {!submitted ? (
@@ -439,6 +463,7 @@ function CompletionView({
   passRate,
   scoreRate,
   onReview,
+  reviewLabel = "スライドをもう一度見る",
 }: {
   course: Course;
   learnerName: string;
@@ -449,6 +474,7 @@ function CompletionView({
   passRate: number;
   scoreRate: number | null;
   onReview: () => void;
+  reviewLabel?: string;
 }) {
   const [showCert, setShowCert] = useState(false);
 
@@ -493,7 +519,7 @@ function CompletionView({
             onClick={onReview}
             className="h-12 text-slate-400 hover:bg-slate-800 hover:text-slate-200 sm:h-9"
           >
-            スライドをもう一度見る
+            {reviewLabel}
           </Button>
         </div>
       </div>

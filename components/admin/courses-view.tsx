@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileDown, Loader2, Pencil, Printer, Send, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { CheckCircle2, Clapperboard, FileDown, Loader2, Pencil, Printer, Send, Sparkles, Trash2, Wand2 } from "lucide-react";
 
 import { approveVersionAction, discardDraftAction, getVersionAction } from "@/app/admin/courses/actions";
 import {
@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DistributionModal } from "@/components/distribution-modal";
+import { CourseVideoDialog } from "@/components/admin/course-video-dialog";
 import type { CourseRow } from "@/lib/dal/courses";
 import { downloadPptx } from "@/lib/export/pptx";
 import { useWorkspace } from "@/lib/workspace";
@@ -35,13 +36,24 @@ function stateBadge(c: CourseRow): { label: string; variant: "success" | "warnin
  * 自社の教材：下書き → 承認で配信できる。改訂は新しい版の下書きを作り、承認すると切り替わる（旧版の記録は残る）。
  * 標準教材：運営が確認した版（監修前）か監修済みの版だけが並ぶ。「自社規定を差し込む」で自社版を作れる。
  */
-export function CoursesView({ courses, initialDeliver = null }: { courses: CourseRow[]; initialDeliver?: string | null }) {
+export function CoursesView({
+  courses,
+  initialDeliver = null,
+  videoVersionIds = [],
+}: {
+  courses: CourseRow[];
+  initialDeliver?: string | null;
+  /** 書き出した動画のある版（V08） */
+  videoVersionIds?: string[];
+}) {
   const { isOem, tenantId, tenantName } = useWorkspace();
   const router = useRouter();
   const [distCourse, setDistCourse] = useState<CourseRow | null>(() =>
     isOem || !initialDeliver ? null : (courses.find((c) => c.slug === initialDeliver && c.current) ?? null),
   );
   const [busy, setBusy] = useState<string | null>(null);
+  const [videoFor, setVideoFor] = useState<{ title: string; versionId: string } | null>(null);
+  const withVideo = new Set(videoVersionIds);
   const [error, setError] = useState<string | null>(null);
 
   function scopeLabel(c: CourseRow): string {
@@ -149,6 +161,11 @@ export function CoursesView({ courses, initialDeliver = null }: { courses: Cours
                     </TableCell>
                     <TableCell className="whitespace-normal">
                       <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {c.current && withVideo.has(c.current.versionId) && (
+                        <Badge variant="info" className="ml-1">
+                          動画あり
+                        </Badge>
+                      )}
                       {editable && c.current && c.draft && (
                         <span className="mt-1 block text-xs text-warning">第{c.draft.versionNo}版の下書きあり</span>
                       )}
@@ -207,6 +224,10 @@ export function CoursesView({ courses, initialDeliver = null }: { courses: Cours
                         )}
                         {exportVersion && (
                           <>
+                            <Button size="sm" variant="ghost" className="gap-1" onClick={() => setVideoFor({ title: c.title, versionId: exportVersion })}>
+                              <Clapperboard className="size-3.5" />
+                              動画
+                            </Button>
                             <Button size="sm" variant="ghost" className="gap-1" disabled={!!busy} onClick={() => void exportPptx(c, exportVersion)}>
                               {busy === `pptx-${c.courseId}` ? <Loader2 className="size-3.5 animate-spin" /> : <FileDown className="size-3.5" />}
                               PPTX
@@ -228,6 +249,15 @@ export function CoursesView({ courses, initialDeliver = null }: { courses: Cours
           </Table>
         </section>
       </div>
+
+      <CourseVideoDialog
+        open={videoFor !== null}
+        onOpenChange={(open) => {
+          if (!open) setVideoFor(null);
+        }}
+        title={videoFor?.title ?? ""}
+        versionId={videoFor?.versionId ?? null}
+      />
 
       <DistributionModal
         open={distCourse !== null}

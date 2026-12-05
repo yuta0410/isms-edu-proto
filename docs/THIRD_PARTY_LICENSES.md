@@ -8,6 +8,7 @@
 | [pdfkit](https://github.com/foliojs/pdfkit) | 0.21.0 | MIT（Copyright (c) 2014 Devon Govett） | 証跡 PDF をサーバーで作る（`lib/export/evidence-pdf.ts`） | T15（2026-12-05） |
 | [qrcode](https://github.com/soldair/node-qrcode) | 1.5.4 | MIT（Copyright (c) 2012 Ryan Day） | 証跡 PDF に検証用の QR コードを描く | T15（2026-12-05） |
 | @types/pdfkit・@types/qrcode | 0.17.7・1.5.6 | MIT | 型定義（開発時だけ） | T15（2026-12-05） |
+| [remotion](https://www.remotion.dev/)・@remotion/player・@remotion/media・@remotion/google-fonts | 4.0.546 | Remotion License（個人・従業員3人以下の会社は無料。4人以上の会社は Company License が必要。詳しくは `video/licenses/remotion*.md`） | 管理画面の動画のプレビュー（V06）と、受講画面の動画の部品（V07） | V06・V07（2026-12-05） |
 
 pptxgenjs が使うライブラリ（自動で入るもの）：
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { AlertTriangle, BellRing, CalendarClock, CheckCircle2, Loader2, Mail, Send, Users } from "lucide-react";
+import { AlertTriangle, BellRing, CalendarClock, CheckCircle2, Clapperboard, Loader2, Mail, Send, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +21,7 @@ import {
 
 type Group = { id: string; name: string; member_count: number };
 type Quota = { sentToday: number; limit: number; remaining: number };
-type Preview = { courseTitle: string | null; targets: number; withEmail: number; quota: Quota };
+type Preview = { courseTitle: string | null; hasVideo: boolean; targets: number; withEmail: number; quota: Quota };
 type Result =
   | { ok: true; sent: number; failed: number; noEmail: number }
   | { ok: false; error: string; quota?: Quota & { needed: number } };
@@ -73,6 +73,8 @@ function DeliveryForm({ courseSlug, courseTitle, onClose }: { courseSlug: string
   const [preview, setPreview] = useState<Preview | null>(null);
   const [dueOn, setDueOn] = useState(() => plusDays(todayJst(), 30));
   const [autoRemind, setAutoRemind] = useState(true);
+  // 受講形式（動画がある教材だけ選べる。V07）
+  const [asVideo, setAsVideo] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [sending, startSending] = useTransition();
 
@@ -113,7 +115,15 @@ function DeliveryForm({ courseSlug, courseTitle, onClose }: { courseSlug: string
 
   function send() {
     startSending(async () => {
-      setResult(await createDeliveryAction({ courseSlug, groupIds: selected, dueOn, autoRemind }));
+      setResult(
+        await createDeliveryAction({
+          courseSlug,
+          groupIds: selected,
+          dueOn,
+          autoRemind,
+          learningMode: asVideo && preview?.hasVideo ? "video" : "slides",
+        }),
+      );
     });
   }
 
@@ -198,6 +208,20 @@ function DeliveryForm({ courseSlug, courseTitle, onClose }: { courseSlug: string
           </span>
           <Switch checked={autoRemind} onCheckedChange={setAutoRemind} />
         </label>
+        {preview?.hasVideo && (
+          <label className="mt-2 flex cursor-pointer items-center justify-between gap-4 rounded-md border px-4 py-2 text-sm">
+            <span className="flex flex-col">
+              <span className="flex items-center gap-2">
+                <Clapperboard className={`size-4 ${asVideo ? "text-primary" : "text-muted-foreground"}`} />
+                動画で受講する（ナレーション付き）
+              </span>
+              <span className="pl-6 text-xs text-muted-foreground">
+                最後まで見ると確認テストに進めます（早送りはできません）。オフのときはスライドで受講します
+              </span>
+            </span>
+            <Switch checked={asVideo} onCheckedChange={setAsVideo} />
+          </label>
+        )}
       </div>
 
       {preview && (

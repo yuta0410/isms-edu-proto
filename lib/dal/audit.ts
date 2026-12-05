@@ -23,6 +23,7 @@ export type AuditAction =
   | "auth.login"
   | "delivery.create"
   | "delivery.remind"
+  | "delivery.learning_mode"
   | "course_version.approve"
   | "evidence.issue"
   | "evidence.download"

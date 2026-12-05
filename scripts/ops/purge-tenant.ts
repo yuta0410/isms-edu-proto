@@ -11,15 +11,15 @@
  * 実行中は対象の表がロックされ、他の処理は終わるまで待つ（数秒）。
  *
  * 削除するもの：その会社の全データ（受講者・グループ・社内規定・教材・配信・受講の記録・証跡の記録・
- * 送信履歴・監査ログ・AI の記録・受講リンク）、その会社にだけ所属する管理者のアカウント、会社そのもの、
- * R2 に保存した証跡 PDF。ほかの会社にも所属するアカウントは残す（所属だけ消す）。
+ * 送信履歴・監査ログ・AI の記録・受講リンク・動画の記録）、その会社にだけ所属する管理者のアカウント、会社そのもの、
+ * R2 に保存した証跡 PDF と動画（会社の動画・自社版の教材の動画）。ほかの会社にも所属するアカウントは残す（所属だけ消す）。
  *
  * 本契約（status = active）の会社は消さない（取り違え防止）。本契約の会社を消すときは、先に DB で
  * 状態を offboarding にしてから実行する。ログに個人情報は出さない（件数と ID だけ）。
  */
 import type { Client } from "pg";
 
-import { deleteObject, r2Config } from "@/lib/storage/r2";
+import { deleteObject, listObjects, r2Config } from "@/lib/storage/r2";
 
 import { connectOwner, readArgs, tenantBySlug } from "./_ops";
 
@@ -69,6 +69,10 @@ const STEPS: [string, string][] = [
   ["受講リンク", "delete from public.learner_link_tokens where tenant_id = $1"],
   ["受講の状況", "delete from public.enrollments where tenant_id = $1"],
   [
+    "動画の記録",
+    "delete from public.course_videos where tenant_id = $1 or course_version_id in (select id from public.course_versions where tenant_id = $1)",
+  ],
+  [
     "配信の対象グループ",
     "delete from public.delivery_targets where tenant_id = $1",
   ],
@@ -97,6 +101,7 @@ const COUNT_TABLES = [
   "learner_sessions",
   "learner_link_tokens",
   "enrollments",
+  "course_videos",
   "delivery_targets",
   "deliveries",
   "courses",
@@ -203,9 +208,18 @@ async function main() {
       "select 'evidence/' || tenant_id || '/' || id || '.pdf' as key from public.evidence_reports where tenant_id = $1",
       [tenant.id],
     );
+    const { rows: videoFiles } = await db.query<{ key: string }>(
+      // 動画（MP4 と表紙）。保存場所は scripts/ops/upload-video.ts と同じ（videos/<会社>/<版>/<sha256>.mp4）
+      `select k as key from public.course_videos v
+          cross join lateral (values (v.storage_path), (v.poster_path)) as x(k)
+        where k is not null
+          and (v.tenant_id = $1 or v.course_version_id in (select id from public.course_versions where tenant_id = $1))`,
+      [tenant.id],
+    );
+    files.push(...videoFiles);
     console.log("件数：", JSON.stringify(before));
     console.log(
-      `一緒に消すアカウント：${users.length} 件、R2 の証跡 PDF（あれば）：${files.length} 件`,
+      `一緒に消すアカウント：${users.length} 件、R2 の証跡 PDF と動画（あれば）：${files.length} 件`,
     );
     if (!execute && !rehearse) {
       console.log(
@@ -280,7 +294,12 @@ async function main() {
     }
     console.log("削除しました：", JSON.stringify(deleted));
 
-    // R2 の証跡 PDF（DB を確定した後。失敗したものは手で消すため一覧を出す。ファイル名に個人情報は入っていない）
+    // R2 の証跡 PDF と動画（DB を確定した後。失敗したものは手で消すため一覧を出す。ファイル名に個人情報は入っていない）
+    // 動画は差し替えた古いファイルも残っているので、会社の動画の場所（videos/<会社>/）をまとめて消す
+    if (r2Config()) {
+      const known = new Set(files.map((f) => f.key));
+      for (const o of await listObjects(`videos/${tenant.id}/`)) if (!known.has(o.key)) files.push({ key: o.key });
+    }
     if (files.length) {
       if (!r2Config()) {
         console.log(
@@ -291,7 +310,7 @@ async function main() {
         const failed: string[] = [];
         for (const f of files)
           await deleteObject(f.key).catch(() => failed.push(f.key));
-        console.log(`R2 の証跡 PDF：${files.length - failed.length} 件を削除`);
+        console.log(`R2 の証跡 PDF と動画：${files.length - failed.length} 件を削除`);
         if (failed.length) {
           console.log("消せなかったファイル（R2 の管理画面で消す）：");
           for (const k of failed) console.log(`  ${k}`);

@@ -9,6 +9,7 @@ import {
   listMailLogs,
   previewDelivery,
   remindDelivery,
+  setDeliveryMode,
   type MailLogRow,
   type QuotaInfo,
 } from "@/lib/dal/delivery-writes";
@@ -41,13 +42,20 @@ export async function previewDeliveryAction(courseSlug: string, groupIds: string
   return previewDelivery(await requireDalContext(), courseSlug, cleanGroups(groupIds));
 }
 
-export async function createDeliveryAction(input: { courseSlug: string; groupIds: string[]; dueOn: string; autoRemind: boolean }) {
+export async function createDeliveryAction(input: {
+  courseSlug: string;
+  groupIds: string[];
+  dueOn: string;
+  autoRemind: boolean;
+  learningMode?: "slides" | "video";
+}) {
   if (!SLUG.test(String(input?.courseSlug))) return { ok: false as const, error: "教材が見つかりません" };
   const r = await createDelivery(await requireDalContext(), {
     courseSlug: input.courseSlug,
     groupIds: cleanGroups(input.groupIds),
     dueOn: String(input.dueOn ?? ""),
     autoRemind: Boolean(input.autoRemind),
+    learningMode: input.learningMode === "video" ? "video" : "slides",
   });
   if (r.ok) refresh();
   return r;
@@ -68,6 +76,14 @@ export async function listMailLogsAction(deliveryId: string): Promise<MailLogRow
 /** 確認テストの合格基準（正答率 %）を変える（T11） */
 export async function setPassRateAction(rate: number): Promise<{ ok: true } | { ok: false; error: string }> {
   const r = await setPassRate(await requireDalContext(), Number(rate));
+  if (r.ok) refresh();
+  return r;
+}
+
+/** 配信の受講形式（スライド／動画）を変える（V07） */
+export async function setDeliveryModeAction(deliveryId: string, mode: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!UUID.test(String(deliveryId)) || (mode !== "slides" && mode !== "video")) return { ok: false, error: "内容が正しくありません" };
+  const r = await setDeliveryMode(await requireDalContext(), deliveryId, mode);
   if (r.ok) refresh();
   return r;
 }

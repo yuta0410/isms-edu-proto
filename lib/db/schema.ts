@@ -326,6 +326,8 @@ export const deliveries = pgTable("deliveries", {
     .default("active"),
   distributedAt: tstz("distributed_at").notNull().defaultNow(),
   createdBy: uuid("created_by"),
+  /** 受講形式（0014。slides＝スライド / video＝動画。動画のない教材では video にできない） */
+  learningMode: text("learning_mode", { enum: ["slides", "video"] }).notNull().default("slides"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -356,6 +358,11 @@ export const enrollments = pgTable("enrollments", {
   lastRemindedAt: tstz("last_reminded_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+  /** 動画の視聴（0014。書き込みは app.learner_record_video だけ） */
+  videoId: uuid("video_id"),
+  videoRanges: jsonb("video_ranges").notNull().default([]),
+  videoCheckedAt: tstz("video_checked_at"),
+  videoCompletedAt: tstz("video_completed_at"),
 });
 
 export const LEARNING_EVENT_TYPES = [
@@ -512,4 +519,23 @@ export const aiApiCalls = pgTable("ai_api_calls", {
   cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
   durationMs: integer("duration_ms"),
   costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull().default("0"),
+});
+
+/** 書き出した動画（0014。R2 の MP4 を教材の版に紐づける。tenant_id が空は全社共通。書き込みは運営のスクリプトだけ） */
+export const courseVideos = pgTable("course_videos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  courseVersionId: uuid("course_version_id").notNull(),
+  partnerId: uuid("partner_id"),
+  tenantId: uuid("tenant_id"),
+  lessonId: text("lesson_id").notNull(),
+  storagePath: text("storage_path").notNull(),
+  posterPath: text("poster_path"),
+  sha256: text("sha256").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+  durationSec: numeric("duration_sec", { precision: 8, scale: 3 }).notNull(),
+  chapters: jsonb("chapters").notNull(),
+  voiceCredit: text("voice_credit"),
+  renderSeconds: integer("render_seconds"),
+  renderedAt: tstz("rendered_at"),
+  uploadedAt: tstz("uploaded_at").notNull().defaultNow(),
 });

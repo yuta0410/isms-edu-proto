@@ -21,6 +21,7 @@ export default async function LearnCoursePage({ params }: { params: Promise<{ de
       learnerName={ctx.name}
       issuerName={ctx.tenantName}
       homeHref="/learn"
+      video={found.video}
     />
   );
 }

@@ -6,6 +6,7 @@ import { linkGeneration } from "@/lib/dal/ai-generations";
 import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
 import { approveVersion, discardDraft, getVersion, saveDraft, type VersionInfo } from "@/lib/dal/courses";
+import { listVersionVideos, type VideoInfo } from "@/lib/dal/videos";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
 import { toSources } from "@/lib/sources";
 import type { QuizCategory, SlideDeck, SlideLayout, SlideSection } from "@/lib/types";
@@ -119,4 +120,10 @@ export async function discardDraftAction(versionId: string): Promise<{ ok: boole
 export async function getVersionAction(versionId: string): Promise<VersionInfo | null> {
   if (!UUID.test(String(versionId))) return null;
   return getVersion(await requireDalContext(), versionId);
+}
+
+/** 版の書き出した動画（V06・V08。会社の管理者には自社の動画と共通の動画だけ。URL は期限付き） */
+export async function getVersionVideosAction(versionId: string): Promise<VideoInfo[]> {
+  if (!UUID.test(String(versionId))) return [];
+  return listVersionVideos(await requireDalContext(), versionId);
 }

@@ -7,7 +7,14 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { getAuthDb, withDbContext } from "@/lib/db";
 import { memberships, users } from "@/lib/db/schema";
-import { recordSlideView, submitQuiz, type QuizResult } from "@/lib/dal/learner";
+import {
+  recordSlideView,
+  recordVideo,
+  submitQuiz,
+  type LearnerVideoEvent,
+  type QuizResult,
+  type VideoRecordResult,
+} from "@/lib/dal/learner";
 import { requestLearnerLinksByEmail } from "@/lib/dal/learner-links";
 import { getLearnerContext } from "@/lib/learner/session";
 import { DEMO_ACCOUNTS, isDemoMode } from "@/lib/demo/accounts";
@@ -115,4 +122,40 @@ export async function submitQuizAction(deliveryId: string, answers: number[]): P
     for (const p of ["/learn", "/admin/dashboard", "/admin/distribution"]) revalidatePath(p);
   }
   return r;
+}
+
+const num = (v: unknown, max: number) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
+const REASONS = ["interval", "chapter", "ended", "leave"] as const;
+
+/** 届いた視聴のイベントを、記録してよい形に整える（形が崩れていれば null。範囲の中身は DB の関数でも確かめる） */
+function cleanVideoEvent(raw: unknown): LearnerVideoEvent | null {
+  const e = (raw ?? {}) as Record<string, unknown>;
+  if (!num(e.position, 7200)) return null;
+  const position = Number(e.position);
+  if (e.type === "video_play") return { type: "video_play", position };
+  if (e.type === "video_pause") return num(e.watched_seconds, 86400) ? { type: "video_pause", position, watched_seconds: Number(e.watched_seconds) } : null;
+  if (e.type !== "video_progress" || !REASONS.includes(e.reason as (typeof REASONS)[number]) || !num(e.watched_seconds, 86400)) return null;
+  if (!Array.isArray(e.ranges) || e.ranges.length > 200) return null;
+  const ranges: [number, number][] = [];
+  for (const r of e.ranges) {
+    if (!Array.isArray(r) || r.length !== 2 || !num(r[0], 7200) || !num(r[1], 7200)) return null;
+    ranges.push([r[0], r[1]]);
+  }
+  return {
+    type: "video_progress",
+    reason: e.reason as (typeof REASONS)[number],
+    position,
+    ranges,
+    watched_seconds: Number(e.watched_seconds),
+    ...(Number.isInteger(e.chapter) && Number(e.chapter) >= 0 && Number(e.chapter) < 100 ? { chapter: Number(e.chapter) } : {}),
+  };
+}
+
+/** 動画の視聴の記録（再生・停止・30秒ごと・チャプターを見終えたとき・最後まで再生したとき・画面を離れるとき） */
+export async function recordVideoAction(deliveryId: string, event: unknown): Promise<VideoRecordResult> {
+  const e = cleanVideoEvent(event);
+  if (!UUID.test(String(deliveryId)) || !e) return { ok: false, error: "記録の内容が正しくありません" };
+  const ctx = await getLearnerContext();
+  if (!ctx) return { ok: false, error: SIGN_IN_AGAIN };
+  return recordVideo(ctx, deliveryId, e);
 }

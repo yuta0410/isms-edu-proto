@@ -20,12 +20,21 @@
  *   - デモの見本のデータ（constants/ の会社名・パートナー名・担当者名・提案の題名）と「デモ用データ」の印が、
  *     ログイン画面・受講者のログイン画面・管理画面のどこにも出ない（本番と同じく NEXT_PUBLIC_DEMO_MODE なしで
  *     ビルド・起動したアプリで確かめる。デモ環境のアプリには実行しない）
+ * 動画教材（V06〜V08）：
+ *   - 動画が0本のとき：上の2人の管理画面（教材ライブラリ・配信）が開き、「動画あり」が出ない
+ *   - 確認専用の会社 test-video（パートナー test-empty-co）に、受講者1人と配信3つを用意して受講画面を開く。
+ *     動画のない教材（スライド）／動画で配信した後に動画が消えた教材（スライドに戻る）／動画のある教材（動画とクレジット）。
+ *     受講者のログインは、DB の関数で受講リンクを発行・使用して Cookie を作る（メールは送らない）。
+ *     動画のファイルは R2 に置かない（画面が開くことだけを確かめる。再生の確認は手で行う）
  * 本番の DB（is_demo = false のパートナーがある DB）では動かない。
  */
 import { randomBytes } from "node:crypto";
 
+import type { Client } from "pg";
+
 import { OPPORTUNITIES, TENANT_ACCOUNTS } from "../../constants/accounts";
 import { PARTNER, TENANT_DIRECTORY } from "../../constants/tenants";
+import { hashToken, LEARNER_COOKIE, newToken } from "../../lib/learner/tokens";
 import { connectOwner, ensureUser, setPassword, upsertMembership } from "../ops/_ops";
 
 const BASE = (process.env.TEST_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -90,7 +99,144 @@ type Account = {
   csv: number;
 };
 
-async function prepare(): Promise<Account[]> {
+/** 受講画面の確認（test-video の受講者） */
+type LearnerCheck = { cookie: string; adminLabel: string; pages: { path: string; label: string; has: string[]; not: string[] }[] };
+
+const VIDEO_CHAPTERS = JSON.stringify([
+  { index: 0, title: "はじめに", start: 0, end: 30 },
+  { index: 1, title: "まとめ", start: 30, end: 60 },
+]);
+
+/**
+ * 確認専用の会社 test-video に、動画の受講画面を確かめる配信を用意する（何度実行してもよい）。
+ * 承認済みの標準教材が3つ未満なら null（確認を飛ばす）
+ */
+async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: LearnerCheck; admin: Account } | null> {
+  const { rows: std } = await db.query<{ slug: string; version_id: string; first_slide: string }>(
+    `select c.slug, c.current_version_id as version_id,
+            (select s.title from public.slides s where s.course_version_id = c.current_version_id order by s.position limit 1) as first_slide
+       from public.courses c
+      where c.scope = 'standard' and c.current_version_id is not null and c.archived_at is null
+      order by c.slug limit 3`,
+  );
+  if (std.length < 3) return null;
+  const [plain, removed, withVideo] = std;
+  const { rows: t } = await db.query<{ id: string }>(
+    `insert into public.tenants (partner_id, slug, display_name, plan_code, status, contract_started_on)
+     values ($1, 'test-video', '【確認用】動画の受講の会社', 'standard', 'trial', current_date)
+     on conflict (partner_id, slug) do update set display_name = excluded.display_name returning id`,
+    [coPartner],
+  );
+  const tenantId = t[0].id;
+  const adminUser = await ensureUser(db, "video-admin@example.test", "動画の確認の管理者");
+  const password = randomBytes(18).toString("base64url");
+  await setPassword(db, adminUser.id, password);
+  await upsertMembership(db, adminUser.id, { partnerId: coPartner, tenantId }, "tenant_admin");
+
+  let { rows: m } = await db.query<{ id: string }>("select id from public.members where tenant_id = $1 order by created_at limit 1", [tenantId]);
+  if (!m[0]) {
+    ({ rows: m } = await db.query<{ id: string }>(
+      "insert into public.members (partner_id, tenant_id, name, status) values ($1, $2, '確認用 受講者', 'active') returning id",
+      [coPartner, tenantId],
+    ));
+  }
+  const memberId = m[0].id;
+
+  const video = (versionId: string) =>
+    db.query(
+      `insert into public.course_videos (course_version_id, partner_id, tenant_id, lesson_id, storage_path, sha256, size_bytes, duration_sec, chapters, voice_credit)
+       values ($1::uuid, $2::uuid, $3::uuid, 'test-video', 'videos/' || $3::text || '/test/not-uploaded.mp4', repeat('0', 64), 1, 60, $4::jsonb, 'VOICEVOX:No.7')
+       on conflict (course_version_id, tenant_id) do nothing`,
+      [versionId, coPartner, tenantId, VIDEO_CHAPTERS],
+    );
+  const delivery = async (versionId: string, title: string, mode: "slides" | "video") => {
+    const { rows: found } = await db.query<{ id: string }>(
+      "select id from public.deliveries where tenant_id = $1 and course_version_id = $2 limit 1",
+      [tenantId, versionId],
+    );
+    const id =
+      found[0]?.id ??
+      (
+        await db.query<{ id: string }>(
+          `insert into public.deliveries (partner_id, tenant_id, course_version_id, title, due_on, learning_mode)
+           values ($1, $2, $3, $4, current_date + 30, $5) returning id`,
+          [coPartner, tenantId, versionId, title, mode],
+        )
+      ).rows[0].id;
+    await db.query("update public.deliveries set status = 'active', due_on = greatest(due_on, current_date) where id = $1", [id]);
+    await db.query(
+      "insert into public.enrollments (partner_id, tenant_id, delivery_id, member_id) values ($1, $2, $3, $4) on conflict (delivery_id, member_id) do nothing",
+      [coPartner, tenantId, id, memberId],
+    );
+    return id;
+  };
+  const plainId = await delivery(plain.version_id, `【確認用】動画なし：${plain.slug}`, "slides");
+  // 動画で配信した後に、動画の記録が消えた配信（受講画面はスライドに戻る）
+  await video(removed.version_id);
+  const removedId = await delivery(removed.version_id, `【確認用】動画が消えた：${removed.slug}`, "video");
+  await db.query("update public.deliveries set learning_mode = 'video' where id = $1", [removedId]);
+  await db.query("delete from public.course_videos where course_version_id = $1 and tenant_id = $2", [removed.version_id, tenantId]);
+  await video(withVideo.version_id);
+  const videoId = await delivery(withVideo.version_id, `【確認用】動画あり：${withVideo.slug}`, "video");
+  await db.query("update public.deliveries set learning_mode = 'video' where id = $1", [videoId]);
+
+  // 受講者としてログイン（管理者の文脈で受講リンクを発行し、そのまま使う。メールは送らない）
+  const link = newToken();
+  const session = newToken();
+  await db.query("select set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", [adminUser.id, tenantId]);
+  await db.query("select app.issue_learner_link($1, null, $2)", [memberId, link.hash]);
+  await db.query("select set_config('app.user_id', '', true), set_config('app.tenant_id', '', true)");
+  const { rows: redeemed } = await db.query("select * from app.redeem_learner_link($1, $2)", [link.hash, session.hash]);
+  if (!redeemed[0]) throw new Error("確認用の受講者でログインできませんでした");
+  if (hashToken(session.raw) !== session.hash) throw new Error("unreachable");
+
+  const VIDEO_UI = "確認テストへ";
+  return {
+    learner: {
+      cookie: `${LEARNER_COOKIE}=${session.raw}`,
+      adminLabel: "動画の確認の会社の管理者",
+      pages: [
+        { path: "/learn", label: "受講する教材の一覧", has: ["動画なし", "動画が消えた", "動画あり"], not: [] },
+        { path: `/learn/courses/${plainId}`, label: "動画のない教材（スライドで受講）", has: [plain.first_slide], not: [VIDEO_UI] },
+        { path: `/learn/courses/${removedId}`, label: "動画が消えた動画の配信（スライドに戻る）", has: [removed.first_slide], not: [VIDEO_UI, "VOICEVOX"] },
+        { path: `/learn/courses/${videoId}`, label: "動画のある配信（動画とクレジット）", has: [VIDEO_UI, "ナレーション", "VOICEVOX:No.7", "<video"], not: [] },
+      ],
+    },
+    admin: {
+      label: "動画の確認の会社の管理者",
+      email: "video-admin@example.test",
+      password,
+      expect: ["【確認用】動画の受講の会社"],
+      partner: [],
+      pages: {
+        "/admin/courses": { has: ["動画あり"] },
+        "/admin/distribution": { has: ["受講形式：動画", "動画がないため、スライドで受講します"] },
+      },
+      csv: 403,
+    },
+  };
+}
+
+/** 受講画面を開く（受講者の Cookie で） */
+async function checkLearner(l: LearnerCheck) {
+  console.log("\n■ 動画の受講画面（確認用の会社 test-video の受講者）");
+  for (const p of l.pages) {
+    const res = await fetch(`${BASE}${p.path}`, { headers: { cookie: l.cookie }, redirect: "manual" });
+    const html = await res.text();
+    const mark = ERROR_MARKS.find((m) => html.includes(m));
+    if (res.status !== 200 || mark) {
+      ng(`${p.label}（${p.path}）：${res.status}${mark ? `（エラーの画面：${mark}）` : ""}`);
+      continue;
+    }
+    const missing = p.has.filter((x) => !html.includes(x));
+    const shown = p.not.filter((x) => visibleText(html).includes(x));
+    if (missing.length || shown.length)
+      ng(`${p.label}：${missing.length ? `出ているべきものがない（${missing.join("、")}）` : ""}${shown.length ? `出てはいけないものが出ている（${shown.join("、")}）` : ""}`);
+    else ok(`${p.label}：開いた（${[...p.has.map((x) => x.replace("<", "")), ...p.not.map((x) => `「${x}」なし`)].join("・")}）`);
+  }
+}
+
+async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck | null }> {
   const db = await connectOwner();
   try {
     const { rows: real } = await db.query<{ n: number }>("select count(*)::int n from public.partners where not is_demo");
@@ -164,8 +310,21 @@ async function prepare(): Promise<Account[]> {
       [tenantId],
     );
     if (tenantsOfOem !== 0 || data !== 0) throw new Error(`前提が崩れています（会社 ${tenantsOfOem} 件、会社のデータ ${data} 件）`);
+
+    // 動画が0本のとき（上の2人に見える動画がない）：教材ライブラリに「動画あり」が出ない
+    const videos = await n(
+      "select count(*)::int n from public.course_videos where tenant_id is null or tenant_id = $1",
+      [tenantId],
+    );
+    if (videos === 0) {
+      for (const a of accounts) a.pages["/admin/courses"] = { ...(a.pages["/admin/courses"] ?? {}), not: ["動画あり"] };
+    } else console.log(`（全社共通の動画が ${videos} 本あるため、「動画が0本のとき」の確認は飛ばします）`);
+
+    const v = await prepareVideo(db, coPartner);
+    if (v) accounts.push(v.admin);
+    else console.log("（承認済みの標準教材が3つ未満のため、動画の受講画面の確認は飛ばします）");
     await db.query("commit");
-    return accounts;
+    return { accounts, learner: v?.learner ?? null };
   } catch (e) {
     await db.query("rollback").catch(() => undefined);
     throw e;
@@ -246,8 +405,9 @@ async function main() {
     if (demo.length) ng(`${path}（ログイン前）：デモの見本の文言が出ている（${demo.join("、")}）`);
     else ok(`${path}（ログイン前）：デモの文言なし`);
   }
-  const accounts = await prepare();
+  const { accounts, learner } = await prepare();
   for (const a of accounts) await check(a);
+  if (learner) await checkLearner(learner);
   console.log(failures ? `\n失敗 ${failures} 件` : "\nすべて成功");
   process.exitCode = failures ? 1 : 0;
 }

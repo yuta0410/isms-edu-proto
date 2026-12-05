@@ -1,0 +1,170 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, ListChecks, Loader2, RotateCcw } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { recordVideoAction } from "@/app/learn/actions";
+import type { MyProgress } from "@/lib/dal/learner";
+import type { VideoInfo } from "@/lib/dal/videos";
+// 受講用の再生部品（video/ の部品。Remotion は読み込まない。video/docs/integration-guide.md）
+import { LessonMp4Player, type LessonVideoEvent } from "@/video/src/player/mp4";
+
+type Ranges = [number, number][];
+
+/**
+ * 動画で受講する画面（V07）。MP4 を再生し、まだ見ていない位置への早送りはできない（部品が戻す）。
+ * 視聴の記録はサーバーに送り、「最後まで見たか」はサーバー（DB の関数）の判定で決める。
+ * 判定が「見終えた」になったら確認テストへ進める。
+ */
+export function VideoLesson({
+  title,
+  deliveryId,
+  video,
+  progress,
+  homeHref,
+  onProceed,
+}: {
+  title: string;
+  deliveryId: string;
+  video: VideoInfo;
+  progress: MyProgress;
+  homeHref: string;
+  onProceed: () => void;
+}) {
+  const [completed, setCompleted] = useState(progress.videoCompleted);
+  const [clientDone, setClientDone] = useState(false);
+  const [error, setError] = useState<string | null>(
+    progress.open ? null : "この配信は受付を終了しているため、視聴やテストの結果は記録されません",
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const last = useRef<{ position: number; ranges: Ranges; watched: number } | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+  }, []);
+
+  const source = useMemo(
+    () => ({
+      src: video.url ?? "",
+      chapters: video.chapters,
+      duration: video.durationSec,
+      ...(video.posterUrl ? { poster: video.posterUrl } : {}),
+    }),
+    [video],
+  );
+
+  async function send(e: Exclude<LessonVideoEvent, { type: "seek_blocked" }>) {
+    if (!progress.open) return;
+    const r = await recordVideoAction(deliveryId, e);
+    if (!r.ok) {
+      setError(r.error);
+      return;
+    }
+    setError(null);
+    if (r.completed) setCompleted(true);
+  }
+
+  function onEvent(e: LessonVideoEvent) {
+    if (e.type === "seek_blocked") {
+      setNotice("まだ見ていない部分には進めません");
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      noticeTimer.current = setTimeout(() => setNotice(null), 3000);
+      return;
+    }
+    if (e.type === "video_progress") last.current = { position: e.position, ranges: e.ranges, watched: e.watched_seconds };
+    void send(e);
+  }
+
+  /** 画面では見終えたのに、サーバーの判定がまだのとき：最後の記録をもう一度送る */
+  async function recheck() {
+    const l = last.current;
+    if (!l) return;
+    setChecking(true);
+    await send({
+      type: "video_progress",
+      reason: "ended",
+      position: l.position,
+      furthest: l.position,
+      ranges: l.ranges,
+      watched_seconds: l.watched,
+      chapters_done: [],
+      completed: true,
+    });
+    setChecking(false);
+  }
+
+  const canProceed = completed || !progress.open;
+
+  return (
+    <div className="relative flex min-h-screen flex-col bg-slate-950 text-slate-100">
+      {error && (
+        <div role="alert" className="border-b border-warning/40 bg-warning/10 px-4 py-2 text-center text-xs text-warning sm:text-sm">
+          {error}
+        </div>
+      )}
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 pt-4 pb-10 sm:px-6 sm:py-8">
+        <div className="mb-4 flex items-center justify-between gap-2 text-xs text-slate-400">
+          <Link href={homeHref} className="hover:text-slate-200">
+            ← 受講する教材の一覧
+          </Link>
+          <span className="truncate">{title}</span>
+        </div>
+
+        {video.url ? (
+          <div className="relative">
+            <LessonMp4Player
+              source={source}
+              initialRanges={progress.videoRanges}
+              onEvent={onEvent}
+              onComplete={() => setClientDone(true)}
+              progressIntervalSec={30}
+              className="text-sm text-slate-200"
+            />
+            {notice && (
+              <p role="status" className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded bg-black/80 px-3 py-1.5 text-sm text-white">
+                {notice}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p role="alert" className="rounded-md border border-slate-800 bg-slate-900 p-6 text-sm text-slate-300">
+            動画を読み込めませんでした。時間をおいて開き直すか、管理者にお問い合わせください。
+          </p>
+        )}
+
+        {/* クレジット（VOICEVOX の規約により、動画の最後に加えて受講画面にも表示する） */}
+        {video.voiceCredit && <p className="mt-3 text-xs text-slate-400">ナレーション　{video.voiceCredit}</p>}
+
+        <div className="mt-6 flex flex-col gap-3 border-t border-slate-800 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-slate-300">
+            {completed ? (
+              <span className="flex items-center gap-1.5 text-success">
+                <CheckCircle2 className="size-4" />
+                動画を最後まで見ました。確認テストに進めます
+              </span>
+            ) : clientDone && progress.open ? (
+              "視聴の記録を確かめています…"
+            ) : (
+              "すべてのチャプターを見終えると、確認テストに進めます（まだ見ていない部分には進めません）"
+            )}
+          </p>
+          <div className="flex gap-2">
+            {clientDone && !completed && progress.open && (
+              <Button variant="outline" size="sm" className="gap-1 border-slate-700 bg-transparent text-slate-200" disabled={checking} onClick={() => void recheck()}>
+                {checking ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
+                もう一度確かめる
+              </Button>
+            )}
+            <Button size="sm" className="gap-1" disabled={!canProceed} onClick={onProceed}>
+              <ListChecks className="size-3.5" />
+              確認テストへ
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

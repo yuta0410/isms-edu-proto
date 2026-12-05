@@ -177,6 +177,18 @@ erDiagram
 
 会社の管理者は、自社の `learning_events`（RLS で自社の行だけ）から同じ集計をする（`lib/dal/insights.ts`）。カテゴリは回答の記録（`payload.category`、T11 以降）にあればそれを、なければ問題の番号から `quizzes.category` を引く。
 
+## 動画教材（V07・V08、マイグレーション 0014）
+
+| 表・列 | 内容 |
+| --- | --- |
+| `course_videos` | 書き出した動画。版（下書き不可）ごと・会社ごとに1本（`tenant_id` が空なら全社共通）。R2 の保存場所・sha256・長さ・チャプター・クレジット・書き出し時間。アプリからは読むだけ（RLS は教材と同じ見え方） |
+| `deliveries.learning_mode` | 受講形式（`slides` / `video`）。動画のない版は `video` にできない |
+| `enrollments.video_*` | 見た動画・見た範囲・最後に受け付けた時刻・見終えた時刻。書き込みは `app.learner_record_video` だけ |
+
+- `app.video_for(版, 会社)`：会社の動画を優先して1本選ぶ
+- `app.learner_submit_quiz`：受講形式が動画で動画があれば、見終えていないと断る（動画が消えたらスライドの確認に戻る）
+- 手順と画面の確かめ方は `docs/video-lessons.md`
+
 ## 監査ログ（T23、表は 0000 で作成済み）
 
 `audit_events` に、だれが・いつ・どの会社で・何をしたかを残す（`lib/dal/audit.ts`）。追記専用（更新・削除はトリガーと権限で禁止。所有者ロールでも書き換えられない）。

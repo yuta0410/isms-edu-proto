@@ -6,7 +6,7 @@
  *   npm run db:rebuild-dev -- --execute --confirm <接続先の名前> … 作り直す（元に戻せない）
  *
  * 消すもの：public の表すべて（受講の記録・証跡・監査ログなど消せない作りの表も、表ごと消す）、
- * auth（アカウント）・app（RLS 用の関数）・drizzle（マイグレーションの記録）のスキーマ、R2 の証跡 PDF。
+ * auth（アカウント）・app（RLS 用の関数）・drizzle（マイグレーションの記録）のスキーマ、R2 の証跡 PDF と動画（V08）。
  * 残すもの：ロール app_user（パスワードもそのまま）、R2 のバケット、Vercel の環境変数。
  *
  * 消して作り直すまでを1つのトランザクションで行う。途中で失敗したら全体が取り消され、今の DB のまま残る。
@@ -40,6 +40,7 @@ const COUNT_TABLES = [
   "public.mail_logs",
   "public.ai_generations",
   "public.ai_api_calls",
+  "public.course_videos",
   "auth.users",
 ];
 
@@ -185,9 +186,17 @@ async function main() {
       // R2 の保存場所は lib/dal/evidence.ts の evidenceObjectKey と同じ形（evidence/<会社>/<証跡>.pdf）
       "select 'evidence/' || tenant_id || '/' || id || '.pdf' as key from public.evidence_reports",
     );
+    // 動画（V08）：作り直すと教材の版の ID が変わり、置いた動画は使えなくなるので消す（入れ直しは npm run video:upload）
+    const { rows: hasVideos } = await db.query<{ ok: boolean }>("select to_regclass('public.course_videos') is not null as ok");
+    if (hasVideos[0].ok) {
+      const { rows } = await db.query<{ key: string }>(
+        "select k as key from public.course_videos cross join lateral (values (storage_path), (poster_path)) as x(k) where k is not null",
+      );
+      files.push(...rows);
+    }
     console.log(`接続先の名前：${name}`);
     console.log("今の件数：", JSON.stringify(before));
-    console.log(`R2 の証跡 PDF（あれば）：${files.length} 件`);
+    console.log(`R2 の証跡 PDF と動画（あれば）：${files.length} 件`);
     if (!execute && !rehearse) {
       console.log(
         `確認だけです（何も変えていません）。リハーサルは --rehearse、作り直しは --execute --confirm ${name}`,
@@ -240,7 +249,7 @@ async function main() {
         const failed: string[] = [];
         for (const f of files)
           await deleteObject(f.key).catch(() => failed.push(f.key));
-        console.log(`R2 の証跡 PDF：${files.length - failed.length} 件を削除`);
+        console.log(`R2 の証跡 PDF と動画：${files.length - failed.length} 件を削除`);
         if (failed.length) {
           console.log("消せなかったファイル（R2 の管理画面で消す）：");
           for (const k of failed) console.log(`  ${k}`);

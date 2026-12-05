@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { DistributionModal } from "@/components/distribution-modal";
 import { PUBLIC_SOURCES, publicSource, sourceLabel } from "@/lib/sources";
 import { SlideBody } from "@/components/slide-body";
+import { LessonVideoPreview } from "@/components/admin/lesson-video-preview";
 import { getActivePolicyRulesAction } from "@/app/admin/generate/actions";
 import { approveVersionAction, getVersionAction, saveDraftAction } from "@/app/admin/courses/actions";
 import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
@@ -98,6 +99,8 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
   const [quizIndex, setQuizIndex] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [distOpen, setDistOpen] = useState(false);
+  // 動画でのプレビュー（V06。開いたときだけ Remotion を読み込む）
+  const [showVideo, setShowVideo] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   // 生成履歴の ID（保存した版に書き込む）と、差し込みの元にした版
   const [generation, setGeneration] = useState<{ id: string; sourceVersionId: string | null } | null>(null);
@@ -665,6 +668,17 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                 次へ
                 <ChevronRight className="size-4" />
               </Button>
+            </div>
+
+            {/* 動画でのプレビュー（V06）：編集中の内容をそのまま動画にする（書き出しはしない） */}
+            <div className="flex flex-col gap-2 border-t pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">動画でのプレビュー（音声なし・長さは見積もり）</span>
+                <Button variant="outline" size="sm" onClick={() => setShowVideo((v) => !v)}>
+                  {showVideo ? "閉じる" : "動画で確認"}
+                </Button>
+              </div>
+              {showVideo && <LessonVideoPreview deck={deck} />}
             </div>
           </section>
 

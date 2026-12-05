@@ -128,6 +128,10 @@ export interface DistributionRecord {
   total_count: number;
   completed_count: number;
   channels: NotifyChannel[];
+  /** 受講形式（V07）。slides＝スライド / video＝動画 */
+  learning_mode?: "slides" | "video";
+  /** その会社で使える動画があるか（あれば受講形式を動画にできる） */
+  has_video?: boolean;
 }
 
 export type CourseStatus = "not_started" | "in_progress" | "completed";

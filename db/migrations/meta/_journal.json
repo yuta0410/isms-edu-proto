@@ -99,6 +99,13 @@
       "when": 1797051600000,
       "tag": "0013_ai_api_calls",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797055200000,
+      "tag": "0014_course_videos",
+      "breakpoints": true
     }
   ]
 }

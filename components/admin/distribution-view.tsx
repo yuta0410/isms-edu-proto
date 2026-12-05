@@ -39,7 +39,7 @@ import {
   parseDate,
   startOfDay,
 } from "@/constants/accounts";
-import { remindDeliveryAction, setPassRateAction } from "@/app/admin/distribution/actions";
+import { remindDeliveryAction, setDeliveryModeAction, setPassRateAction } from "@/app/admin/distribution/actions";
 import { PASS_RATE_CHOICES, passRateText } from "@/lib/deck-rules";
 import { MailLogDialog } from "@/components/admin/mail-log-dialog";
 import type { DistributionRecord } from "@/lib/types";
@@ -92,6 +92,16 @@ export function DistributionView({
         );
         setReminded((prev) => ({ ...prev, [r.id]: true }));
       });
+  }
+
+  function handleMode(r: DistributionRecord) {
+    const next = r.learning_mode === "video" ? "slides" : "video";
+    const label = next === "video" ? "動画" : "スライド";
+    if (!confirm(`「${r.course_title}」の受講形式を${label}に変えますか？受講中の人も、確認テストに進むには${next === "video" ? "動画を最後まで見る" : "すべてのスライドを見る"}必要があります。`)) return;
+    startSending(async () => {
+      const res = await setDeliveryModeAction(r.id, next);
+      pushToast(res.ok ? `受講形式を${label}にしました` : res.error);
+    });
   }
 
   // Summary across all distributions.
@@ -176,6 +186,21 @@ export function DistributionView({
                     <TableRow key={r.id}>
                       <TableCell className="font-medium">
                         {r.course_title}
+                        {(r.learning_mode === "video" || r.has_video) && (
+                          <span className="mt-0.5 flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                            {`受講形式：${r.learning_mode === "video" ? "動画" : "スライド"}${r.learning_mode === "video" && !r.has_video ? "（動画がないため、スライドで受講します）" : ""}`}
+                            {!isOem && (r.has_video || r.learning_mode === "video") && (
+                              <button
+                                type="button"
+                                className="text-primary underline-offset-2 hover:underline disabled:opacity-50"
+                                disabled={sending}
+                                onClick={() => handleMode(r)}
+                              >
+                                （{r.learning_mode === "video" ? "スライドに" : "動画に"}変える）
+                              </button>
+                            )}
+                          </span>
+                        )}
                       </TableCell>
                       {isOem && (
                         <TableCell className="text-muted-foreground">

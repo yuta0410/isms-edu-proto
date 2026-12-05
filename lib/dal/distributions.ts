@@ -22,8 +22,13 @@ export async function listDistributions(ctx: DalContext): Promise<DistributionRe
       auto_remind: boolean;
       channels: string[];
       groups: string[] | null;
+      learning_mode: "slides" | "video";
+      has_video: boolean;
     }>(sql`
-      select d.id, d.distributed_at, d.auto_remind, d.channels,
+      select d.id, d.distributed_at, d.auto_remind, d.channels, d.learning_mode,
+             exists (select 1 from public.course_videos v
+                      where v.course_version_id = d.course_version_id
+                        and (v.tenant_id = d.tenant_id or v.tenant_id is null)) as has_video,
              (select array_agg(g.name order by g.name)
                 from public.delivery_targets t join public.groups g on g.id = t.group_id
                where t.delivery_id = d.id) as groups
@@ -48,6 +53,8 @@ export async function listDistributions(ctx: DalContext): Promise<DistributionRe
         total_count: s.total,
         completed_count: s.completed,
         channels: r.channels.filter((c): c is NotifyChannel => c === "line" || c === "slack"),
+        learning_mode: r.learning_mode,
+        has_video: r.has_video,
       },
     ];
   });

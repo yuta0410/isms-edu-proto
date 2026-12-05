@@ -789,6 +789,133 @@ async function main() {
     })(), true);
   }
 
+  console.log("■ 動画教材（V07・V08）：動画の記録・受講形式・視聴の記録");
+  {
+    // A社・B社の受講中の配信（まだ始めていない受講者がいるもの）に、会社ごとの動画を付ける（運営＝所有者として）
+    const pick = async (tenant: string) =>
+      (await db.query<{ delivery_id: string; version_id: string; member_id: string; enrollment_id: string; keys: number[] }>(`
+        select d.id as delivery_id, d.course_version_id as version_id, e.member_id, e.id as enrollment_id,
+               (select array_agg(q.answer_index::int order by q.position) from quizzes q where q.course_version_id = d.course_version_id) as keys
+          from deliveries d join enrollments e on e.delivery_id = d.id
+         where d.tenant_id = $1 and d.status = 'active' and e.status = 'not_started'
+           and exists (select 1 from quizzes q where q.course_version_id = d.course_version_id)
+         order by d.id, e.id limit 1`, [tenant])).rows[0];
+    const va = await pick(tenantA);
+    const vb = await pick(tenantB);
+    const chapters = JSON.stringify([
+      { index: 0, title: "はじめに", start: 0, end: 50 },
+      { index: 1, title: "まとめ", start: 50, end: 100 },
+    ]);
+    const insertVideo = (versionId: string, tenant: string, partnerId: string) =>
+      db.query<{ v: string }>(
+        `insert into course_videos (course_version_id, partner_id, tenant_id, lesson_id, storage_path, sha256,
+                                    size_bytes, duration_sec, chapters, voice_credit)
+         values ($1::uuid, $2::uuid, $3::uuid, 'test-lesson', 'videos/test/' || $3::text || '/' || $1::text || '.mp4', repeat('a', 64), 1000, 100, $4::jsonb,
+                 'VOICEVOX:No.7') returning id v`,
+        [versionId, partnerId, tenant, chapters]);
+
+    expectEq("動画のない教材を動画の配信にする → 拒否",
+      await ownerRejects("update deliveries set learning_mode = 'video' where id = $1", [va.delivery_id]), true);
+    const videoA = (await insertVideo(va.version_id, tenantA, partner)).rows[0].v;
+    const videoB = (await insertVideo(vb.version_id, tenantB, partner)).rows[0].v;
+    expectEq("同じ版・同じ会社に2本目 → 拒否", await ownerRejects(
+      `insert into course_videos (course_version_id, partner_id, tenant_id, lesson_id, storage_path, sha256, size_bytes, duration_sec, chapters)
+       values ($1, $2, $3, 'x', 'videos/x.mp4', repeat('b', 64), 1, 100, $4::jsonb)`, [va.version_id, partner, tenantA, chapters]), true);
+    const draftVersion = await one("select id v from course_versions where status = 'draft' limit 1");
+    if (draftVersion) {
+      expectEq("下書きの版に動画を付ける → 拒否", await ownerRejects(
+        `insert into course_videos (course_version_id, partner_id, tenant_id, lesson_id, storage_path, sha256, size_bytes, duration_sec, chapters)
+         values ($1, null, null, 'x', 'videos/x.mp4', repeat('b', 64), 1, 100, $2::jsonb)`, [draftVersion, chapters]), true);
+    }
+    expectEq("チャプターが動画の長さを超える → 拒否", await ownerRejects(
+      `update course_videos set chapters = '[{"index":0,"title":"x","start":0,"end":500}]'::jsonb where id = $1`, [videoA]), true);
+    await db.query("update deliveries set learning_mode = 'video' where id = $1", [va.delivery_id]);
+
+    const adminA = { userId: users.adminA, partnerId: partner, tenantId: tenantA };
+    const adminB = { userId: users.adminB, partnerId: partner, tenantId: tenantB };
+    const seenVideos = (ctx: Ctx) =>
+      as(ctx, async () => (await db.query<{ id: string }>("select id from course_videos where lesson_id = 'test-lesson' order by id")).rows.map((r) => r.id));
+    expectEq("A社の管理者：A社の動画だけ見える", await seenVideos(adminA), [videoA]);
+    expectEq("B社の管理者：A社の動画は見えない", await seenVideos(adminB), [videoB]);
+    expectEq("A社の受講者：A社の動画だけ見える", await seenVideos({ memberId: va.member_id, tenantId: tenantA }), [videoA]);
+    expectEq("B社の受講者：A社の動画は見えない", await seenVideos({ memberId: vb.member_id, tenantId: tenantB }), [videoB]);
+    expectEq("OEM：担当する会社の動画が見える", (await seenVideos({ userId: users.oem, partnerId: partner })).length, 2);
+    expectEq("文脈なし：見えない", await seenVideos({}), []);
+    await as(adminA, async () => {
+      expectEq("アプリから動画の記録を書く → 拒否", await rejects(
+        `insert into course_videos (course_version_id, partner_id, tenant_id, lesson_id, storage_path, sha256, size_bytes, duration_sec, chapters)
+         values ($1, $2, $3, 'x', 'videos/x.mp4', repeat('c', 64), 1, 100, $4::jsonb)`, [vb.version_id, partner, tenantA, chapters]), true);
+      expectEq("アプリから動画の記録を書き換える → 拒否",
+        await rejects("update course_videos set sha256 = repeat('d', 64) where id = $1", [videoA]), true);
+      expectEq("B社の配信の受講形式を A社の管理者が変える → 0件",
+        await affected("update deliveries set learning_mode = 'slides' where id = $1", [vb.delivery_id]), 0);
+    });
+
+    // 受講者：視聴の記録（関数だけ）。now() はトランザクションの開始時刻なので、経過時間は所有者が時刻をずらして作る
+    const learner = { memberId: va.member_id, tenantId: tenantA };
+    const rec = (type: string, pos: number, ranges: unknown = null, reason: string | null = null) =>
+      db.query<{ completed: boolean; accepted: boolean; ranges: number[][]; chapters_done: number[] }>(
+        "select * from app.learner_record_video($1, $2, $3, $4::jsonb, $5, $6, $7)",
+        [va.delivery_id, type, pos, ranges === null ? null : JSON.stringify(ranges), 0, reason, null]);
+    const back = (sec: number) =>
+      db.query(`update enrollments set video_checked_at = video_checked_at - make_interval(secs => $2::double precision) where id = $1`, [va.enrollment_id, sec]);
+    const play = await asCommit(learner, async () => (await rec("video_play", 0)).rows[0]);
+    expectEq("再生を始める → 受講開始・まだ最後まで見ていない",
+      [play.completed, await one("select status v from enrollments where id = $1", [va.enrollment_id])], [false, "in_progress"]);
+    await as(learner, async () => {
+      expectEq("最後まで見る前のテスト → 拒否",
+        await rejects("select app.learner_submit_quiz($1, $2::int[])", [va.delivery_id, va.keys]), true);
+      expectEq("動画の長さを超える範囲 → 拒否", await rejects(
+        "select app.learner_record_video($1, 'video_progress', 10, $2::jsonb, 10, 'interval', null)", [va.delivery_id, "[[0, 500]]"]), true);
+      expectEq("形の崩れた範囲 → 拒否", await rejects(
+        "select app.learner_record_video($1, 'video_progress', 10, $2::jsonb, 10, 'interval', null)", [va.delivery_id, '[["a", 1]]']), true);
+      expectEq("知らない種類の記録 → 拒否", await rejects(
+        "select app.learner_record_video($1, 'video_seek', 10, null, 0, null, null)", [va.delivery_id]), true);
+    });
+    const jump = await asCommit(learner, async () => (await rec("video_progress", 100, [[0, 100]], "ended")).rows[0]);
+    expectEq("再生してすぐ全部見たと送る（早送り・書き換え）→ 受け付けない", [jump.accepted, jump.completed, jump.ranges], [false, false, []]);
+    await back(40);
+    const half = await asCommit(learner, async () => (await rec("video_progress", 40, [[0, 40]], "interval")).rows[0]);
+    expectEq("40秒たって40秒分 → 受け付ける", [half.accepted, half.completed, half.ranges, half.chapters_done], [true, false, [[0, 40]], []]);
+    await back(70);
+    const done = await asCommit(learner, async () => (await rec("video_progress", 100, [[0, 100]], "ended")).rows[0]);
+    expectEq("さらに70秒たって残りを見る → 全チャプター視聴済み", [done.accepted, done.completed, done.chapters_done], [true, true, [0, 1]]);
+    expectEq("視聴ログに動画のハッシュと範囲が残る",
+      (await db.query("select payload->>'video_sha256' sha, payload->'ranges' ranges from learning_events where enrollment_id = $1 and event_type = 'video_progress' order by id desc limit 1", [va.enrollment_id])).rows[0],
+      { sha: "a".repeat(64), ranges: [[0, 100]] });
+    await as(learner, async () => {
+      const r = (await db.query<{ passed: boolean }>("select * from app.learner_submit_quiz($1, $2::int[])", [va.delivery_id, va.keys])).rows[0];
+      expectEq("最後まで見た後のテスト → 受け付ける", r.passed, true);
+    });
+    await as({ memberId: vb.member_id, tenantId: tenantB }, async () => {
+      expectEq("B社の受講者が A社の配信に記録する → 拒否",
+        await rejects("select app.learner_record_video($1, 'video_play', 0, null, 0, null, null)", [va.delivery_id]), true);
+      expectEq("スライド形式の配信に動画の記録 → 拒否",
+        await rejects("select app.learner_record_video($1, 'video_play', 0, null, 0, null, null)", [vb.delivery_id]), true);
+    });
+    // 動画が消された動画の配信：受講画面はスライドを出すので、テストの条件もスライドの閲覧に戻る
+    await db.query("update deliveries set learning_mode = 'video' where id = $1", [vb.delivery_id]);
+    await db.query("delete from course_videos where id = $1", [videoB]);
+    await as({ memberId: vb.member_id, tenantId: tenantB }, async () => {
+      expectEq("動画が消された配信に動画の記録 → 拒否",
+        await rejects("select app.learner_record_video($1, 'video_play', 0, null, 0, null, null)", [vb.delivery_id]), true);
+      let message = "";
+      try {
+        await db.exec("savepoint s");
+        await db.query("select app.learner_submit_quiz($1, $2::int[])", [vb.delivery_id, vb.keys]);
+      } catch (e) {
+        message = e instanceof Error ? e.message : String(e);
+      } finally {
+        await db.exec("rollback to savepoint s");
+      }
+      expectEq("動画が消された配信のテストは、スライドの閲覧で確かめる", message, "すべてのスライドを見てからテストを受けてください");
+    });
+    await as(adminA, async () => {
+      expectEq("管理者は受講者の動画の関数を使えない",
+        await rejects("select app.learner_record_video($1, 'video_play', 0, null, 0, null, null)", [va.delivery_id]), true);
+    });
+  }
+
   await db.close();
   console.log(failures === 0 ? "\nすべて成功" : `\n失敗 ${failures} 件`);
   process.exit(failures === 0 ? 0 : 1);

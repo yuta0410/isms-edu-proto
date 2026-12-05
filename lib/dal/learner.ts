@@ -11,6 +11,8 @@ import { DEFAULT_PASS_RATE } from "@/lib/deck-rules";
 import { toSources } from "@/lib/sources";
 import type { Course, Slide, SlideLayout } from "@/lib/types";
 
+import { readDeliveryVideo, type VideoInfo } from "./videos";
+
 export interface MyEnrollment {
   delivery_id: string;
   title: string;
@@ -56,6 +58,19 @@ export interface MyProgress {
   scoreRate: number | null;
   /** 配信が受付中か（終了した配信は見られるが、記録はしない） */
   open: boolean;
+  /** 受講形式（配信ごとに管理者が選ぶ。V07） */
+  mode: "slides" | "video";
+  /** 動画の視聴済みの範囲（続きから再生する。差し替わった動画の範囲は渡さない） */
+  videoRanges: [number, number][];
+  /** 動画を最後まで見たか（サーバーで判定した結果） */
+  videoCompleted: boolean;
+}
+
+function toRanges(v: unknown): [number, number][] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((r) =>
+    Array.isArray(r) && r.length === 2 && r.every((n) => Number.isFinite(Number(n))) ? [[Number(r[0]), Number(r[1])] as [number, number]] : [],
+  );
 }
 
 /**
@@ -65,16 +80,18 @@ export interface MyProgress {
 export async function getMyCourse(
   ctx: LearnerContext,
   deliveryId: string,
-): Promise<{ course: Course; progress: MyProgress } | null> {
+): Promise<{ course: Course; progress: MyProgress; video: VideoInfo | null } | null> {
   return withDbContext(ctx.db, async (tx) => {
     const head = await tx.execute<{
       version_id: string; slug: string; title: string; description: string; keyword: string;
       estimated_minutes: number; status: MyEnrollment["status"]; enrollment_id: string; last_slide_index: number;
       completed_at: Date | null; open: boolean; pass_rate: number; score_rate: number | null; attempt_count: number;
+      learning_mode: "slides" | "video"; tenant_id: string; video_id: string | null; video_ranges: unknown; video_completed_at: Date | null;
     }>(sql`
       select v.id as version_id, c.slug, d.title, c.description, c.keyword, c.estimated_minutes, e.status,
              e.id as enrollment_id, e.last_slide_index, e.completed_at, (d.status = 'active') as open,
-             (select t.pass_rate from public.tenants t where t.id = e.tenant_id) as pass_rate, e.score_rate, e.attempt_count
+             (select t.pass_rate from public.tenants t where t.id = e.tenant_id) as pass_rate, e.score_rate, e.attempt_count,
+             d.learning_mode, d.tenant_id, e.video_id, e.video_ranges, e.video_completed_at
         from public.deliveries d
         join public.enrollments e on e.delivery_id = d.id
         join public.course_versions v on v.id = d.course_version_id
@@ -95,6 +112,8 @@ export async function getMyCourse(
       sql`select question, options from public.quizzes
            where course_version_id = ${h.version_id} order by position`,
     );
+    // 動画の配信なら、その会社で使う動画（会社の動画、なければ共通の動画）。動画がなくなっていたらスライドで受講する
+    const video = h.learning_mode === "video" ? await readDeliveryVideo(tx, h.version_id, h.tenant_id) : null;
     const course: Course = {
       id: h.slug,
       title: h.title,
@@ -132,7 +151,11 @@ export async function getMyCourse(
         open: h.open,
         passRate: Number(h.pass_rate ?? DEFAULT_PASS_RATE),
         scoreRate: Number(h.attempt_count) > 0 && h.score_rate !== null ? Number(h.score_rate) : null,
+        mode: video ? "video" : "slides",
+        videoRanges: video && h.video_id === video.id ? toRanges(h.video_ranges) : [],
+        videoCompleted: h.video_completed_at !== null,
       },
+      video,
     };
   });
 }
@@ -204,5 +227,43 @@ export async function submitQuiz(ctx: LearnerContext, deliveryId: string, answer
     };
   } catch (e) {
     return { ok: false, error: learnerError(e, "採点に失敗しました。もう一度送信してください") };
+  }
+}
+
+export type LearnerVideoEvent =
+  | { type: "video_play"; position: number }
+  | { type: "video_pause"; position: number; watched_seconds: number }
+  | {
+      type: "video_progress";
+      reason: "interval" | "chapter" | "ended" | "leave";
+      position: number;
+      ranges: [number, number][];
+      watched_seconds: number;
+      chapter?: number;
+    };
+
+export type VideoRecordResult =
+  | { ok: true; completed: boolean; accepted: boolean; chaptersDone: number[] }
+  | { ok: false; error: string };
+
+/**
+ * 動画の視聴の記録（V07）。最後まで見たかは DB の関数がサーバー側で判定する
+ * （ブラウザから届いた completed は使わない。範囲の増え方が経過時間を超えていれば受け付けない）
+ */
+export async function recordVideo(ctx: LearnerContext, deliveryId: string, e: LearnerVideoEvent): Promise<VideoRecordResult> {
+  const ranges = e.type === "video_progress" ? JSON.stringify(e.ranges) : null;
+  const watched = e.type === "video_play" ? 0 : e.watched_seconds;
+  const reason = e.type === "video_progress" ? e.reason : null;
+  const chapter = e.type === "video_progress" && Number.isInteger(e.chapter) ? e.chapter! : null;
+  try {
+    const { rows } = await withDbContext(ctx.db, (tx) =>
+      tx.execute<{ completed: boolean; accepted: boolean; chapters_done: number[] }>(
+        sql`select * from app.learner_record_video(${deliveryId}, ${e.type}, ${e.position}, ${ranges}::jsonb, ${watched}, ${reason}, ${chapter})`,
+      ),
+    );
+    const r = rows[0];
+    return { ok: true, completed: r.completed, accepted: r.accepted, chaptersDone: (r.chapters_done ?? []).map(Number) };
+  } catch (err) {
+    return { ok: false, error: learnerError(err, "視聴の記録に失敗しました") };
   }
 }
