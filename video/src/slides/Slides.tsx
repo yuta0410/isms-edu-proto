@@ -720,11 +720,15 @@ const Credits: React.FC<PartProps> = ({ props, timing }) => {
   const p = useAppear(4, 18);
   const rows: [string, string][] = [["教材", str(props.title)]];
   if (timing.credit) rows.push(["ナレーション", timing.credit]);
+  // 出典（本線の public_sources。「〜を基に作成」の形）。多いときは文字を小さくする
+  const sources = strs(props.sources);
+  const small = sources.length > 4;
   return (
     <AbsoluteFill
       style={{
         background: THEME.primary,
         display: "flex",
+        flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
         opacity: p,
@@ -750,6 +754,28 @@ const Credits: React.FC<PartProps> = ({ props, timing }) => {
           </div>
         ))}
       </div>
+      {sources.length > 0 && (
+        <div style={{ marginTop: 64, maxWidth: 1600, textAlign: "center" }}>
+          <div style={{ fontFamily: FONT, fontWeight: 500, fontSize: 30, color: "rgba(255,255,255,0.7)", marginBottom: 18 }}>
+            出典
+          </div>
+          {sources.map((s, i) => (
+            <div
+              key={i}
+              style={{
+                fontFamily: FONT,
+                fontWeight: 400,
+                fontSize: small ? 22 : 26,
+                lineHeight: 1.5,
+                color: "rgba(255,255,255,0.9)",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {s}
+            </div>
+          ))}
+        </div>
+      )}
     </AbsoluteFill>
   );
 };

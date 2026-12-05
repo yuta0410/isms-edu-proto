@@ -23,6 +23,8 @@ export type SourceCourse = {
   keyword: string;
   slides: SourceSlide[];
   quiz: { question: string; options: string[] }[];
+  /** 出典の表示（本線の lib/sources.ts の deckPublicSources。例「IPA『…』（URL）を基に作成」）。クレジットの場面に出す */
+  public_sources?: string[];
 };
 
 /** 本線の constants/local-rules.ts の LocalRule / PolicyProfile と同じ形 */

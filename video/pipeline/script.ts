@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { buildLessonScript } from "../src/script/buildScript.ts";
 import { buildTimeline } from "../src/script/timeline.ts";
+import type { SourceCourse, SourcePolicy } from "../src/types.ts";
 import {
   ROOT,
   lessonId,
@@ -31,9 +32,13 @@ export const makeScript = async (courseId: string, policyId: string | null) => {
     throw new Error(
       `社内規定「${policyId}」がありません。候補: ${Object.keys(policies).join("、")}`,
     );
+  return writeScript(lessonId(courseId, policyId), course, policy);
+};
+
+/** 教材の中身（本線の Course と同じ形）から台本を作る。書き出し用のサーバー（video/worker）は DB の教材をここに渡す */
+export const writeScript = (id: string, course: SourceCourse, policy: SourcePolicy | null) => {
   const format = readFormat();
   const script = buildLessonScript({ course, policy, format, overrides: readOverrides() });
-  const id = lessonId(courseId, policyId);
   writeJson(`public/lessons/${id}/script.json`, script);
   if (!existsSync(join(ROOT, "public", "lessons", id, "narration.json")))
     writeJson(`public/lessons/${id}/timeline.json`, buildTimeline({ script, format }));

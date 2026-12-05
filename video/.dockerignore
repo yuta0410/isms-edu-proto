@@ -1,0 +1,10 @@
+# 書き出し用のサーバー（worker/Dockerfile）に入れないもの
+node_modules
+out
+work
+build
+dev
+docs
+public/lessons
+**/*.mp4
+**/*.wav

@@ -1,0 +1,10 @@
+# Cloud Build に送らないもの（.dockerignore と同じ）
+node_modules
+out
+work
+build
+dev
+docs
+public/lessons
+**/*.mp4
+**/*.wav

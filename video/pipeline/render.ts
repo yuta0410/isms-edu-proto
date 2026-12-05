@@ -6,6 +6,8 @@
 // - チャプターを MP4 に埋め込み、out/<動画ID>.chapters.json にも書く（受講画面のチャプター一覧用）
 // - 確認用の静止画（スタート・途中・最後）を out/<動画ID>-{start,mid,end}.png に保存する
 // 書き出しの設定：同時実行数 1、ポート 3001。--gl=angle は3D部品（THREE_VISUALS）を使う動画のときだけ付ける（2Dだけなら不要）
+// 書き出し用のサーバー（video/worker）では環境変数で変える：RENDER_CONCURRENCY（同時実行数）・RENDER_CHUNK_FRAMES（区間のコマ数）・
+//   RENDER_STILLS（作る静止画。例 "start"。空なら作らない）・REMOTION_PORT。指定しなければ手元の書き出しと同じ
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -87,6 +89,12 @@ const ffChapters = (t: LessonTimeline) =>
     )
     .join("");
 
+/** 環境変数の正の整数（なければ既定値） */
+const envInt = (name: string, fallback: number) => {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+};
+
 export const render = (id: string, stillsOnly = false) => {
   const timeline = readJson<LessonTimeline>(`public/lessons/${id}/timeline.json`);
   if (timeline.draft)
@@ -94,6 +102,8 @@ export const render = (id: string, stillsOnly = false) => {
       `${id} はまだナレーションがありません（仮の長さ）。先に node pipeline/narrate.ts を実行してください`,
     );
   const format = readFormat();
+  const chunkFrames = envInt("RENDER_CHUNK_FRAMES", format.render_chunk_frames);
+  const concurrency = envInt("RENDER_CONCURRENCY", 1);
   const out = join(ROOT, "out");
   const work = join(ROOT, "work", "render", id);
   mkdirSync(out, { recursive: true });
@@ -106,13 +116,13 @@ export const render = (id: string, stillsOnly = false) => {
     `--props=${q(propsFile)}`,
     ...(gl ? [`--gl=${gl}`] : []),
     "--log=warn",
-    "--port=3001",
+    `--port=${envInt("REMOTION_PORT", 3001)}`,
   ];
   const total = Math.ceil(timeline.total_seconds * timeline.fps);
   const mp4 = join(out, `${id}.mp4`);
 
   if (!stillsOnly) {
-    const key = inputsKey(id, format.render_chunk_frames);
+    const key = inputsKey(id, chunkFrames);
     const manifest = join(work, "manifest.json");
     if (!existsSync(manifest) || JSON.parse(readFileSync(manifest, "utf8")).key !== key) {
       for (const f of readdirSync(work))
@@ -120,8 +130,8 @@ export const render = (id: string, stillsOnly = false) => {
       writeFileSync(manifest, JSON.stringify({ key, total_frames: total }, null, 2));
     }
     const ranges: [number, number][] = [];
-    for (let a = 0; a < total; a += format.render_chunk_frames)
-      ranges.push([a, Math.min(total, a + format.render_chunk_frames) - 1]);
+    for (let a = 0; a < total; a += chunkFrames)
+      ranges.push([a, Math.min(total, a + chunkFrames) - 1]);
     let sec = 0;
     let reused = 0;
     const partFile = ([a, b]: [number, number]) =>
@@ -140,7 +150,7 @@ export const render = (id: string, stillsOnly = false) => {
         "Lesson",
         q(tmp),
         `--frames=${r[0]}-${r[1]}`,
-        "--concurrency=1",
+        `--concurrency=${concurrency}`,
         "--codec=h264",
         "--muted",
         ...base,
@@ -242,10 +252,10 @@ export const render = (id: string, stillsOnly = false) => {
       loudnorm_seconds: round(normSec),
       seconds_per_video_second: round(sec / timeline.total_seconds),
       settings: {
-        concurrency: 1,
+        concurrency,
         gl: gl ?? "指定なし（2Dのみ）",
         codec: "h264",
-        chunk_frames: format.render_chunk_frames,
+        chunk_frames: chunkFrames,
         parts: ranges.length,
         reused,
       },
@@ -262,11 +272,12 @@ export const render = (id: string, stillsOnly = false) => {
   }
 
   // 確認用の静止画：スタート（表紙が出そろった所）・途中・最後（クレジット）
-  const stills: [string, number][] = [
+  const wanted = process.env.RENDER_STILLS;
+  const stills = ([
     ["start", Math.round(timeline.fps * 2.5)],
     ["mid", Math.round(total / 2)],
     ["end", total - Math.round(timeline.fps * 1.5)],
-  ];
+  ] as [string, number][]).filter(([name]) => wanted === undefined || wanted.split(",").includes(name));
   for (const [name, frame] of stills)
     remotion(["still", "Lesson", q(join(out, `${id}-${name}.png`)), `--frame=${frame}`, ...base]);
   console.log(`確認用の静止画 → out/${id}-{start,mid,end}.png`);

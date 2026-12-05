@@ -15,8 +15,9 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": { "@/*": ["../*"] }
   },
-  "include": ["src", "pipeline"],
+  "include": ["src", "pipeline", "worker"],
   "exclude": ["remotion.config.ts"]
 }

@@ -323,7 +323,7 @@ export const buildLessonScript = (opts: {
     kind: "credits",
     chapter: lastChapter,
     layout: "credits",
-    props: { title: course.title },
+    props: { title: course.title, sources: course.public_sources ?? [] },
     segments: [],
     emphasis: [],
     silent_seconds: format.credits_seconds,
