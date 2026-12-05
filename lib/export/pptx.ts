@@ -5,7 +5,7 @@
  * - スライド：タイトル・要点・出典。講師ナレーションは「ノート」に入れる
  * - 最後：確認テスト（問題と選択肢）と、解答・解説
  */
-import { sourceLabel } from "@/lib/sources";
+import { deckPublicSources, PUBLIC_SOURCE_NOTE, sourceHeading, sourceLabel } from "@/lib/sources";
 import type { SlideDeck } from "@/lib/types";
 
 const NAVY = "1E3A5F";
@@ -57,10 +57,23 @@ export async function downloadPptx(
       { x: 0.9, y: 1.6, w: 11.5, h: 4.4, fontFace: FONT, fontSize: 22, valign: "top" },
     );
     const src = (s.sources ?? []).map(sourceLabel).join(" ／ ");
-    if (src) sl.addText(`出典：${src}`, { x: 0.7, y: 6.35, w: 11.0, h: 0.6, fontFace: FONT, fontSize: 10, color: MUTED, valign: "bottom" });
+    if (src) sl.addText(`${sourceHeading(s.section)}：${src}`, { x: 0.7, y: 6.35, w: 11.0, h: 0.6, fontFace: FONT, fontSize: 10, color: MUTED, valign: "bottom" });
     sl.addText(`${i + 1} / ${deck.slides.length}`, { x: 11.8, y: 6.75, w: 1.2, h: 0.4, fontFace: FONT, fontSize: 10, color: MUTED, align: "right" });
     if (s.narration) sl.addNotes(s.narration);
   });
+
+  // 出典の一覧（公開資料を挙げたときだけ）と注意書き
+  const sources = deckPublicSources(deck.slides);
+  if (sources.length > 0) {
+    const sl = pptx.addSlide();
+    sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.12, fill: { color: NAVY } });
+    sl.addText("出典の一覧", { x: 0.7, y: 0.4, w: 11.9, h: 0.6, fontFace: FONT, fontSize: 24, bold: true, color: INK });
+    sl.addText(
+      sources.map((l) => ({ text: l, options: { bullet: { code: "25CF" }, breakLine: true, paraSpaceAfter: 8 } })),
+      { x: 0.9, y: 1.2, w: 11.5, h: 4.4, fontFace: FONT, fontSize: 13, color: INK, valign: "top" },
+    );
+    sl.addText(PUBLIC_SOURCE_NOTE, { x: 0.7, y: 5.8, w: 11.9, h: 0.9, fontFace: FONT, fontSize: 11, color: MUTED, valign: "top" });
+  }
 
   // 確認テスト（問題）
   deck.quiz.forEach((q, i) => {

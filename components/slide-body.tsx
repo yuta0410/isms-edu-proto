@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { sourceHeading, sourceLabel } from "@/lib/sources";
+import { hasPublicSource, PUBLIC_SOURCE_NOTE, sourceHeading, sourceLabel } from "@/lib/sources";
 import type { Slide, SlideSource } from "@/lib/types";
 
 /**
@@ -44,7 +44,7 @@ export function SlideBody({ slide }: { slide: Slide }) {
 /** 出典（T12）。「この内容の根拠は？」に画面で答えられるよう、スライドの下に小さく出す */
 function SourceList({ sources, section }: { sources: SlideSource[]; section?: string }) {
   return (
-    <div className="border-t border-slate-700/70 pt-3 text-xs leading-relaxed text-slate-400">
+    <div className="border-t border-slate-700/70 pt-3 text-xs leading-relaxed break-words text-slate-400">
       <span className="mr-1 font-medium text-slate-300">{sourceHeading(section)}</span>
       <ul className="inline">
         {sources.map((s, i) => (
@@ -54,6 +54,7 @@ function SourceList({ sources, section }: { sources: SlideSource[]; section?: st
           </li>
         ))}
       </ul>
+      {hasPublicSource(sources) && <p className="mt-1 text-[11px] text-slate-500">{PUBLIC_SOURCE_NOTE}</p>}
     </div>
   );
 }

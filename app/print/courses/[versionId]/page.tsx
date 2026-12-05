@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print/print-button";
 import { requireDalContext } from "@/lib/dal/context";
 import { getVersion } from "@/lib/dal/courses";
-import { sourceHeading, sourceLabel } from "@/lib/sources";
+import { deckPublicSources, PUBLIC_SOURCE_NOTE, sourceHeading, sourceLabel } from "@/lib/sources";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -54,13 +54,24 @@ export default async function PrintCoursePage({ params }: { params: Promise<{ ve
             </ul>
             {s.narration && <p className="mt-6 border-l-2 border-slate-300 pl-3 text-sm leading-relaxed text-slate-600">{s.narration}</p>}
             <div className="mt-auto flex items-end justify-between gap-4 pt-4 text-xs text-slate-500">
-              <span>{(s.sources ?? []).length > 0 && `${sourceHeading(s.section)}：${(s.sources ?? []).map(sourceLabel).join(" ／ ")}`}</span>
+              <span className="break-all">{(s.sources ?? []).length > 0 && `${sourceHeading(s.section)}：${(s.sources ?? []).map(sourceLabel).join(" ／ ")}`}</span>
               <span className="shrink-0 tabular-nums">
                 {i + 1} / {d.slides.length}
               </span>
             </div>
           </section>
         ))}
+        {deckPublicSources(d.slides).length > 0 && (
+          <section className="sheet bg-white p-[12mm] text-slate-900 shadow">
+            <h2 className="text-2xl font-bold">出典の一覧</h2>
+            <ul className="mt-4 flex list-disc flex-col gap-2 pl-6 text-sm break-all">
+              {deckPublicSources(d.slides).map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+            <p className="mt-6 text-xs leading-relaxed text-slate-600">{PUBLIC_SOURCE_NOTE}</p>
+          </section>
+        )}
         <section className="sheet bg-white p-[12mm] text-slate-900 shadow">
           <h2 className="text-2xl font-bold">確認テスト</h2>
           <ol className="mt-4 flex flex-col gap-4">

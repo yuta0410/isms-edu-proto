@@ -54,13 +54,7 @@
         "拡散"
       ],
       "section": "incident",
-      "sources": [
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
-        }
-      ]
+      "sources": []
     },
     {
       "title": "投稿ひとつが招く影響",
@@ -105,11 +99,6 @@
       "sources": [
         {
           "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
-        },
-        {
-          "kind": "public",
           "key": "ipa_10threats",
           "title": "IPA「情報セキュリティ10大脅威」"
         }
@@ -132,11 +121,6 @@
       "sources": [
         {
           "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
-        },
-        {
-          "kind": "public",
           "key": "ipa_sme_guideline",
           "title": "IPA「中小企業の情報セキュリティ対策ガイドライン」"
         }
@@ -155,13 +139,7 @@
         "誰でも見られる前提"
       ],
       "section": "rule",
-      "sources": [
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
-        }
-      ]
+      "sources": []
     },
     {
       "title": "アカウントを守り、なりすましに注意",
@@ -180,13 +158,8 @@
       "sources": [
         {
           "kind": "public",
-          "key": "ipa_5rules",
-          "title": "IPA「情報セキュリティ5か条」"
-        },
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
+          "key": "ipa_6rules",
+          "title": "IPA「情報セキュリティ6か条」"
         }
       ]
     },

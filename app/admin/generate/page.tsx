@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { DistributionModal } from "@/components/distribution-modal";
-import { PUBLIC_SOURCES, publicSource, sourceLabel } from "@/lib/sources";
+import { PUBLIC_SOURCES, publicSource, sourceName } from "@/lib/sources";
 import { SlideBody } from "@/components/slide-body";
 import { LessonVideoPreview } from "@/components/admin/lesson-video-preview";
 import { getActivePolicyRulesAction } from "@/app/admin/generate/actions";
@@ -761,8 +761,8 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                   <p className="mb-2 text-xs font-medium text-muted-foreground">出典（受講画面のスライドの下に表示）</p>
                   <ul className="flex flex-col gap-1">
                     {(slide.sources ?? []).map((src, i) => (
-                      <li key={`${i}-${sourceLabel(src)}`} className="flex items-center gap-2 text-sm">
-                        <span className="flex-1">{sourceLabel(src)}</span>
+                      <li key={`${i}-${sourceName(src)}`} className="flex items-center gap-2 text-sm">
+                        <span className="flex-1">{sourceName(src)}</span>
                         <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => removeSource(i)}>
                           外す
                         </Button>
@@ -779,7 +779,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                     <option value="">＋ 公開資料を出典に追加…</option>
                     {PUBLIC_SOURCES.filter((p) => !(slide.sources ?? []).some((x) => x.kind === "public" && x.key === p.key)).map((p) => (
                       <option key={p.key} value={p.key}>
-                        {sourceLabel(publicSource(p.key)!)}
+                        {sourceName(publicSource(p.key)!)}
                       </option>
                     ))}
                   </select>

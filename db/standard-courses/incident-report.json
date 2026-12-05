@@ -122,11 +122,6 @@
           "kind": "public",
           "key": "ipa_sme_guideline",
           "title": "IPA「中小企業の情報セキュリティ対策ガイドライン」"
-        },
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
         }
       ]
     },
@@ -149,11 +144,6 @@
           "kind": "public",
           "key": "ipa_sme_guideline",
           "title": "IPA「中小企業の情報セキュリティ対策ガイドライン」"
-        },
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
         }
       ]
     },

@@ -64,11 +64,6 @@
           "kind": "public",
           "key": "ipa_10threats",
           "title": "IPA「情報セキュリティ10大脅威」"
-        },
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
         }
       ]
     },
@@ -117,11 +112,6 @@
           "kind": "public",
           "key": "ipa_sme_guideline",
           "title": "IPA「中小企業の情報セキュリティ対策ガイドライン」"
-        },
-        {
-          "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
         }
       ]
     },
@@ -169,8 +159,8 @@
       "sources": [
         {
           "kind": "public",
-          "key": "ipa_5rules",
-          "title": "IPA「情報セキュリティ5か条」"
+          "key": "ipa_6rules",
+          "title": "IPA「情報セキュリティ6か条」"
         }
       ]
     },
@@ -192,8 +182,8 @@
       "sources": [
         {
           "kind": "public",
-          "key": "nisc_handbook",
-          "title": "NISC「インターネットの安全・安心ハンドブック」"
+          "key": "ipa_10threats",
+          "title": "IPA「情報セキュリティ10大脅威」"
         }
       ]
     },
