@@ -116,3 +116,23 @@
 | 証跡 PDF の再ダウンロードができない    | R2 の接続情報（環境変数4つ）が入っているか                                                               |
 | 教材の生成・社内規定の解析が失敗する   | Claude API の月間クレジットを使い切っていないか（Anthropic の管理画面。次の付与は毎月14日）。上の8章     |
 | ログイン画面で「しばらく待って」と出る | 同じ接続元から短時間に何度も失敗した。1〜10分待つ                                                        |
+
+## 10. Preview の保護を通す合言葉（動画の書き出し用）
+
+Vercel の Preview には保護（Vercel のログインが必要）がかかっている。書き出し用のサーバー（`video/worker/`）から Preview の `/api/render/callback` へ完了の知らせを送るには、Vercel の **Protection Bypass for Automation** の合言葉が要る（受け渡しの決まりは [render-contract.md](render-contract.md)）。2026-12-06 時点では**まだ作っていない**。書き出し用のサーバーとの通しの確認を始めるときに作る。
+
+**守ること**：合言葉は画面にもログにも出さない（スクリーンショット・チャット・コミット・STATUS.md に貼らない）。合言葉があれば、Preview のどの配備も保護なしで開けるため、パスワードと同じに扱う。
+
+### 作る手順（運営。Vercel の管理画面）
+
+1. Vercel のプロジェクト `isms-edu-proto` → Settings → Deployment Protection を開く
+2. 「Protection Bypass for Automation」で合言葉を追加する（Vercel が乱数を作る。名前は例「render-worker」）
+   - 作ると Vercel がプロジェクトの環境変数 `VERCEL_AUTOMATION_BYPASS_SECRET` に自動で入れる（アプリは使わない）
+3. 値は画面に表示させたままにせず、コピーしたら直接、書き出し用のサーバーの設定（秘密の置き場所。例：Google Cloud の Secret Manager）に `VERCEL_PROTECTION_BYPASS` として入れる。手元のファイル・チャットを経由しない
+4. 書き出し用のサーバーを Preview につなぐ：アプリの Preview の環境変数 `RENDER_WORKER_URL`・`RENDER_WORKER_SECRET`・`RENDER_CALLBACK_SECRET` を登録し、デプロイし直す（`RENDER_CALLBACK_URL` は、配備ごとの URL でなく固定したいときだけ）
+5. 確かめる：開発用の会社（デモ会社ではなく `test-*` の会社）で「動画にする」を押し、状態が「完了」になること。失敗して状態が「書き出し中」のままなら、サーバーのログで知らせの HTTP の結果（401 なら合言葉か署名）を見る（ログに値は出さない）
+
+### やめるとき・漏れたとき
+
+- 同じ画面で合言葉を削除する（すぐ使えなくなる）。漏れたかもしれないときは、削除して作り直し、サーバーの設定を入れ替える
+- 本番（Production）には保護がないので、本番のサーバーには `VERCEL_PROTECTION_BYPASS` を入れない

@@ -6,6 +6,7 @@
 - 形の版：`contract_version = 1`（形を変えたら上げる）
 - 型の定義（本線）：`lib/render/contract.ts`。流れ：`lib/render/service.ts`。DB：`db/migrations/0017_render_jobs.sql`
 - 2026-12-06 作成
+- 変更の記録：2026-12-06 完了の知らせに `x-vercel-protection-bypass` ヘッダーを追加（設定 `VERCEL_PROTECTION_BYPASS` があるときだけ。§2・§3）。**動画の担当は対応をお願いします**（形の版は 1 のまま。ヘッダーを足すだけで本文は変わらない）
 
 ## 全体の流れ
 
@@ -69,6 +70,7 @@ X-Render-Signature: sha256=<本文の HMAC-SHA256（鍵 RENDER_CALLBACK_SECRET�
 | `chapters` | `{ index, title, start, end }[]`／null | チャプターの時刻（秒）。完了なら必須（1〜100個。`end` は動画の長さ以下） |
 | `error` | string／null | 失敗の内容（500文字まで。管理者の画面とメールに出る。個人の情報・鍵を入れない） |
 
+- **Vercel の Preview の保護を通す**：サーバーの設定 `VERCEL_PROTECTION_BYPASS` がある場合は、知らせにヘッダー `x-vercel-protection-bypass: <その値>` を付ける（ない場合は付けない）。Preview は Vercel の保護（ログインが必要）がかかっていて、付けないと知らせが 401 で届かない。本番には保護がないので、本番のサーバーには設定しない。値はログ・エラーの文に出さない（2026-12-06 追加）
 - 署名は**送った本文そのもの**（バイト列）から計算する。アプリは並べ直さずに確かめる
 - 任意：R2 のオブジェクトのメタデータ `x-amz-meta-sha256` に MP4 の SHA-256 を付けると、アプリが読み直さずに済む（ないときはアプリが R2 から読んで計算する）
 - アプリの応答：記録したら 200 `{ ok: true, applied: true }`。同じ `jobId` の2回目以降は 200 `{ ok: true, applied: false }`（何もしない）。署名の誤り 401、形の誤り 400、知らない `jobId` 404。**5xx のときだけ、間をあけて送り直してよい**
@@ -84,6 +86,7 @@ X-Render-Signature: sha256=<本文の HMAC-SHA256（鍵 RENDER_CALLBACK_SECRET�
 | `RENDER_CALLBACK_URL` | アプリ（任意） | 知らせの宛先を変えるとき（Preview の保護を通すときなど）。既定は `{アプリの URL}/api/render/callback` |
 | `RENDER_TIMEOUT_MINUTES` | アプリ（任意） | 時間切れまでの分（5〜1440。既定120） |
 | `RENDER_COST_USD_PER_HOUR` | アプリ（任意） | 書き出し1時間あたりの料金の見込み（ドル。既定 0.32＝Cloud Run 4 vCPU・8 GiB の目安）。API 使用量の画面に使う |
+| `VERCEL_PROTECTION_BYPASS` | サーバー（Preview とつなぐときだけ） | Vercel の Protection Bypass for Automation の合言葉。知らせのヘッダー `x-vercel-protection-bypass` に付ける。作り方は [operations.md の「10. Preview の保護を通す合言葉」](operations.md#10-preview-の保護を通す合言葉動画の書き出し用) |
 | R2 の書き込みの鍵 | サーバー | `output.key` に置くため。アプリの R2 の鍵とは別の、書き込みだけの鍵にするのがよい |
 
 鍵の値はログ・知らせの `error` に出さない。
