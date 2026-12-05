@@ -13,6 +13,7 @@ import { sql } from "drizzle-orm";
 import { withDbContext } from "@/lib/db";
 
 import type { DalContext } from "./context";
+import { getMyPlanUsageTx, planDenied } from "./plans";
 
 export type PolicyStatus = "extracting" | "review" | "active" | "failed";
 
@@ -87,13 +88,16 @@ export async function listPolicies(ctx: DalContext): Promise<PolicyListItem[]> {
   });
 }
 
-/** 登録の回数の制限（AI の費用を抑えるため）。月の回数は会社ごと、短時間の回数は人ごと */
+/**
+ * 登録の回数の制限（AI の費用を抑えるため）。月の件数は契約プランの「社内規定の読み取り」の上限（0015。
+ * DB のトリガーでも確かめる）、短時間の回数は人ごと
+ */
 export function policyUploadLimits(env: NodeJS.ProcessEnv = process.env) {
   const n = (v: string | undefined, d: number) => {
     const x = Number.parseInt(v ?? "", 10);
     return Number.isFinite(x) && x >= 1 ? x : d;
   };
-  return { monthly: n(env.POLICY_MONTHLY_LIMIT, 10), burst: n(env.POLICY_BURST_LIMIT, 3), burstMinutes: 10 };
+  return { burst: n(env.POLICY_BURST_LIMIT, 3), burstMinutes: 10 };
 }
 
 export type CreatePolicyResult =
@@ -106,7 +110,13 @@ export async function createPolicy(
   input: { title: string; fileName: string; sha256: string },
 ): Promise<CreatePolicyResult> {
   const limits = policyUploadLimits();
-  return withDbContext(ctx.db, async (tx) => {
+  // 契約プランの確認は DB のトリガー（0015）でも行う。断られたら、その理由を返す
+  try {
+    return await withDbContext(ctx.db, async (tx) => {
+    const plan = await getMyPlanUsageTx(tx);
+    const denied = planDenied(plan, "policy_extract", "社内規定の読み取り");
+    if (denied) return { ok: false, status: 403, error: denied };
+    const monthly = plan?.features.find((f) => f.feature === "policy_extract")?.monthlyLimit ?? null;
     const { rows: counts } = await tx.execute<{ month: number; burst: number; dup: number }>(sql`
       select
         (select count(*)::int from public.policies
@@ -116,8 +126,8 @@ export async function createPolicy(
         (select count(*)::int from public.policies where file_sha256 = ${input.sha256} and status <> 'archived') as dup`);
     const c = counts[0];
     if (c.dup > 0) return { ok: false, status: 409, error: "同じファイルがすでに登録されています" };
-    if (c.month >= limits.monthly) {
-      return { ok: false, status: 429, error: `今月の規定の登録は上限（${limits.monthly}件）に達しました` };
+    if (monthly !== null && c.month >= monthly) {
+      return { ok: false, status: 429, error: `今月の規定の登録は上限（${monthly}件）に達しました` };
     }
     if (c.burst >= limits.burst) {
       return { ok: false, status: 429, error: `短時間に続けて登録されています。${limits.burstMinutes}分ほど待ってからお試しください` };
@@ -129,7 +139,15 @@ export async function createPolicy(
       returning id`);
     if (rows.length === 0) return { ok: false, status: 403, error: "規定を登録する権限がありません" };
     return { ok: true, id: rows[0].id };
-  });
+    });
+  } catch (e) {
+    const err = e as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+    const code = err?.cause?.code ?? err?.code;
+    const message = err?.cause?.message ?? err?.message;
+    if (code === "P0001" && message) return { ok: false, status: 429, error: message };
+    if (code === "42501" && message) return { ok: false, status: 403, error: message };
+    throw e;
+  }
 }
 
 /** 抽出結果を保存する。ルールはすべて「確認待ち」（教材生成には使わない） */

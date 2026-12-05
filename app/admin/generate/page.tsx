@@ -56,7 +56,7 @@ const TOPIC_OPTIONS = [
 
 /** 生成 API（/api/generate）から届く進み具合 */
 type Progress =
-  | { type: "started"; used: number; limit: number }
+  | { type: "started"; used: number; limit: number | null }
   | { type: "attempt"; attempt: number; maxAttempts: number }
   | { type: "writing"; slides: number; questions: number }
   | { type: "checking" }
@@ -92,7 +92,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
   const [instruction, setInstruction] = useState("");
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
-  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
+  const [usage, setUsage] = useState<{ used: number; limit: number | null } | null>(null);
   const [genError, setGenError] = useState<string | null>(null);
   const [deck, setDeck] = useState<SlideDeck | null>(null);
   const [current, setCurrent] = useState(0);
@@ -567,7 +567,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                   「{resolvedKeyword}」の教材を AI が作成しています。1〜3分ほどかかります。この画面を開いたままお待ちください。
                 </p>
                 {usage && (
-                  <p className="text-xs text-muted-foreground">今月の生成：{usage.used} / {usage.limit} 回</p>
+                  <p className="text-xs text-muted-foreground">{usage.limit === null ? `今月の生成：${usage.used} 回（上限なし）` : `今月の生成：${usage.used} / ${usage.limit} 回`}</p>
                 )}
               </div>
             </>

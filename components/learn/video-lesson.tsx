@@ -13,10 +13,22 @@ import { LessonMp4Player, type LessonVideoEvent } from "@/video/src/player/mp4";
 
 type Ranges = [number, number][];
 
+/** サーバーに送る記録（部品の記録に、開いた・早送りしようとした・実際に再生した秒数を足したもの） */
+type SendEvent =
+  | (Exclude<LessonVideoEvent, { type: "seek_blocked" }> & { played_seconds?: number })
+  | { type: "video_open"; position: number }
+  | { type: "video_seek_blocked"; position: number; requested: number };
+
+/** 早送りしようとした記録を送る間隔（つまみを動かし続けると何度も起きるため） */
+const SEEK_REPORT_GAP_MS = 2000;
+
 /**
  * 動画で受講する画面（V07）。MP4 を再生し、まだ見ていない位置への早送りはできない（部品が戻す）。
  * 視聴の記録はサーバーに送り、「最後まで見たか」はサーバー（DB の関数）の判定で決める。
  * 判定が「見終えた」になったら確認テストへ進める。
+ * 管理者向けの視聴の記録のため、開いたこと・早送りしようとしたこと・実際に再生した時間も送る
+ * （再生した時間は、再生を始めてから停止・途中の記録までの時間を画面で測る。サーバーが経過時間で上限をかける）。
+ * 再生速度は部品が 1 倍に固定しているので送らない。
  */
 export function VideoLesson({
   title,
@@ -45,6 +57,16 @@ export function VideoLesson({
   useEffect(() => () => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
   }, []);
+  // 実際に再生した時間：再生を始めた時刻と、まだ送っていない秒数
+  const playingSince = useRef<number | null>(null);
+  const lastSeekReport = useRef(0);
+  const opened = useRef(false);
+  const takePlayed = (keepPlaying: boolean) => {
+    const now = Date.now();
+    const sec = playingSince.current === null ? 0 : Math.max(0, (now - playingSince.current) / 1000);
+    playingSince.current = keepPlaying && playingSince.current !== null ? now : null;
+    return Math.min(Math.round(sec * 10) / 10, 86400);
+  };
 
   // 再生用の URL は期限つき（1時間）。期限の前に取り直し、再生位置を保ったまま差し替える（部品が行う）
   const source = useMemo(
@@ -72,7 +94,14 @@ export function VideoLesson({
     [video, deliveryId],
   );
 
-  async function send(e: Exclude<LessonVideoEvent, { type: "seek_blocked" }>) {
+  // 画面を開いたこと（開いた回数）。1回だけ
+  useEffect(() => {
+    if (opened.current || !progress.open || !video.url) return;
+    opened.current = true;
+    void recordVideoAction(deliveryId, { type: "video_open", position: 0 });
+  }, [deliveryId, progress.open, video.url]);
+
+  async function send(e: SendEvent) {
     if (!progress.open) return;
     const r = await recordVideoAction(deliveryId, e);
     if (!r.ok) {
@@ -88,10 +117,24 @@ export function VideoLesson({
       setNotice("まだ見ていない部分には進めません");
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
       noticeTimer.current = setTimeout(() => setNotice(null), 3000);
+      const now = Date.now();
+      if (now - lastSeekReport.current >= SEEK_REPORT_GAP_MS) {
+        lastSeekReport.current = now;
+        void send({ type: "video_seek_blocked", position: e.position, requested: e.requested });
+      }
       return;
     }
-    if (e.type === "video_progress") last.current = { position: e.position, ranges: e.ranges, watched: e.watched_seconds };
-    void send(e);
+    if (e.type === "video_play") {
+      playingSince.current = Date.now();
+      void send(e);
+      return;
+    }
+    if (e.type === "video_pause") {
+      void send({ ...e, played_seconds: takePlayed(false) });
+      return;
+    }
+    last.current = { position: e.position, ranges: e.ranges, watched: e.watched_seconds };
+    void send({ ...e, played_seconds: takePlayed(e.reason !== "ended") });
   }
 
   /** 画面では見終えたのに、サーバーの判定がまだのとき：最後の記録をもう一度送る */

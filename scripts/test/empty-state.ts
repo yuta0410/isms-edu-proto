@@ -28,7 +28,7 @@
  *     動画のファイルは R2 に置かない（画面が開くことだけを確かめる。再生の確認は手で行う）
  * 本番の DB（is_demo = false のパートナーがある DB）では動かない。
  */
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import type { Client } from "pg";
 
@@ -97,6 +97,8 @@ type Account = {
   pages: Record<string, { has?: string[]; not?: string[] }>;
   /** CSV の書き出し（/api/usage/csv）の期待する応答 */
   csv: number;
+  /** ほかの CSV（動画の視聴の記録など）の期待する応答と、含むべき文言 */
+  moreCsv?: { path: string; status: number; has?: string[] }[];
 };
 
 /** 受講画面の確認（test-video の受講者） */
@@ -123,7 +125,7 @@ async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: L
   const [plain, removed, withVideo] = std;
   const { rows: t } = await db.query<{ id: string }>(
     `insert into public.tenants (partner_id, slug, display_name, plan_code, status, contract_started_on)
-     values ($1, 'test-video', '【確認用】動画の受講の会社', 'standard', 'trial', current_date)
+     values ($1, 'test-video', '【確認用】動画の受講の会社', 'monitor', 'trial', current_date)
      on conflict (partner_id, slug) do update set display_name = excluded.display_name returning id`,
     [coPartner],
   );
@@ -210,9 +212,11 @@ async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: L
       partner: [],
       pages: {
         "/admin/courses": { has: ["動画あり"] },
-        "/admin/distribution": { has: ["受講形式：動画", "動画がないため、スライドで受講します"] },
+        "/admin/distribution": { has: ["受講形式：動画", "動画がないため、スライドで受講します", "視聴の記録"] },
       },
       csv: 403,
+      // まだだれも見ていない動画の配信：見出しと受講者の行（再生0）が出る
+      moreCsv: [{ path: `/api/video-watch/csv?delivery=${videoId}`, status: 200, has: ["早送りしようとした回数", "未受講"] }],
     },
   };
 }
@@ -256,7 +260,7 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
     const coPartner = await partner("test-empty-co", CO_NAME);
     const { rows: t } = await db.query<{ id: string }>(
       `insert into public.tenants (partner_id, slug, display_name, plan_code, status, contract_started_on)
-       values ($1, 'test-empty', '【確認用】データ0件の会社', 'standard', 'trial', current_date)
+       values ($1, 'test-empty', '【確認用】データ0件の会社', 'monitor', 'trial', current_date)
        on conflict (partner_id, slug) do update set display_name = excluded.display_name returning id`,
       [coPartner],
     );
@@ -270,7 +274,7 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
       role: string,
       expect: string[],
       partnerTexts: string[],
-      checks: Pick<Account, "pages" | "csv">,
+      checks: Pick<Account, "pages" | "csv" | "moreCsv">,
     ) => {
       const user = await ensureUser(db, email, label);
       const password = randomBytes(18).toString("base64url");
@@ -287,18 +291,26 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
         "/admin/usage?period=custom&from=2026-01-01&to=2026-01-31&tenant=ops": {
           has: ["2026-01-01 〜 2026-01-31", "運営 の内訳", "この期間の使用はありません"],
         },
+        // 動画の視聴は企業ごとの集計だけ（0社のとき）
+        "/admin/tenants": { has: ["動画の視聴（企業ごとの集計）", "まだ契約企業がありません"] },
       },
       csv: 200,
+      // OEM は受講者ごとの視聴の記録を書き出せない
+      moreCsv: [{ path: `/api/video-watch/csv?delivery=${randomUUID()}`, status: 403 }],
     });
     await add("データ0件の会社の管理者", "empty-admin@example.test", { partnerId: coPartner, tenantId }, "tenant_admin", [
       "【確認用】データ0件の会社",
-      "今月の教材の生成：0 / 100 回（残り 100 回）",
+      "今月の教材の生成：0 / 100 回（残り 100 回）・ご契約のプラン：モニター",
     ], [CO_NAME], {
       pages: {
         "/admin/dashboard": { not: ["料金", "ドル"] },
         "/admin/usage": { not: ["企業ごとの使用量", "見込み（ドル）"] },
+        // 配信が0件：視聴の記録のボタンは出ない
+        "/admin/distribution": { not: ["視聴の記録"] },
       },
       csv: 403,
+      // 見えない（ない）配信の視聴の記録 → 見つからない
+      moreCsv: [{ path: `/api/video-watch/csv?delivery=${randomUUID()}`, status: 404 }],
     });
 
     // 前提：パートナーに会社がない／会社にデータがない（ほかの確認で増えていたら止める）
@@ -323,6 +335,18 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
     const v = await prepareVideo(db, coPartner);
     if (v) accounts.push(v.admin);
     else console.log("（承認済みの標準教材が3つ未満のため、動画の受講画面の確認は飛ばします）");
+    // 確認用の会社を担当する OEM：企業のプラン（モニター）と、動画の視聴の企業ごとの集計（受講者個人の名前は出さない）
+    await add("確認用の会社を担当するパートナーの管理者", "empty-co-oem@example.test", { partnerId: coPartner, tenantId: null }, "partner_owner", [
+      "統括ダッシュボード",
+    ], [CO_NAME], {
+      pages: {
+        "/admin/tenants": {
+          has: ["モニター", "教材の生成（AI） 月100回まで", "動画の視聴（企業ごとの集計）", "【確認用】データ0件の会社"],
+          not: ["確認用 受講者"],
+        },
+      },
+      csv: 200,
+    });
     await db.query("commit");
     return { accounts, learner: v?.learner ?? null };
   } catch (e) {
@@ -390,6 +414,15 @@ async function check(a: Account) {
   if (csv.status !== a.csv) ng(`/api/usage/csv：${csv.status}（期待 ${a.csv}）`);
   else if (a.csv === 200 && !(body.includes("運営") && body.includes("料金の見込み（USD）"))) ng("/api/usage/csv：運営の行・見出しがない");
   else ok(`/api/usage/csv：${csv.status}${a.csv === 200 ? "（見出しと運営の行あり）" : "（断られた）"}`);
+  for (const m of a.moreCsv ?? []) {
+    const res = await fetch(`${BASE}${m.path}`, { headers: { cookie }, redirect: "manual" });
+    const text = await res.text();
+    const name = m.path.split("?")[0];
+    const missing = (m.has ?? []).filter((h) => !text.includes(h));
+    if (res.status !== m.status) ng(`${name}：${res.status}（期待 ${m.status}）`);
+    else if (missing.length) ng(`${name}：「${missing.join("」「")}」がない`);
+    else ok(`${name}：${res.status}${m.has?.length ? `（${m.has.join("・")}あり）` : ""}`);
+  }
 }
 
 async function main() {

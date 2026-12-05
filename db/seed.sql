@@ -9,9 +9,9 @@ insert into public.partners (id, slug, display_name, brand_name, is_demo, status
   ('73c5d236-8324-5160-9f84-55579ad972d3', 'demo', 'E&Nコンサルティング株式会社', 'E&N ISMSアカデミー', true, 'active');
 
 insert into public.tenants (id, partner_id, slug, display_name, industry, plan_code, status, employee_count, contract_started_on, contract_renewal_on, audit_due_on, audit_type, pass_rate) values
-  ('23d4671b-5638-53c7-8a2e-2f5596554e8b', '73c5d236-8324-5160-9f84-55579ad972d3', 'smart-flow', '株式会社スマートフロー', 'IT・ソフトウェア', 'standard', 'active', 48, '2026-04-01', '2027-03-31', '2026-11-15', 'ISMS 定期審査', 80),
-  ('fbbe6a59-e41a-5a63-8470-988f44a37b7f', '73c5d236-8324-5160-9f84-55579ad972d3', 'chiyoda', '千代田コンサルティング株式会社', '専門サービス', 'premium', 'active', 120, '2025-07-01', '2027-06-30', '2027-02-20', 'ISMS 更新審査', 80),
-  ('739a87c5-40d6-5286-91e3-6bfec6a1e6fe', '73c5d236-8324-5160-9f84-55579ad972d3', 'a-corp', 'A株式会社', '製造', 'light', 'active', 22, '2026-01-01', '2026-12-31', '2027-05-18', 'Pマーク 更新審査', 80);
+  ('23d4671b-5638-53c7-8a2e-2f5596554e8b', '73c5d236-8324-5160-9f84-55579ad972d3', 'smart-flow', '株式会社スマートフロー', 'IT・ソフトウェア', 'monitor', 'active', 48, '2026-04-01', '2027-03-31', '2026-11-15', 'ISMS 定期審査', 80),
+  ('fbbe6a59-e41a-5a63-8470-988f44a37b7f', '73c5d236-8324-5160-9f84-55579ad972d3', 'chiyoda', '千代田コンサルティング株式会社', '専門サービス', 'monitor', 'active', 120, '2025-07-01', '2027-06-30', '2027-02-20', 'ISMS 更新審査', 80),
+  ('739a87c5-40d6-5286-91e3-6bfec6a1e6fe', '73c5d236-8324-5160-9f84-55579ad972d3', 'a-corp', 'A株式会社', '製造', 'monitor', 'active', 22, '2026-01-01', '2026-12-31', '2027-05-18', 'Pマーク 更新審査', 80);
 
 insert into public.groups (id, partner_id, tenant_id, name, kind) values
   ('af3b9895-e330-5d5b-985f-24ba1839005d', '73c5d236-8324-5160-9f84-55579ad972d3', '23d4671b-5638-53c7-8a2e-2f5596554e8b', '全社員', 'all'),

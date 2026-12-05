@@ -200,7 +200,8 @@ emit(
         slug: t.id,
         display_name: t.name,
         industry: t.industry,
-        plan_code: acc?.plan ?? "standard",
+        // 契約プラン（0015）：今は「モニター」だけ。デモの見本のプラン名（constants の plan）は画面のデモ表示用
+        plan_code: "monitor",
         status: acc?.status ?? "active",
         employee_count: acc?.employee_count ?? null,
         contract_started_on: acc?.contract_started_on ?? null,

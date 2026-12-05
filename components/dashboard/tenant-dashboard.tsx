@@ -34,7 +34,7 @@ export function TenantDashboard({
   summaries: DeliverySummary[];
   insights: TenantInsights;
   /** 今月の教材の生成回数と上限（料金は出さない） */
-  aiUsage?: { used: number; limit: number };
+  aiUsage?: { used: number; limit: number | null; planName: string | null };
 }) {
   const ws = useTenantWorkspace();
   const firstCourse = (category: string) =>
@@ -53,7 +53,12 @@ export function TenantDashboard({
             </p>
             {aiUsage && (
               <p className="text-xs text-muted-foreground" data-testid="ai-usage">
-                {`今月の教材の生成：${aiUsage.used} / ${aiUsage.limit} 回（残り ${Math.max(aiUsage.limit - aiUsage.used, 0)} 回）`}
+                {/* 1つの文字列にする（React が式の間に区切りを入れないように） */}
+                {`${
+                  aiUsage.limit === null
+                    ? `今月の教材の生成：${aiUsage.used} 回（上限なし）`
+                    : `今月の教材の生成：${aiUsage.used} / ${aiUsage.limit} 回（残り ${Math.max(aiUsage.limit - aiUsage.used, 0)} 回）`
+                }${aiUsage.planName ? `・ご契約のプラン：${aiUsage.planName}` : ""}`}
               </p>
             )}
           </div>

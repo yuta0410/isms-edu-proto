@@ -1,12 +1,12 @@
 /**
  * 契約企業（テナント）を登録する。
  *
- *   npm run ops:tenant:create -- --partner <パートナー> --slug acme --name "株式会社アクメ" [--trial] [--plan standard] [--employees 30] [--industry 製造]
+ *   npm run ops:tenant:create -- --partner <パートナー> --slug acme --name "株式会社アクメ" [--trial] [--plan monitor] [--employees 30] [--industry 製造]
  *
  * --partner は必須（モニター企業は本番のパートナー、営業デモ・確認用の会社はデモ用パートナー demo）。
  * 取り違えを防ぐため、省略したときは登録しない。
- * --trial はモニター（お試し期間）の会社。状態を trial にし、AI 生成の月の上限はプランによらず
- * AI_MONTHLY_LIMIT_TRIAL（既定100回）になる。本契約に移るときは DB で tenants.status を active にする。
+ * --trial はモニター（お試し期間）の会社（状態を trial に。本契約に移るときは DB で tenants.status を active にする）。
+ * 使える機能と月の上限は契約プラン（--plan。既定 monitor）で決まる（docs/plans.md）。
  */
 import { connectOwner, partnerBySlug, readArgs } from "./_ops";
 
@@ -19,8 +19,8 @@ async function main() {
       '使い方：npm run ops:tenant:create -- --partner <パートナー> --slug acme --name "株式会社アクメ"（slug は英小文字・数字・ハイフン。モニター企業は本番のパートナー、確認用はデモ用パートナー demo）',
     );
   }
-  const plan = String(args.plan ?? "standard");
-  if (!["light", "standard", "premium"].includes(plan)) throw new Error("--plan は light / standard / premium");
+  // 契約プラン（0015。public.plans にあるもの。今は monitor だけ。DB の外部キーでも確かめる）
+  const plan = String(args.plan ?? "monitor");
   const status = args.trial !== undefined ? "trial" : "active";
   const db = await connectOwner();
   try {

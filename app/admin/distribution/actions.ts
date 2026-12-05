@@ -15,6 +15,8 @@ import {
 } from "@/lib/dal/delivery-writes";
 import { listMembers } from "@/lib/dal/members";
 import { setPassRate } from "@/lib/dal/tenant-settings";
+import { getVideoWatchByDelivery } from "@/lib/dal/video-watch";
+import type { VideoWatchRow } from "@/lib/video-watch";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -66,6 +68,13 @@ export async function remindDeliveryAction(deliveryId: string) {
   const r = await remindDelivery(await requireDalContext(), deliveryId);
   if (r.ok) refresh();
   return r;
+}
+
+/** 配信の受講者ごとの動画の視聴の記録（会社の管理者だけ。OEM・見えない配信は null） */
+export async function listVideoWatchAction(deliveryId: string): Promise<VideoWatchRow[] | null> {
+  if (!UUID.test(String(deliveryId))) return null;
+  const r = await getVideoWatchByDelivery(await requireDalContext(), deliveryId);
+  return r ? r.rows : null;
 }
 
 export async function listMailLogsAction(deliveryId: string): Promise<MailLogRow[]> {

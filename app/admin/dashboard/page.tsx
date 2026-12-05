@@ -31,7 +31,7 @@ export default async function DashboardPage() {
       rows={rows}
       summaries={summaries}
       insights={insights}
-      aiUsage={{ used: usage.used, limit: usage.limit }}
+      aiUsage={{ used: usage.used, limit: usage.limit, planName: usage.planName }}
     />
   );
 }

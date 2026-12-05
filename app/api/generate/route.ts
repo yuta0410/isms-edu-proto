@@ -33,7 +33,7 @@ const HEARTBEAT_MS = 15_000;
 
 type Event =
   | GenerateProgress
-  | { type: "started"; used: number; limit: number }
+  | { type: "started"; used: number; limit: number | null }
   | { type: "done"; deck: SlideDeck; generationId: string; sourceVersionId: string | null }
   | { type: "error"; error: string };
 
@@ -81,7 +81,8 @@ export async function POST(request: Request) {
   if (base && policyRules.length === 0 && !instruction) {
     return fail("差し込む自社のルールがありません。「社内規定」で規定を有効にするか、追加指示を入力してください", 400);
   }
-  const started = await startGeneration(ctx, keyword, cfg.model);
+  // 契約プランで使えるか・月の上限は DB の関数が確かめる（0015）
+  const started = await startGeneration(ctx, keyword, cfg.model, base ? "deck_customize" : "deck_generate");
   if (!started.ok) return fail(started.error, started.status);
 
   const encoder = new TextEncoder();

@@ -133,8 +133,13 @@ function cleanVideoEvent(raw: unknown): LearnerVideoEvent | null {
   const e = (raw ?? {}) as Record<string, unknown>;
   if (!num(e.position, 7200)) return null;
   const position = Number(e.position);
+  // 実際に再生した秒数（任意。サーバーが経過時間で上限をかける）
+  const played = e.played_seconds === undefined ? {} : num(e.played_seconds, 86400) ? { played_seconds: Number(e.played_seconds) } : null;
+  if (played === null) return null;
+  if (e.type === "video_open") return { type: "video_open", position };
+  if (e.type === "video_seek_blocked") return num(e.requested, 7200) ? { type: "video_seek_blocked", position, requested: Number(e.requested) } : null;
   if (e.type === "video_play") return { type: "video_play", position };
-  if (e.type === "video_pause") return num(e.watched_seconds, 86400) ? { type: "video_pause", position, watched_seconds: Number(e.watched_seconds) } : null;
+  if (e.type === "video_pause") return num(e.watched_seconds, 86400) ? { type: "video_pause", position, watched_seconds: Number(e.watched_seconds), ...played } : null;
   if (e.type !== "video_progress" || !REASONS.includes(e.reason as (typeof REASONS)[number]) || !num(e.watched_seconds, 86400)) return null;
   if (!Array.isArray(e.ranges) || e.ranges.length > 200) return null;
   const ranges: [number, number][] = [];
@@ -148,6 +153,7 @@ function cleanVideoEvent(raw: unknown): LearnerVideoEvent | null {
     position,
     ranges,
     watched_seconds: Number(e.watched_seconds),
+    ...played,
     ...(Number.isInteger(e.chapter) && Number(e.chapter) >= 0 && Number(e.chapter) < 100 ? { chapter: Number(e.chapter) } : {}),
   };
 }
@@ -161,7 +167,7 @@ export async function refreshVideoUrlAction(deliveryId: string): Promise<{ ok: t
   return r ? { ok: true, ...r } : { ok: false, error: "動画を読み込めませんでした。開き直してください" };
 }
 
-/** 動画の視聴の記録（再生・停止・30秒ごと・チャプターを見終えたとき・最後まで再生したとき・画面を離れるとき） */
+/** 動画の視聴の記録（開いた・再生・停止・30秒ごと・チャプターを見終えたとき・最後まで再生したとき・画面を離れるとき・早送りしようとしたとき） */
 export async function recordVideoAction(deliveryId: string, event: unknown): Promise<VideoRecordResult> {
   const e = cleanVideoEvent(event);
   if (!UUID.test(String(deliveryId)) || !e) return { ok: false, error: "記録の内容が正しくありません" };

@@ -16,6 +16,7 @@ import { newToken } from "@/lib/learner/tokens";
 
 import { auditInTx } from "./audit";
 import type { DalContext } from "./context";
+import { getMyPlanUsageTx, planDenied } from "./plans";
 import { learnerLinkUrl } from "./learner-links";
 
 const EDIT_ROLES = ["tenant_owner", "tenant_admin"];
@@ -182,6 +183,9 @@ export async function createDelivery(
     const needed = people.filter((p) => p.email).length;
     if (needed > q.remaining) return overQuota(q, needed);
     const mode = input.learningMode === "video" ? "video" : "slides";
+    // 動画での受講は契約プランで使えるときだけ（0015。DB のトリガーでも確かめる）
+    const planNo = mode === "video" ? planDenied(await getMyPlanUsageTx(tx), "video_lesson", "動画での受講") : null;
+    if (planNo) return { ok: false as const, error: planNo };
     if (mode === "video" && !(await hasVideo(tx, course.version_id))) {
       return { ok: false as const, error: "この教材には動画がまだありません。スライドで受講する配信にしてください" };
     }
@@ -235,6 +239,8 @@ export async function setDeliveryMode(
     );
     const d = rows[0];
     if (!d) return { ok: false as const, error: "配信が見つかりません（受付を終えた配信は変えられません）" };
+    const planNo = mode === "video" ? planDenied(await getMyPlanUsageTx(tx), "video_lesson", "動画での受講") : null;
+    if (planNo) return { ok: false as const, error: planNo };
     if (mode === "video" && !(await hasVideo(tx, d.version_id))) {
       return { ok: false as const, error: "この教材には動画がまだありません" };
     }

@@ -247,8 +247,10 @@ export async function submitQuiz(ctx: LearnerContext, deliveryId: string, answer
 }
 
 export type LearnerVideoEvent =
+  | { type: "video_open"; position: number }
+  | { type: "video_seek_blocked"; position: number; requested: number }
   | { type: "video_play"; position: number }
-  | { type: "video_pause"; position: number; watched_seconds: number }
+  | { type: "video_pause"; position: number; watched_seconds: number; played_seconds?: number }
   | {
       type: "video_progress";
       reason: "interval" | "chapter" | "ended" | "leave";
@@ -256,6 +258,8 @@ export type LearnerVideoEvent =
       ranges: [number, number][];
       watched_seconds: number;
       chapter?: number;
+      /** 前回の記録から実際に再生した秒数（画面が測る。サーバーが経過時間で上限をかける） */
+      played_seconds?: number;
     };
 
 export type VideoRecordResult =
@@ -268,13 +272,15 @@ export type VideoRecordResult =
  */
 export async function recordVideo(ctx: LearnerContext, deliveryId: string, e: LearnerVideoEvent): Promise<VideoRecordResult> {
   const ranges = e.type === "video_progress" ? JSON.stringify(e.ranges) : null;
-  const watched = e.type === "video_play" ? 0 : e.watched_seconds;
+  const watched = e.type === "video_pause" || e.type === "video_progress" ? e.watched_seconds : 0;
   const reason = e.type === "video_progress" ? e.reason : null;
   const chapter = e.type === "video_progress" && Number.isInteger(e.chapter) ? e.chapter! : null;
+  const played = (e.type === "video_pause" || e.type === "video_progress") && e.played_seconds !== undefined ? e.played_seconds : null;
+  const requested = e.type === "video_seek_blocked" ? e.requested : null;
   try {
     const { rows } = await withDbContext(ctx.db, (tx) =>
       tx.execute<{ completed: boolean; accepted: boolean; chapters_done: number[] }>(
-        sql`select * from app.learner_record_video(${deliveryId}, ${e.type}, ${e.position}, ${ranges}::jsonb, ${watched}, ${reason}, ${chapter})`,
+        sql`select * from app.learner_record_video(${deliveryId}, ${e.type}, ${e.position}, ${ranges}::jsonb, ${watched}, ${reason}, ${chapter}, ${played}::numeric, ${requested}::numeric)`,
       ),
     );
     const r = rows[0];

@@ -484,16 +484,18 @@ async function main() {
   await db.query("rollback");
   expectEq("決まったカテゴリ → 保存できる",
     await affected("update quizzes set category = 'phishing' where course_version_id = $1", [t11.version_id]) > 0, true);
+  // プランの変更の確認用に、2つ目のプランを所有者で足す（0015。今の本物のプランはモニターだけ）
+  await db.query("insert into plans (code, name) values ('rls-test', 'RLS確認用') on conflict do nothing");
   await as({ userId: users.adminA, partnerId: partner, tenantId: tenantA }, async () => {
     expectEq("会社の管理者が合格基準を変える → 1行", await affected("update tenants set pass_rate = 100 where id = $1", [tenantA]), 1);
-    expectEq("会社の管理者がプランを変える → 拒否", await rejects("update tenants set plan_code = 'premium' where id = $1", [tenantA]), true);
+    expectEq("会社の管理者がプランを変える → 拒否", await rejects("update tenants set plan_code = 'rls-test' where id = $1", [tenantA]), true);
     expectEq("会社の管理者が状態を変える（trial にして上限を増やす）→ 拒否", await rejects("update tenants set status = 'trial' where id = $1", [tenantA]), true);
   });
   await as({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, async () => {
     expectEq("閲覧のみの権限で合格基準を変える → 0行", await affected("update tenants set pass_rate = 50 where id = $1", [tenantA]), 0);
   });
   await as({ userId: users.oem, partnerId: partner }, async () => {
-    expectEq("OEM はプランを変えられる", await affected("update tenants set plan_code = 'premium' where id = $1", [tenantA]), 1);
+    expectEq("OEM はプランを変えられる", await affected("update tenants set plan_code = 'rls-test' where id = $1", [tenantA]), 1);
   });
 
   // ---------------------------------------------------------------------------
@@ -516,8 +518,16 @@ async function main() {
   expectEq("結果は1回だけ（2回目は書き込まれない）", await finish(adminCtx, g1, "failed"), false);
   expectEq("書き込んだ結果", (await db.query("select status, model, input_tokens, output_tokens from ai_generations where id = $1", [g1])).rows[0],
     { status: "succeeded", model: "model-y", input_tokens: 100, output_tokens: 200 });
-  expectEq("今月の上限（1回）に達したら始められない", await startRejects(adminCtx, 1), true);
-  const g2 = await start(adminCtx, 2);
+  // 会社の月の上限は契約プランの値（0015）。アプリが渡す上限（第3引数）は会社では使わない
+  const setMonitorLimit = (n: number | null) =>
+    db.query("update plan_features set monthly_limit = $1 where plan_code = 'monitor' and feature = 'deck_generate'", [n]);
+  await setMonitorLimit(1);
+  expectEq("今月の上限（プランで1回）に達したら始められない", await startRejects(adminCtx, 100), true);
+  expectEq("上限は差し込み（deck_customize）にも同じ回数で効く", await as(adminCtx, () =>
+    rejects("select app.start_ai_generation('テスト', 'model-x', 100, 100, 10, 'deck_customize')")), true);
+  await setMonitorLimit(2);
+  const g2 = await start(adminCtx, 0);
+  await setMonitorLimit(100);
   await finish(adminCtx, g2, "failed");
   expectEq("失敗した生成は回数に数えない", Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantA])), 1);
   expectEq("同じ人が短時間に続けて生成 → 拒否", await startRejects(adminCtx, 100, 2), true);
@@ -789,6 +799,83 @@ async function main() {
     })(), true);
   }
 
+  console.log("■ 契約プラン（0015）：機能のオン・オフと月の上限");
+  {
+    const adminB = { userId: users.adminB, partnerId: partner, tenantId: tenantB };
+    expectEq("今ある企業はすべてモニター", await one("select string_agg(distinct plan_code, ',') v from tenants where slug in ('smart-flow', 'chiyoda', 'a-corp')"), "monitor");
+    expectEq("モニターはすべての機能が使える（教材の生成は月100回）",
+      (await db.query("select feature, enabled, monthly_limit from plan_features where plan_code = 'monitor' order by feature")).rows,
+      [
+        { feature: "deck_customize", enabled: true, monthly_limit: null },
+        { feature: "deck_generate", enabled: true, monthly_limit: 100 },
+        { feature: "policy_extract", enabled: true, monthly_limit: 10 },
+        { feature: "video_lesson", enabled: true, monthly_limit: null },
+      ]);
+    expectEq("ないプランは割り当てられない", await ownerRejects("update tenants set plan_code = 'no-such-plan' where id = $1", [tenantB]), true);
+    expectEq("回数を数えない機能に上限 → 拒否",
+      await ownerRejects("update plan_features set monthly_limit = 5 where plan_code = 'monitor' and feature = 'video_lesson'", []), true);
+    await as(adminB, async () => {
+      expectEq("会社の管理者はプランを読める", Number(await one("select count(*)::int v from plan_features where plan_code = 'monitor'")), 4);
+      expectEq("会社の管理者はプランを書き換えられない",
+        await rejects("update plan_features set monthly_limit = 999 where plan_code = 'monitor'"), true);
+      expectEq("会社の管理者はプランを足せない", await rejects("insert into plans (code, name) values ('x-plan', 'x')"), true);
+      const usedNow = Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantB]));
+      expectEq("自社のプランと今月の使用", (await db.query("select plan_code, feature, used from app.my_plan_usage() where feature in ('deck_generate', 'video_lesson') order by feature")).rows,
+        [{ plan_code: "monitor", feature: "deck_generate", used: usedNow },
+         { plan_code: "monitor", feature: "video_lesson", used: null }]);
+    });
+    expectEq("文脈なし（ログインなし）ではプランは見えない", await as({}, () => count("select 1 from plans")), 0);
+    expectEq("OEM には自社のプランの使用は出ない（会社として使っていない）", await as({ userId: users.oem, partnerId: partner }, () => count("select * from app.my_plan_usage()")), 0);
+
+    // 確認用のプラン：教材の生成だけ（月1回）。B社に割り当てて、使えない機能が断られることを確かめる
+    await db.query("insert into plans (code, name) values ('limited-test', '確認用（生成だけ）')");
+    await db.query(`insert into plan_features (plan_code, feature, enabled, monthly_limit) values
+      ('limited-test', 'deck_generate', true, 1), ('limited-test', 'deck_customize', false, null),
+      ('limited-test', 'policy_extract', false, null)`); // video_lesson は行なし（プランにない機能は使えない）
+    await db.query("update tenants set plan_code = 'limited-test' where id = $1", [tenantB]);
+    const genMsg = async (feature: string, limit = 100) => as(adminB, async () => {
+      try {
+        await db.query("select app.start_ai_generation('テスト', 'model-x', $2, 100, 10, $1)", [feature, limit]);
+        return "ok";
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    });
+    expectEq("使えない機能（差し込み）→ プラン名つきで拒否", await genMsg("deck_customize"), "ご契約のプラン（確認用（生成だけ））では、この機能は使えません");
+    expectEq("知らない機能の名前 → 拒否", await genMsg("video_generate"), "機能の種類が正しくありません");
+    const usedB = Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantB]));
+    expectEq(`使える機能でも、プランの月の上限（1回）に達していれば拒否（B社は今月 ${usedB} 回）`,
+      await genMsg("deck_generate"), usedB >= 1 ? "今月の生成回数の上限（1 回）に達しました。来月まで生成できません" : "ok");
+    await db.query("update plan_features set monthly_limit = null where plan_code = 'limited-test' and feature = 'deck_generate'");
+    expectEq("上限なし（null）なら、アプリが 0 を渡しても始められる", await genMsg("deck_generate", 0), "ok");
+    expectEq("これまでの呼び方（機能の指定なし）は教材の生成として扱う", await as(adminB, async () =>
+      (await db.query("select app.start_ai_generation('テスト', 'model-x', 0, 100, 10) v")).rows.length), 1);
+    await as(adminB, async () => {
+      expectEq("社内規定の読み取りが使えないプラン → 規定の登録を拒否", await rejects(
+        `insert into policies (partner_id, tenant_id, title, file_name, status, uploaded_by) values ($1, $2, '確認', 'x.pdf', 'extracting', $3)`,
+        [partner, tenantB, users.adminB]), true);
+    });
+    const bDelivery = await one("select id v from deliveries where tenant_id = $1 limit 1", [tenantB]);
+    expectEq("動画での受講がないプラン → 動画の配信にできない",
+      await ownerRejects("update deliveries set learning_mode = 'video' where id = $1", [bDelivery]), true);
+    expectEq("OEM の生成はプランではなく、渡した上限（0）で断る", await as({ userId: users.oem, partnerId: partner }, () =>
+      rejects("select app.start_ai_generation('テスト', 'model-x', 0, 100, 10, 'deck_generate')")), true);
+    // 規定の月の件数：モニター（月10件）の上限を「今月の件数 + 1」にして、2件目を断る
+    await db.query("update tenants set plan_code = 'monitor' where id = $1", [tenantB]);
+    const policiesThisMonth = Number(await one(`select count(*)::int v from policies where tenant_id = $1
+      and uploaded_at >= (date_trunc('month', now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo')`, [tenantB]));
+    await db.query("update plan_features set monthly_limit = $1 where plan_code = 'monitor' and feature = 'policy_extract'", [policiesThisMonth + 1]);
+    await as(adminB, async () => {
+      await db.query(`insert into policies (partner_id, tenant_id, title, file_name, status, uploaded_by) values ($1, $2, '確認', 'x.pdf', 'extracting', $3)`,
+        [partner, tenantB, users.adminB]);
+      expectEq("規定の登録はプランの月の件数まで（超えたら拒否）", await rejects(
+        `insert into policies (partner_id, tenant_id, title, file_name, status, uploaded_by) values ($1, $2, '確認2', 'y.pdf', 'extracting', $3)`,
+        [partner, tenantB, users.adminB]), true);
+    });
+    await db.query("update plan_features set monthly_limit = 10 where plan_code = 'monitor' and feature = 'policy_extract'");
+  }
+
+  // ---------------------------------------------------------------------------
   console.log("■ 動画教材（V07・V08）：動画の記録・受講形式・視聴の記録");
   {
     // A社・B社の受講中の配信（まだ始めていない受講者がいるもの）に、会社ごとの動画を付ける（運営＝所有者として）
@@ -910,6 +997,72 @@ async function main() {
       }
       expectEq("動画が消された配信のテストは、スライドの閲覧で確かめる", message, "すべてのスライドを見てからテストを受けてください");
     });
+    // ---- 視聴の記録の詳しい内容（0016）：開いた回数・早送りしようとした回数・実際に再生した時間・管理する側の表示
+    const rec9 = (who: Ctx, type: string, pos: number, extra: { played?: number; requested?: number; watched?: number } = {}) =>
+      asCommit(who, async () => (await db.query(
+        "select * from app.learner_record_video($1, $2, $3, null, $4, null, null, $5, $6)",
+        [va.delivery_id, type, pos, extra.watched ?? 0, extra.played ?? null, extra.requested ?? null])).rows[0]);
+    const evCount = (type: string, enrollment = va.enrollment_id) =>
+      count("select 1 from learning_events where enrollment_id = $1 and event_type = $2", [enrollment, type]);
+    // 同じ配信のまだ始めていない別の受講者：開いただけでは受講を始めたことにしない
+    const other = (await db.query<{ member_id: string; enrollment_id: string }>(
+      "select member_id, id as enrollment_id from enrollments where delivery_id = $1 and status = 'not_started' and member_id <> $2 limit 1",
+      [va.delivery_id, va.member_id])).rows[0];
+    if (other) {
+      await rec9({ memberId: other.member_id, tenantId: tenantA }, "video_open", 0);
+      expectEq("開いただけ → 記録は残るが、受講は始めていない",
+        [await evCount("video_open", other.enrollment_id), await one("select status v from enrollments where id = $1", [other.enrollment_id])], [1, "not_started"]);
+      await rec9({ memberId: other.member_id, tenantId: tenantA }, "video_pause", 0, { played: 500 });
+      expectEq("再生の記録がないのに再生した時間を送る → 0秒として記録",
+        Number(await one("select (payload->>'played')::numeric v from learning_events where enrollment_id = $1 and event_type = 'video_pause'", [other.enrollment_id])), 0);
+    }
+    await rec9(learner, "video_open", 0);
+    await rec9(learner, "video_open", 0);
+    expectEq("開いた回数を数える", await evCount("video_open"), 2);
+    await rec9(learner, "video_seek_blocked", 10, { requested: 90 });
+    await rec9(learner, "video_seek_blocked", 10, { requested: 95 });
+    expectEq("早送りしようとした記録（1秒以内に続いた分は1回にまとめる）", await evCount("video_seek_blocked"), 1);
+    await as(learner, async () => {
+      expectEq("早送りの位置が動画の長さを超える → 拒否", await rejects(
+        "select app.learner_record_video($1, 'video_seek_blocked', 10, null, 0, null, null, null, 500)", [va.delivery_id]), true);
+      expectEq("再生した時間がマイナス → 拒否", await rejects(
+        "select app.learner_record_video($1, 'video_pause', 10, null, 0, null, null, -1, null)", [va.delivery_id]), true);
+    });
+    await rec9(learner, "video_play", 20);
+    await rec9(learner, "video_pause", 25, { played: 9999, watched: 100 });
+    const playedLast = Number(await one(
+      "select (payload->>'played')::numeric v from learning_events where enrollment_id = $1 and event_type = 'video_pause' order by id desc limit 1", [va.enrollment_id]));
+    expectEq(`実際に再生した時間は、前回の記録からの経過時間 × 1.1 + 3 秒まで（9999 → ${playedLast}）`, playedLast > 0 && playedLast <= 10, true);
+
+    const watchRows = (ctx: Ctx) => as(ctx, async () => (await db.query<Record<string, unknown>>(
+      "select * from app.video_watch_by_delivery($1)", [va.delivery_id])).rows);
+    const mine = (await watchRows(adminA)).find((r) => r.member_id === va.member_id)!;
+    expectEq("A社の管理者：受講者ごとの視聴の記録", {
+      watched_pct: mine.watched_pct, chapters: `${mine.chapters_done}/${mine.chapters_total}`, played: Number(mine.played_sec),
+      last_position: Number(mine.last_position), opens: mine.open_count, seeks: mine.seek_blocked_count,
+      first_before_last: new Date(String(mine.first_watched_at)) <= new Date(String(mine.last_watched_at)), completed: mine.video_completed_at !== null,
+    }, { watched_pct: 100, chapters: "2/2", played: playedLast, last_position: 25, opens: 2, seeks: 1, first_before_last: true, completed: true });
+    expectEq("A社の管理者：配信の対象者全員の行が出る（まだ見ていない人も）",
+      (await watchRows(adminA)).length, Number(await one("select count(*)::int v from enrollments where delivery_id = $1", [va.delivery_id])));
+    expectEq("B社の管理者：A社の配信の視聴の記録は0行", (await watchRows(adminB)).length, 0);
+    expectEq("OEM：受講者ごとの視聴の記録は0行", (await watchRows({ userId: users.oem, partnerId: partner })).length, 0);
+    expectEq("文脈なし：0行", (await watchRows({})).length, 0);
+    expectEq("視聴の記録は追記のみ（書き換え → 拒否）",
+      await ownerRejects("update learning_events set payload = '{}'::jsonb where enrollment_id = $1 and event_type = 'video_open'", [va.enrollment_id]), true);
+
+    const byTenant = (ctx: Ctx) => as(ctx, async () => (await db.query<Record<string, unknown>>("select * from app.video_watch_by_tenant()")).rows);
+    const oemRows = await byTenant({ userId: users.oem, partnerId: partner });
+    const aRow = oemRows.find((r) => r.tenant_id === tenantA)!;
+    expectEq("OEM：企業ごとの集計（視聴した人が5人未満なので平均は出さない）", {
+      video_deliveries: aRow.video_deliveries, viewers: aRow.viewers, completed: aRow.completed,
+      avg: aRow.avg_watched_pct, total: aRow.total_played_sec,
+    }, { video_deliveries: 1, viewers: other ? 2 : 1, completed: 1, avg: null, total: null });
+    expectEq("OEM：集計に受講者個人の列はない", Object.keys(aRow).some((k) => k.startsWith("member")), false);
+    expectEq("OEM：担当する企業がすべて出る（動画の配信がない企業も0で）", oemRows.length,
+      Number(await one("select count(*)::int v from tenants where partner_id = $1 and status <> 'deleted'", [partner])));
+    expectEq("会社の管理者：企業ごとの集計は0行", (await byTenant(adminA)).length, 0);
+    expectEq("受講者：企業ごとの集計は0行", (await byTenant(learner)).length, 0);
+
     await as(adminA, async () => {
       expectEq("管理者は受講者の動画の関数を使えない",
         await rejects("select app.learner_record_video($1, 'video_play', 0, null, 0, null, null)", [va.delivery_id]), true);

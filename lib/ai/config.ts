@@ -8,14 +8,12 @@
  *                        指定できるのは主モデルの allowed_fallback_models に含まれるモデルだけ
  *   AI_MAX_ATTEMPTS      形式が合わないときの再試行を含めた最大回数（既定 3）
  *   AI_RETRY_DEADLINE_SEC  作り直しを始めてよいのは開始から何秒までか（既定 150。API の上限 300 秒に収めるため）
- *   AI_MONTHLY_LIMIT_LIGHT / _STANDARD / _PREMIUM   プランごとの月の生成回数（既定 10 / 30 / 100）
- *   AI_MONTHLY_LIMIT_TRIAL    モニター期間中（会社の状態が trial）の月の回数（既定 100、プランに関係なく）
- *   AI_MONTHLY_LIMIT_PARTNER  OEM（パートナー）の月の回数（既定 100）
+ *   AI_MONTHLY_LIMIT_PARTNER  OEM・運営（会社なし）の月の生成回数（既定 100）
+ *   会社の月の上限と使える機能は、契約プラン（DB の plans / plan_features。0015・docs/plans.md）で決める
  *   AI_BURST_LIMIT / AI_BURST_MINUTES  同じ人が短時間に生成できる回数（既定 5 回 / 10 分）
  * 社内規定の解析（T13。lib/ai/policy-extract.ts・lib/dal/policies.ts）
  *   AI_TRANSCRIBE_MODEL       規定の本文を書き起こすモデル（既定 claude-haiku-5-5）
  *   AI_TRANSCRIBE_MAX_TOKENS  書き起こしの出力の上限（既定 32000、最大 64000）
- *   POLICY_MONTHLY_LIMIT      会社ごとの月の規定登録数（既定 10）
  *   POLICY_BURST_LIMIT        同じ人が10分間に登録できる数（既定 3）
  * API 使用量の料金の見込み（lib/ai/pricing.ts・docs/api-usage.md）
  *   AI_PRICING_JSON           モデルごとの単価の上書き（既定は Anthropic の料金ページの値）
@@ -50,21 +48,12 @@ export function aiConfig(env: NodeJS.ProcessEnv = process.env) {
     fallbacks: fallbacksFrom(env.AI_FALLBACK_MODELS),
     maxAttempts: Math.min(int(env.AI_MAX_ATTEMPTS, 3, 1), 5),
     retryDeadlineMs: Math.min(int(env.AI_RETRY_DEADLINE_SEC, 150, 0), 240) * 1000,
-    monthly: {
-      light: int(env.AI_MONTHLY_LIMIT_LIGHT, 10),
-      standard: int(env.AI_MONTHLY_LIMIT_STANDARD, 30),
-      premium: int(env.AI_MONTHLY_LIMIT_PREMIUM, 100),
-      trial: int(env.AI_MONTHLY_LIMIT_TRIAL, 100),
-      partner: int(env.AI_MONTHLY_LIMIT_PARTNER, 100),
-    },
+    partnerMonthlyLimit: int(env.AI_MONTHLY_LIMIT_PARTNER, 100),
     burst: { count: int(env.AI_BURST_LIMIT, 5, 1), minutes: int(env.AI_BURST_MINUTES, 10, 1) },
   };
 }
 
-/** 会社の月の上限。モニター期間中（status = trial）はプランに関係なく AI_MONTHLY_LIMIT_TRIAL */
-export function monthlyLimitFor(tenant: { plan_code: string; status: string } | null, env: NodeJS.ProcessEnv = process.env): number {
-  const m = aiConfig(env).monthly;
-  if (!tenant) return m.partner;
-  if (tenant.status === "trial") return m.trial;
-  return tenant.plan_code === "light" ? m.light : tenant.plan_code === "premium" ? m.premium : m.standard;
+/** OEM・運営（会社なし）の月の生成回数の上限。会社の上限は契約プラン（DB）で決める */
+export function partnerMonthlyLimit(env: NodeJS.ProcessEnv = process.env): number {
+  return aiConfig(env).partnerMonthlyLimit;
 }

@@ -258,13 +258,13 @@ async function main() {
   const monthBefore = Number(await one("select app.ai_generations_this_month($1, $2) v", [partner, tenantA]));
   // A社の管理者：教材の生成1回（作り直しで2回の呼び出し）と、自社規定の差し込み1回（2回）、社内規定の読み取り（2回）
   const genA = await as(A, async () => {
-    const id = await one("select app.start_ai_generation('テスト', 'claude-opus-5-5', 100, 5, 10) v");
+    const id = await one("select app.start_ai_generation('テスト', 'claude-opus-5-5', 100, 5, 10, 'deck_generate') v");
     for (const x of genCalls) await record("deck_generate", id, x);
     await db.query("select app.finish_ai_generation($1, 'failed', 'claude-opus-5', 2, 1, 1, 1, null)", [id]);
     return id;
   }, true);
   const genA2 = await as(A, async () => {
-    const id = await one("select app.start_ai_generation('差し込み', 'claude-opus-5-5', 100, 5, 10) v");
+    const id = await one("select app.start_ai_generation('差し込み', 'claude-opus-5-5', 100, 5, 10, 'deck_customize') v");
     for (const x of cusCalls) await record("deck_customize", id, x);
     await db.query("select app.finish_ai_generation($1, 'succeeded', 'claude-opus-5-5', 2, 1, 1, 1, null)", [id]);
     return id;

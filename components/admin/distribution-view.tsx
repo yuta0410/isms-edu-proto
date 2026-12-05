@@ -11,6 +11,7 @@ import {
   BellRing,
   AlertTriangle,
   History,
+  PlayCircle,
   Mail,
 } from "lucide-react";
 
@@ -42,6 +43,7 @@ import {
 import { remindDeliveryAction, setDeliveryModeAction, setPassRateAction } from "@/app/admin/distribution/actions";
 import { PASS_RATE_CHOICES, passRateText } from "@/lib/deck-rules";
 import { MailLogDialog } from "@/components/admin/mail-log-dialog";
+import { VideoWatchDialog } from "@/components/admin/video-watch-dialog";
 import type { DistributionRecord } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
@@ -69,6 +71,7 @@ export function DistributionView({
   const toastSeq = useRef(0);
   const [today] = useState(() => startOfDay(new Date()));
   const [logFor, setLogFor] = useState<{ id: string; title: string } | null>(null);
+  const [watchFor, setWatchFor] = useState<{ id: string; title: string } | null>(null);
   const [sending, startSending] = useTransition();
 
   function pushToast(message: string) {
@@ -250,6 +253,17 @@ export function DistributionView({
                         </div>
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
+                        {!isOem && (r.learning_mode === "video" || r.has_video) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="mr-2 gap-1"
+                            onClick={() => setWatchFor({ id: r.id, title: r.course_title })}
+                          >
+                            <PlayCircle className="size-3.5" />
+                            視聴の記録
+                          </Button>
+                        )}
                         {!isOem && (
                           <Button
                             variant="ghost"
@@ -301,6 +315,7 @@ export function DistributionView({
       </div>
 
       <MailLogDialog delivery={logFor} onClose={() => setLogFor(null)} />
+      <VideoWatchDialog delivery={watchFor} onClose={() => setWatchFor(null)} />
 
       {/* Toast notifications */}
       <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2">

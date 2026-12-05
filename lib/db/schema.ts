@@ -102,13 +102,35 @@ export const partners = pgTable("partners", {
   updatedAt: updatedAt(),
 });
 
+/** 契約プラン（0015。運営が決める。料金は持たない） */
+export const plans = pgTable("plans", {
+  code: text("code").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  sortOrder: smallint("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+/** プランごとの使える機能と月の上限（null は上限なし） */
+export const planFeatures = pgTable(
+  "plan_features",
+  {
+    planCode: text("plan_code").notNull(),
+    feature: text("feature", { enum: ["deck_generate", "deck_customize", "policy_extract", "video_lesson"] }).notNull(),
+    enabled: boolean("enabled").notNull().default(false),
+    monthlyLimit: integer("monthly_limit"),
+  },
+  (t) => [primaryKey({ columns: [t.planCode, t.feature] })],
+);
+
 export const tenants = pgTable("tenants", {
   id: uuid("id").primaryKey().defaultRandom(),
   partnerId: uuid("partner_id").notNull(),
   slug: text("slug").notNull(),
   displayName: text("display_name").notNull(),
   industry: text("industry"),
-  planCode: text("plan_code", { enum: ["light", "standard", "premium"] }).notNull().default("standard"),
+  /** 契約プラン（0015。plans.code への参照。今は monitor だけ） */
+  planCode: text("plan_code").notNull().default("monitor"),
   status: text("status", { enum: ["trial", "active", "suspended", "offboarding", "deleted"] })
     .notNull()
     .default("active"),
@@ -372,6 +394,8 @@ export const LEARNING_EVENT_TYPES = [
   "quiz_submit",
   "course_complete",
   "video_play",
+  "video_open",
+  "video_seek_blocked",
   "video_pause",
   "video_progress",
 ] as const;

@@ -5,59 +5,63 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
-import { aiConfig, monthlyLimitFor } from "@/lib/ai/config";
+import { aiConfig, partnerMonthlyLimit } from "@/lib/ai/config";
 import { withDbContext } from "@/lib/db";
 
 import type { DalContext } from "./context";
+import { getMyPlanUsageTx } from "./plans";
 
 export interface GenerationUsage {
   used: number;
-  limit: number;
-  /** モニター期間中（プランに関係なく上限が決まる） */
-  trial: boolean;
+  /** 月の上限（会社は契約プランの値、OEM・運営は AI_MONTHLY_LIMIT_PARTNER。null は上限なし） */
+  limit: number | null;
+  /** 契約プランの名前（会社だけ） */
+  planName: string | null;
   companyName: string | null;
 }
 
 /**
- * 今月の生成回数と上限。DB の上限の確認（app.ai_generations_this_month）と同じ数え方：
- * 教材の生成（kind = 'deck'。作り直しを含めて1回）で、失敗したものは数えない。規定の読み取りは数えない
+ * 今月の生成回数と上限。DB の上限の確認（app.start_ai_generation・app.ai_generations_this_month）と同じ数え方：
+ * 教材の生成（kind = 'deck'。新規の生成と自社規定の差し込み。作り直しを含めて1回）で、失敗したものは数えない。
+ * 規定の読み取りは数えない。会社の上限は契約プラン（0015）の「教材の生成」の値
  */
 export async function getGenerationUsage(ctx: DalContext): Promise<GenerationUsage> {
   return withDbContext(ctx.db, async (tx) => {
-    const t = ctx.isOem
-      ? null
-      : (
-          await tx.execute<{ plan_code: string; status: string; display_name: string }>(
-            sql`select plan_code, status, display_name from public.tenants where id = app.active_tenant_id()`,
-          )
-        ).rows[0] ?? null;
+    if (!ctx.isOem) {
+      const plan = await getMyPlanUsageTx(tx);
+      const { rows } = await tx.execute<{ display_name: string }>(
+        sql`select display_name from public.tenants where id = app.active_tenant_id()`,
+      );
+      const f = plan?.features.find((x) => x.feature === "deck_generate");
+      return {
+        used: plan?.used.deck_generate ?? 0,
+        limit: f ? f.monthlyLimit : 0,
+        planName: plan?.name ?? null,
+        companyName: rows[0]?.display_name ?? null,
+      };
+    }
     const used = await tx.execute<{ n: number }>(
       sql`select count(*)::int as n from public.ai_generations
-           where kind = 'deck' and status <> 'failed'
-             and created_at >= (date_trunc('month', now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo')
-             and ${ctx.isOem ? sql`tenant_id is null` : sql`tenant_id = app.active_tenant_id()`}`,
+           where kind = 'deck' and status <> 'failed' and tenant_id is null
+             and created_at >= (date_trunc('month', now() at time zone 'Asia/Tokyo') at time zone 'Asia/Tokyo')`,
     );
-    return {
-      used: Number(used.rows[0]?.n ?? 0),
-      limit: monthlyLimitFor(t),
-      trial: t?.status === "trial",
-      companyName: t?.display_name ?? null,
-    };
+    return { used: Number(used.rows[0]?.n ?? 0), limit: partnerMonthlyLimit(), planName: null, companyName: null };
   });
 }
 
-/** 生成を始める（上限・連続実行・同時実行の確認）。だめなら日本語の理由 */
+/** 生成を始める（契約プランの機能・上限、連続実行・同時実行の確認は DB の関数）。だめなら日本語の理由 */
 export async function startGeneration(
   ctx: DalContext,
   keyword: string,
   model: string,
+  feature: "deck_generate" | "deck_customize" = "deck_generate",
 ): Promise<{ ok: true; id: string; usage: GenerationUsage } | { ok: false; error: string; status: number }> {
   const usage = await getGenerationUsage(ctx);
   const { burst } = aiConfig();
   try {
     const { rows } = await withDbContext(ctx.db, (tx) =>
       tx.execute<{ id: string }>(
-        sql`select app.start_ai_generation(${keyword}, ${model}, ${usage.limit}, ${burst.count}, ${burst.minutes}) as id`,
+        sql`select app.start_ai_generation(${keyword}, ${model}, ${usage.limit ?? 0}, ${burst.count}, ${burst.minutes}, ${feature}) as id`,
       ),
     );
     return { ok: true, id: rows[0].id, usage };

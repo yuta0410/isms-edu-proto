@@ -35,6 +35,8 @@ import {
   type TenantAccount,
   type TenantStatus,
 } from "@/constants/accounts";
+import { describePlan, type PlanSummary } from "@/lib/plans";
+import { formatDuration, type VideoWatchTenantRow } from "@/lib/video-watch";
 
 const PLAN_VARIANT: Record<PlanCode, "muted" | "info" | "default"> = {
   light: "muted",
@@ -53,15 +55,26 @@ const STATUS_META: Record<
 };
 
 /** 顧客・アカウント管理。データは app/admin/tenants/page.tsx が DAL（RLS つき）から渡す */
-export function TenantsScreen({ accounts }: { accounts: TenantAccount[] }) {
+export function TenantsScreen({
+  accounts,
+  plans = {},
+  videoStats,
+}: {
+  accounts: TenantAccount[];
+  /** 企業（slug）ごとの契約プラン（0015。DB から。変更の画面は料金が決まってから作る） */
+  plans?: Record<string, PlanSummary>;
+  /** 企業ごとの動画の視聴の集計（0016。受講者個人は出さない）。デモの見本では渡さない */
+  videoStats?: VideoWatchTenantRow[];
+}) {
   return (
     <OemOnly>
-      <TenantsView accounts={accounts} />
+      <TenantsView accounts={accounts} plans={plans} />
+      {videoStats && <VideoWatchByTenant rows={videoStats} />}
     </OemOnly>
   );
 }
 
-function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
+function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Record<string, PlanSummary> }) {
   const [notice, setNotice] = useState(false);
 
   const totalEmployees = accounts.reduce(
@@ -128,7 +141,7 @@ function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
           <CardHeader>
             <CardTitle>契約企業一覧</CardTitle>
             <CardDescription>
-              利用プラン・登録社員数・契約状況を確認できます。
+              利用プラン（使える機能と月の上限）・登録社員数・契約状況を確認できます。プランの変更は運営が行います。
             </CardDescription>
           </CardHeader>
           <CardContent className="overflow-x-auto">
@@ -159,9 +172,20 @@ function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
                         </span>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={PLAN_VARIANT[t.plan]}>
-                          {PLAN_LABEL[t.plan]}
-                        </Badge>
+                        {plans[t.tenant_id] ? (
+                          <span className="flex flex-col gap-1">
+                            <Badge variant="info" className="w-fit">
+                              {plans[t.tenant_id].name}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {describePlan(plans[t.tenant_id].features).join("／") || "使える機能なし"}
+                            </span>
+                          </span>
+                        ) : (
+                          <Badge variant={PLAN_VARIANT[t.plan] ?? "muted"}>
+                            {PLAN_LABEL[t.plan] ?? t.plan}
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {t.employee_count} 名
@@ -190,5 +214,51 @@ function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** OEM：企業ごとの動画の視聴の集計（受講者個人は出さない。平均は視聴した人が5人以上の企業だけ） */
+function VideoWatchByTenant({ rows }: { rows: VideoWatchTenantRow[] }) {
+  return (
+    <section aria-label="動画の視聴（企業ごとの集計）" className="mx-auto max-w-6xl px-6 pb-8">
+      <h2 className="mb-1 text-sm font-semibold">動画の視聴（企業ごとの集計）</h2>
+      <p className="mb-2 text-xs text-muted-foreground">
+        動画で受講する配信の集計です。受講者一人ひとりの記録は、各社の管理者だけが見られます。平均と再生時間は、視聴した人が5人以上の企業だけ出します。
+      </p>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">まだ契約企業がありません。</p>
+      ) : (
+        <div className="overflow-x-auto rounded-md border bg-card">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>企業</TableHead>
+                <TableHead className="text-right">動画の配信</TableHead>
+                <TableHead className="text-right">対象者</TableHead>
+                <TableHead className="text-right">視聴した人</TableHead>
+                <TableHead className="text-right">最後まで視聴</TableHead>
+                <TableHead className="text-right">平均の見た範囲</TableHead>
+                <TableHead className="text-right">再生した合計／1人あたり</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={r.tenantName}>
+                  <TableCell className="font-medium">{r.tenantName}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.videoDeliveries}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.learners}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.viewers}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.completed}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.avgWatchedPct === null ? "—" : `${r.avgWatchedPct}%`}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {r.totalPlayedSec === null ? "—" : `${formatDuration(r.totalPlayedSec)}／${formatDuration(r.avgPlayedSec)}`}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </section>
   );
 }
