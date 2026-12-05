@@ -40,6 +40,7 @@ export const auth = betterAuth({
       sessions: schema.sessions,
       accounts: schema.accounts,
       verifications: schema.verifications,
+      rateLimits: schema.rateLimits,
     },
   }),
   advanced: {
@@ -48,7 +49,9 @@ export const auth = betterAuth({
     ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
   },
   rateLimit: {
-    // 既定（本番だけ有効）のまま。開発中は無効
+    // 既定（本番だけ有効）のまま。開発中は無効。
+    // 回数は DB（auth.rate_limits）で数える：本番は複数のサーバーが同時に動き、メモリでは共有されないため
+    storage: "database",
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/request-password-reset": { window: 600, max: 3 },

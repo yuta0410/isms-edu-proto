@@ -61,6 +61,7 @@ npm run db:check
 | --- | --- |
 | `npm run ops:partner:create -- --slug <slug> --name "<会社名>" --brand "<サービスの表示名>"` | 本番のパートナー（OEM 事業者、`is_demo = false`）を登録。slug `demo` は使えない |
 | `npm run ops:tenant:create -- --partner <slug> --slug acme --name "株式会社アクメ" [--trial]` | 契約企業を登録。`--partner` は必須（モニター企業は本番のパートナー、営業デモ・確認用はデモ用パートナー `demo`）。モニター企業は `--trial`（AI 生成の月の上限が100回） |
+| `npm run ops:tenant:purge -- --tenant <slug> [--rehearse \| --execute --confirm <slug>]` | モニター終了時に会社のデータをすべて削除（`docs/operations.md` の「モニター終了時のデータ削除」）。引数なしは件数の確認だけ、`--rehearse` は消してから取り消す。本契約（active）の会社は断る |
 | `npm run ops:invite -- [--partner <slug>] --tenant acme --email <アドレス> --name "<氏名>"` | 管理者を招待（所属を登録し、72時間有効の初回パスワード設定リンクをメールで送る。`--no-send` で送らない）。同じ slug の会社が複数のパートナーにあるときは `--partner` が必要 |
 | `npm run ops:demo-accounts` | デモ用アカウント3件を作成・パスワードを合わせ直す（`DEMO_ACCOUNT_PASSWORD`） |
 | `npm run mail:test -- <アドレス>` | 送信テスト |

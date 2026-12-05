@@ -18,6 +18,7 @@
     "ops:demo-accounts": "tsx scripts/ops/demo-accounts.ts",
     "ops:partner:create": "tsx scripts/ops/create-partner.ts",
     "ops:tenant:create": "tsx scripts/ops/create-tenant.ts",
+    "ops:tenant:purge": "tsx --conditions=react-server scripts/ops/purge-tenant.ts",
     "ops:invite": "tsx scripts/ops/invite-admin.ts",
     "ops:remind": "tsx scripts/ops/run-reminders.ts",
     "ops:standard": "tsx --conditions=react-server scripts/ops/standard-courses.ts",

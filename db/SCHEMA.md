@@ -51,6 +51,7 @@ erDiagram
 | EVIDENCE_REPORTS | `evidence_reports` | 同じ（スナップショット・SHA-256・検証用トークン） |
 | USERS / MEMBERSHIPS | `auth.users`（Better Auth）/ `memberships` | 管理者のみ。受講者は `members` で表し、T06 のマジックリンクで認証する |
 | — | `audit_events` | 設計書 §4.7 L6 の監査ログ（追記専用） |
+| — | `auth.rate_limits` | T23。ログインなどの回数制限（Better Auth の rateLimit を DB に保存。`db/migrations/0012_auth_rate_limits.sql`）。接続元の IP＋API ごとの回数と最後の時刻だけ。古い行は自動で消える |
 | — | `learner_link_tokens` / `learner_sessions` | T06。受講者の個別ログインリンクとログイン状態（`db/migrations/0002_learner_auth.sql`）。鍵はハッシュ値だけを保存し、アプリからは関数経由でだけ使う |
 | PARTNER_BRANDING | 作らない | ホワイトラベルは後回し（P2）。当面は `partners.brand_name` のみ |
 | AUDIT_ACCESS_SESSIONS | 作らない | 監査対応モードは後回し（P2） |

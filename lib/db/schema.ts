@@ -69,6 +69,14 @@ export const accounts = authSchema.table("accounts", {
   updatedAt: updatedAt(),
 });
 
+/** ログインなどの回数制限（Better Auth の rateLimit。0012）。接続元＋API ごとの回数と最後の時刻（ミリ秒）だけ */
+export const rateLimits = authSchema.table("rate_limits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
 export const verifications = authSchema.table("verifications", {
   id: uuid("id").primaryKey().defaultRandom(),
   identifier: text("identifier").notNull(),

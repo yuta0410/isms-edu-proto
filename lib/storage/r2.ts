@@ -113,6 +113,16 @@ export async function headObject(key: string): Promise<{ size: number; metadata:
 }
 
 /**
+ * ファイルを削除する（運営の手順専用：モニター終了時のデータ削除 `ops:tenant:purge`）。
+ * アプリの画面からは呼ばない（証跡は消さない方針のため）。ないファイルを消しても成功になる（S3 と同じ）。
+ */
+export async function deleteObject(key: string): Promise<void> {
+  const c = need();
+  const res = await send(c, "DELETE", key);
+  if (!res.ok && res.status !== 404) throw new R2Error(`R2 からの削除に失敗しました（${res.status}）`, res.status);
+}
+
+/**
  * 期限付きの署名URL（読み取り用）。downloadName を付けると、そのファイル名で保存される。
  * 期限は短く（既定 5 分）。URL を知っていれば期限内は誰でも開けるので、権限を確かめてから作る。
  */

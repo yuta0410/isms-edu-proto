@@ -3,14 +3,11 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  FolderOpen,
   UploadCloud,
   FileText,
-  Presentation,
   Trash2,
   CheckCircle2,
   Loader2,
-  Sparkles,
   ShieldCheck,
   Building2,
   Eye,
@@ -37,7 +34,6 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -49,48 +45,7 @@ import { Switch } from "@/components/ui/switch";
 import { archivePolicyAction, setPolicySharedAction } from "@/app/admin/materials/actions";
 import { PolicyReviewDialog } from "@/components/admin/policy-review-dialog";
 import type { PolicyListItem, PolicyStatus } from "@/lib/dal/policies";
-import { DemoDataBadge } from "@/components/demo-data-note";
-import type { Material, MaterialFormat } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
-
-// デモ用データ（OEM の一般参考資料）。AI の学習・教材生成への反映は未実装で、何も保存しない
-const INITIAL_MATERIALS: Material[] = [
-  {
-    id: "m1",
-    name: "E&N監修_Pマーク審査対策基準.pptx",
-    format: "PPTX",
-    uploaded_at: "2026-05-20 10:12",
-    status: "learned",
-  },
-  {
-    id: "m2",
-    name: "JIPDECガイドライン要約.pdf",
-    format: "PDF",
-    uploaded_at: "2026-05-22 15:48",
-    status: "learned",
-  },
-  {
-    id: "m3",
-    name: "IPA_情報セキュリティ10大脅威_2026.pdf",
-    format: "PDF",
-    uploaded_at: "2026-06-01 09:03",
-    status: "learned",
-  },
-];
-
-// Pick a format badge from a filename extension.
-function formatFromName(name: string): MaterialFormat {
-  return /\.pptx?$/i.test(name) ? "PPTX" : "PDF";
-}
-
-function nowStamp(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
-    `${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
-}
 
 /** 社内規定の状態の表示 */
 const STATUS_BADGE: Record<PolicyStatus, { label: string; variant: "success" | "warning" | "info" | "destructive" }> = {
@@ -104,7 +59,7 @@ const STATUS_BADGE: Record<PolicyStatus, { label: string; variant: "success" | "
 const MAX_PDF_BYTES = 4 * 1024 * 1024;
 
 /**
- * 社内規定・参考資料の表示。規定は app/admin/materials/page.tsx が DAL（RLS つき）から渡す。
+ * 社内規定の表示。規定は app/admin/materials/page.tsx が DAL（RLS つき）から渡す。
  * 規定の登録（PDF → AI がルールを抽出 → 管理者が確認して有効化）は会社の管理者だけ（T13）。
  * OEM は各社が共有を許可した規定の、有効なルールを見るだけ。
  */
@@ -112,10 +67,6 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
   const ws = useWorkspace();
   const { isOem } = ws;
   const router = useRouter();
-  // --- General reference materials (existing) ---
-  const [materials, setMaterials] = useState<Material[]>(INITIAL_MATERIALS);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // --- 社内規定（見てよい規定だけが RLS で渡ってくる。会社：自社の規定、OEM：共有された規定） ---
   const policies = initialPolicies;
@@ -156,33 +107,6 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
       return;
     }
     setPolicyFile(f);
-  }
-
-  function handleUpload() {
-    if (!selectedFile) {
-      alert("アップロードするファイルを選択してください。");
-      return;
-    }
-    // デモ用データ：一覧に足すだけ（ファイルは送らず、保存も AI の学習もしない。待ち時間の演出もしない）
-    setMaterials((prev) => [
-      {
-        id: `m${Date.now()}`,
-        name: selectedFile.name,
-        format: formatFromName(selectedFile.name),
-        uploaded_at: nowStamp(),
-        status: "learned",
-      },
-      ...prev,
-    ]);
-    setSelectedFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  function handleDelete(id: string) {
-    const target = materials.find((m) => m.id === id);
-    if (!target) return;
-    if (!confirm(`「${target.name}」を一覧から外しますか？（デモ用データのため、再読み込みで元に戻ります）`)) return;
-    setMaterials((prev) => prev.filter((m) => m.id !== id));
   }
 
   // --- 社内規定の登録：PDF を API に送り、AI がルールを抽出する（1〜3分） ---
@@ -228,126 +152,6 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
       else setPolicyError("削除できませんでした（編集の権限がない可能性があります）。");
     });
   }
-
-  // ---------------- 一般参考資料（OEMのナレッジベース。テナントには非表示） ----------------
-  const generalSection = (
-          <div className="flex flex-col gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <UploadCloud className="size-5 text-primary" />
-                  参考資料のアップロード
-                  <DemoDataBadge />
-                </CardTitle>
-                <CardDescription>
-                  デモ用の画面です。選んだファイルは送信・保存されず、AI の学習や教材生成にも使われません（一覧に表示するだけで、再読み込みで消えます）。
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pptx,.ppt,.pdf"
-                    onChange={(e) =>
-                      setSelectedFile(e.target.files?.[0] ?? null)
-                    }
-                    className="block w-full text-sm text-muted-foreground file:mr-4 file:cursor-pointer file:rounded-lg file:border file:border-input file:bg-muted file:px-4 file:py-1.5 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/70 disabled:opacity-50"
-                  />
-                  <Button
-                    onClick={handleUpload}
-                    disabled={!selectedFile}
-                    className="shrink-0 gap-2"
-                  >
-                    <UploadCloud className="size-4" />
-                    一覧に追加（デモ）
-                  </Button>
-                </div>
-                {selectedFile && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    選択中：
-                    <span className="font-medium text-foreground">
-                      {selectedFile.name}
-                    </span>
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-muted-foreground" />
-                  登録済み参考資料
-                  <Badge variant="muted" className="ml-1">
-                    {materials.length} 件
-                  </Badge>
-                </CardTitle>
-                <CardDescription>
-                  見本の一覧です。教材生成で参照されるのは、公開資料（IPA など）の出典と各社の社内規定です。
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>資料名</TableHead>
-                      <TableHead>ファイル形式</TableHead>
-                      <TableHead>アップロード日時</TableHead>
-                      <TableHead>ステータス</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {materials.map((m) => {
-                      const Icon = m.format === "PPTX" ? Presentation : FileText;
-                      return (
-                        <TableRow key={m.id}>
-                          <TableCell className="font-medium">
-                            <span className="flex items-center gap-2">
-                              <Icon className="size-4 shrink-0 text-muted-foreground" />
-                              {m.name}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{m.format}</Badge>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {m.uploaded_at}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="muted">見本</Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDelete(m.id)}
-                              className="gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="size-4" />
-                              削除
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                    {materials.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={5}
-                          className="py-6 text-center text-muted-foreground"
-                        >
-                          登録済みの参考資料がありません。上のフォームからアップロードしてください。
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-  );
 
   // ---------------- 社内規定（ローカルルール） ----------------
   const policySection = (
@@ -612,11 +416,11 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
       <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
         <div>
           <h1 className="font-heading text-base font-semibold">
-            {isOem ? "ナレッジ・規定管理" : "社内規定"}
+            社内規定
           </h1>
           <p className="text-xs text-muted-foreground">
             {isOem
-              ? "監修ナレッジ・各社の社内規定の登録・管理"
+              ? "各社が共有を許可した社内規定の確認"
               : `${ws.tenant.name} の社内規定（ローカルルール）の登録・管理`}
           </p>
         </div>
@@ -645,35 +449,7 @@ export function MaterialsView({ initialPolicies }: { initialPolicies: PolicyList
           </CardContent>
         </Card>
 
-        {isOem ? (
-        <Tabs defaultValue="general">
-          <TabsList>
-            <TabsTrigger value="general" className="gap-2">
-              <FolderOpen className="size-3.5" />
-              一般参考資料
-              <Badge variant="muted" className="ml-1">
-                {materials.length}
-              </Badge>
-            </TabsTrigger>
-            <TabsTrigger value="policy" className="gap-2">
-              <ShieldCheck className="size-3.5" />
-              社内規定（ローカルルール）
-              <Badge variant="muted" className="ml-1">
-                {policies.length}
-              </Badge>
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="general" className="mt-6">
-            {generalSection}
-          </TabsContent>
-          <TabsContent value="policy" className="mt-6">
-            {policySection}
-          </TabsContent>
-        </Tabs>
-        ) : (
-          policySection
-        )}
+        {policySection}
       </div>
 
       {/* 共有された規定の有効なルール（OEM） */}

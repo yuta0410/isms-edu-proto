@@ -1,8 +1,8 @@
 /**
  * メール送信（Resend の HTTP API）。
  *
- * - RESEND_API_KEY … 送信専用キー（smartflow-design.com 限定）。未設定ならログに出すだけ（開発用）
- * - MAIL_FROM_ADDRESS … 送信元アドレス（既定：no-reply@smartflow-design.com）
+ * - RESEND_API_KEY … 送信専用キー（送信元のドメインに限定したもの）。未設定ならログに出すだけ（開発用）
+ * - MAIL_FROM_ADDRESS … 送信元アドレス（既定：no-reply@e-and-n.co.jp。運営者 株式会社イーアンドエヌ のドメイン）
  * - MAIL_FROM_NAME    … 送信元の表示名（既定：ISMS教育ツール）
  *
  * サーバー側（認証・招待・リマインド・スクリプト）からだけ呼ぶ。
@@ -20,7 +20,7 @@ export interface MailResult {
 }
 
 export function mailFrom(env: NodeJS.ProcessEnv = process.env): string {
-  const address = env.MAIL_FROM_ADDRESS || "no-reply@smartflow-design.com";
+  const address = env.MAIL_FROM_ADDRESS || "no-reply@e-and-n.co.jp";
   const name = env.MAIL_FROM_NAME || "ISMS教育ツール";
   return `${name} <${address}>`;
 }
