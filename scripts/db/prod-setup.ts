@@ -136,12 +136,19 @@ async function main() {
     const { rows: ver } = await db.query<{ v: string }>(
       "select current_setting('server_version') as v",
     );
-    const { rows: has } = await db.query<{ applied: number | null }>(
-      `select case when to_regclass('drizzle.__drizzle_migrations') is null then null
-              else (select count(*)::int from drizzle.__drizzle_migrations) end as applied`,
+    // 空の DB には drizzle の表がない（同じ SQL の中で参照すると、使わない分岐でもエラーになる）
+    const { rows: has } = await db.query<{ exists: boolean }>(
+      "select to_regclass('drizzle.__drizzle_migrations') is not null as exists",
     );
+    const applied = has[0].exists
+      ? (
+          await db.query<{ n: number }>(
+            "select count(*)::int as n from drizzle.__drizzle_migrations",
+          )
+        ).rows[0].n
+      : 0;
     console.log(
-      `PostgreSQL ${ver[0].v}、適用済みのマイグレーション：${has[0].applied ?? 0} 件`,
+      `PostgreSQL ${ver[0].v}、適用済みのマイグレーション：${applied} 件`,
     );
     if (!apply && !check) {
       console.log(
@@ -184,8 +191,9 @@ async function applySetup(db: Client, owner: string, password: string) {
     "select count(*)::int n from drizzle.__drizzle_migrations",
   );
   console.log(`マイグレーション：${mig[0].n} 件を適用済み`);
+  // Neon の所有者ロールは SUPERUSER・BYPASSRLS の属性を変えられない（付いていないことは確認の 3 で確かめる）
   await db.query(
-    `alter role app_user with login nobypassrls nosuperuser password ${db.escapeLiteral(password)}`,
+    `alter role app_user with login password ${db.escapeLiteral(password)}`,
   );
   console.log("app_user：ログインとパスワードを設定");
 }
