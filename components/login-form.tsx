@@ -23,7 +23,6 @@ import {
   CardContent,
   CardFooter,
 } from "@/components/ui/card";
-import { PARTNER } from "@/constants/tenants";
 import { demoSignIn } from "@/app/demo-login";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -41,7 +40,14 @@ const DEMO_STYLE: Record<string, { icon: typeof Briefcase; tint: string }> = {
   chiyoda: { icon: Building2, tint: "bg-success/10 text-success" },
 };
 
-export function LoginForm({ demoAccounts }: { demoAccounts: DemoButton[] }) {
+export function LoginForm({
+  demoAccounts,
+  brand,
+}: {
+  demoAccounts: DemoButton[];
+  /** 見出しの下に出すブランド名（デモ環境だけ。本番はログイン前にパートナーが分からないため出さない） */
+  brand: string | null;
+}) {
   const router = useRouter();
   const justReset = useSearchParams().get("reset") === "1";
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +95,7 @@ export function LoginForm({ demoAccounts }: { demoAccounts: DemoButton[] }) {
               ISMS教育資料管理ツール ログイン
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {PARTNER.brand_name} 管理コンソール
+              {brand ? `${brand} 管理コンソール` : "管理コンソール"}
             </p>
           </div>
         </div>

@@ -18,5 +18,5 @@ export default async function LoginPage() {
         sub: a.scope.type === "partner" ? PARTNER.name : tenantName(a.scope.tenantSlug),
       }))
     : [];
-  return <LoginForm demoAccounts={demoAccounts} />;
+  return <LoginForm demoAccounts={demoAccounts} brand={isDemoMode() ? PARTNER.brand_name : null} />;
 }

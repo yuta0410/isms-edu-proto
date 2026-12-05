@@ -29,7 +29,6 @@ import {
   formatFullDate,
   type TenantAccount,
 } from "@/constants/accounts";
-import { tenantName } from "@/constants/tenants";
 import { cn } from "@/lib/utils";
 
 const WINDOW_MONTHS = 12;
@@ -89,7 +88,7 @@ function ScheduleView({ accounts }: { accounts: TenantAccount[] }) {
     const audit = parseDate(a.audit_on);
     return {
       tenantId: a.tenant_id,
-      name: a.name ?? tenantName(a.tenant_id),
+      name: a.name ?? a.tenant_id,
       auditType: a.audit_type,
       audit,
       proposal: addMonths(audit, -PROPOSAL_LEAD_MONTHS),

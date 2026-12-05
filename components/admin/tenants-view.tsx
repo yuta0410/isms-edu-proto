@@ -35,7 +35,6 @@ import {
   type TenantAccount,
   type TenantStatus,
 } from "@/constants/accounts";
-import { getTenantProfile } from "@/constants/tenants";
 
 const PLAN_VARIANT: Record<PlanCode, "muted" | "info" | "default"> = {
   light: "muted",
@@ -146,17 +145,16 @@ function TenantsView({ accounts }: { accounts: TenantAccount[] }) {
               </TableHeader>
               <TableBody>
                 {accounts.map((t) => {
-                  const profile = getTenantProfile(t.tenant_id);
                   const status = STATUS_META[t.status];
                   return (
                     <TableRow key={t.tenant_id}>
                       <TableCell>
                         <span className="flex flex-col">
                           <span className="font-medium">
-                            {t.name ?? profile?.name ?? t.tenant_id}
+                            {t.name ?? t.tenant_id}
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {t.industry ?? profile?.industry}
+                            {t.industry}
                           </span>
                         </span>
                       </TableCell>

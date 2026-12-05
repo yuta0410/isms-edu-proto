@@ -3,11 +3,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { useRouter } from "next/navigation";
 
-import {
-  PARTNER,
-  getTenantProfile,
-  type TenantProfile,
-} from "@/constants/tenants";
+import type { TenantProfile } from "@/constants/tenants";
 import { authClient } from "@/lib/auth-client";
 
 /**
@@ -26,13 +22,20 @@ export type WorkspaceMode = "tenant" | "oem";
  * tenantId は会社の slug（例：smart-flow）。tenants は見てよい会社の一覧（DB・RLS つき）。
  * 会社名などは DB の値を使う（運営スクリプトで追加した会社は constants にないため）。
  */
+/** パートナー（OEM 事業者）の会社名・表示名。DB の partners の値（デモの定数は使わない） */
+export interface PartnerInfo {
+  name: string;
+  brand_name: string;
+}
+
 export type Session = ({ mode: "oem" } | { mode: "tenant"; tenantId: string }) & {
   tenants: TenantProfile[];
+  partner: PartnerInfo;
 };
 
 // --- context ---
 interface WorkspaceBase {
-  partner: typeof PARTNER;
+  partner: PartnerInfo;
   /** 見てよい会社（OEM は担当の会社すべて、会社の管理者は自社だけ） */
   tenants: TenantProfile[];
   /** 会社の slug → 表示名 */
@@ -58,10 +61,9 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 function toWorkspace(session: Session): Workspace | null {
   const tenants = session.tenants;
   const base = {
-    partner: PARTNER,
+    partner: session.partner,
     tenants,
-    tenantName: (slug: string) =>
-      tenants.find((t) => t.id === slug)?.name ?? getTenantProfile(slug)?.name ?? slug,
+    tenantName: (slug: string) => tenants.find((t) => t.id === slug)?.name ?? slug,
   };
   if (session.mode === "oem") {
     return { ...base, mode: "oem", isOem: true, tenantId: null, tenant: null };

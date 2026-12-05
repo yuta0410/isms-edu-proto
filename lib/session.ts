@@ -13,7 +13,7 @@ import { headers } from "next/headers";
 
 import { auth } from "@/lib/auth";
 import { withDbContext } from "@/lib/db";
-import { memberships, tenants, type MembershipRole } from "@/lib/db/schema";
+import { memberships, partners, tenants, type MembershipRole } from "@/lib/db/schema";
 import { pickPrimaryMembership } from "@/lib/membership-priority";
 import type { TenantProfile } from "@/constants/tenants";
 import type { Session } from "@/lib/workspace";
@@ -44,25 +44,32 @@ export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
 
   const isPartner = m.role.startsWith("partner_");
   // 見てよい会社の一覧（RLS：OEM は担当の会社、会社の管理者は自社だけ）
-  const visible: (TenantProfile & { dbId: string })[] = await withDbContext(
+  // あわせて、画面の上部に出すパートナーの会社名・表示名を DB から読む
+  const { visible, partnerRow } = await withDbContext(
     isPartner ? { userId: user.id, partnerId: m.partnerId } : { userId: user.id, tenantId: m.tenantId },
-    (tx) =>
-      tx
+    async (tx) => {
+      const rows = await tx
         .select({ dbId: tenants.id, id: tenants.slug, name: tenants.displayName, industry: tenants.industry })
         .from(tenants)
         .where(ne(tenants.status, "deleted"))
-        .orderBy(tenants.displayName),
-  ).then((rows) => rows.map((r) => ({ ...r, industry: r.industry ?? "" })));
-  const list = visible.map(({ id, name, industry }) => ({ id, name, industry }));
+        .orderBy(tenants.displayName);
+      // RLS で、OEM は自分のパートナー、会社の管理者は自社の属するパートナーの1行だけが見える
+      const [p] = await tx.select({ name: partners.displayName, brand_name: partners.brandName }).from(partners).limit(1);
+      return { visible: rows.map((r) => ({ ...r, industry: r.industry ?? "" })), partnerRow: p };
+    },
+  );
+  const list: TenantProfile[] = visible.map(({ id, name, industry }) => ({ id, name, industry }));
+  // 見えないことは RLS 上ないはずだが、念のため空の名前にする（デモの名前は出さない）
+  const partner = partnerRow ?? { name: "", brand_name: "" };
 
   if (isPartner) {
-    return { user, session: { mode: "oem", tenants: list }, role: m.role, tenantDbId: null, partnerDbId: m.partnerId };
+    return { user, session: { mode: "oem", tenants: list, partner }, role: m.role, tenantDbId: null, partnerDbId: m.partnerId };
   }
   const t = visible.find((v) => v.dbId === m.tenantId);
   if (!t) return { user, session: null, role: null, tenantDbId: null, partnerDbId: null };
   return {
     user,
-    session: { mode: "tenant", tenantId: t.id, tenants: list },
+    session: { mode: "tenant", tenantId: t.id, tenants: list, partner },
     role: m.role,
     tenantDbId: m.tenantId,
     partnerDbId: null,

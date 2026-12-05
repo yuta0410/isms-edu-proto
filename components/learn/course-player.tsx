@@ -21,6 +21,7 @@ import { SlideBody } from "@/components/slide-body";
 import { recordSlideAction, submitQuizAction } from "@/app/learn/actions";
 import type { MyProgress, QuizResult } from "@/lib/dal/learner";
 import { passRateText } from "@/lib/deck-rules";
+import { DEMO_MODE } from "@/lib/demo/mode";
 import type { Course } from "@/lib/types";
 
 /** 「株式会社」などを除いた短い社名（ロゴの代わりのマーク・印影に使う） */
@@ -607,9 +608,12 @@ function CertificateModal({
                   <br />
                   情報セキュリティ教育事務局
                 </p>
-                <p className="mt-1 text-xs text-slate-400">
-                  監修：E&Nコンサルティング
-                </p>
+                {/* 監修の表記はデモの見本だけ（本番の標準教材は「確認済み（監修前）」のため出さない） */}
+                {DEMO_MODE && (
+                  <p className="mt-1 text-xs text-slate-400">
+                    監修：E&Nコンサルティング
+                  </p>
+                )}
               </div>
             </div>
           </div>

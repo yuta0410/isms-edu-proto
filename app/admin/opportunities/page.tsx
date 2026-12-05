@@ -22,6 +22,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { DemoDataBadge, DemoDataNote } from "@/components/demo-data-note";
+import { DEMO_MODE } from "@/lib/demo/mode";
 import { OemOnly } from "@/components/oem-only";
 import {
   OPPORTUNITIES,
@@ -57,8 +58,9 @@ export default function OpportunitiesPage() {
 }
 
 function PipelineView() {
-  // デモ用データ（D2）：段階の移動は画面の中だけで、保存しない
-  const [items, setItems] = useState<Opportunity[]>(OPPORTUNITIES);
+  // デモ用データ（D2）：段階の移動は画面の中だけで、保存しない。
+  // 提案の表は DB にまだないため、デモ環境（NEXT_PUBLIC_DEMO_MODE）以外では0件として扱う
+  const [items, setItems] = useState<Opportunity[]>(DEMO_MODE ? OPPORTUNITIES : []);
   const [emailFor, setEmailFor] = useState<Opportunity | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -92,6 +94,28 @@ function PipelineView() {
   const emailText = emailFor
     ? getWeakness(emailFor.tenant_id).upsell.email
     : "";
+
+  if (!DEMO_MODE) {
+    return (
+      <div className="min-h-screen">
+        <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
+          <div>
+            <h1 className="font-heading text-base font-semibold">
+              提案パイプライン
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              弱点分析・審査スケジュールから生まれた追加コンサル提案の進捗
+            </p>
+          </div>
+        </header>
+        <div className="mx-auto max-w-6xl px-6 py-6">
+          <p className="border-y py-4 text-sm text-muted-foreground">
+            まだ提案はありません。
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen">
