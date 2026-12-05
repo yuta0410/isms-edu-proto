@@ -127,6 +127,13 @@
       "when": 1797314400000,
       "tag": "0017_render_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797400800000,
+      "tag": "0018_render_retry",
+      "breakpoints": true
     }
   ]
 }

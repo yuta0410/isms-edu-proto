@@ -41,13 +41,19 @@ const readBody = (req: IncomingMessage) =>
     req.on("data", (c: string) => (s += c));
     req.on("end", () => resolve(s));
   });
+/** キーの順番によらない比べ方（DB の jsonb はキーを並べ替えるため） */
+const canon = (v: unknown): string =>
+  JSON.stringify(v, (_k, x: unknown) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)))
+      : x);
 const listen = (srv: Server) =>
   new Promise<number>((resolve) => srv.listen(0, "127.0.0.1", () => resolve((srv.address() as AddressInfo).port)));
 
 async function main() {
   const { buildRenderLesson, parseCallback, signBody, verifySignature, lessonChapters, renderConfig, renderCostUsd } =
     await import("@/lib/render/contract");
-  const { handleRenderCallback, startRender } = await import("@/lib/render/service");
+  const { handleRenderCallback, retryAfterSeconds, retryDueRenders, startRender } = await import("@/lib/render/service");
   type RenderStore = import("@/lib/render/service").RenderStore;
   type RenderRequest = import("@/lib/render/contract").RenderRequest;
   type SlideDeck = import("@/lib/types").SlideDeck;
@@ -85,7 +91,11 @@ async function main() {
   expectEq("知らせ：失敗は長さなしでも読める", parseCallback(JSON.stringify({ jobId: jobX, status: "failed", error: "out of memory" }))?.error, "out of memory");
   expectEq("設定：鍵が短い → 使えない", renderConfig({ RENDER_WORKER_URL: "https://w.example", RENDER_WORKER_SECRET: "short", RENDER_CALLBACK_SECRET: CALLBACK_SECRET }), null);
   expectEq("設定：http は手元だけ", renderConfig({ RENDER_WORKER_URL: "http://w.example", RENDER_WORKER_SECRET: WORKER_SECRET, RENDER_CALLBACK_SECRET: CALLBACK_SECRET }), null);
-  expectEq("料金の見込み：既定は1時間 0.32 ドル（30分で 0.16）", renderCostUsd(1800, {}), 0.16);
+  expectEq("料金の見込み：既定は1時間 0.63 ドル（8 vCPU・16GiB。30分で 0.315）", renderCostUsd(1800, {}), 0.315);
+  const win = { retryMinSec: 30, retryMaxSec: 600 };
+  expectEq("Retry-After：120 秒はそのまま・短すぎ／長すぎは範囲に収める・なければ 120 秒",
+    [retryAfterSeconds("120", win), retryAfterSeconds("5", win), retryAfterSeconds("99999", win), retryAfterSeconds(null, win), retryAfterSeconds("abc", win)],
+    [120, 30, 600, 120, 120]);
   expectEq("料金の見込み：単価は設定で変えられる", renderCostUsd(3600, { RENDER_COST_USD_PER_HOUR: "1.5" }), 1.5);
 
   // ============================================================== 2. DB と模擬のサーバー
@@ -193,6 +203,15 @@ async function main() {
             [jobId, cb.status, cb.durationSec, cb.sizeBytes, cb.renderSeconds, cb.chapters ? JSON.stringify(cb.chapters) : null, cb.error, sha256, credit])).rows[0];
           return { applied: r.applied, status: r.status, requesterEmail: r.requester_email, requesterName: r.requester_name, courseTitle: r.course_title, versionNo: r.version_no };
         }),
+      defer: (jobId, secs, max, payload) =>
+        as({}, async () => {
+          const r = (await db.query<{ status: string; attempt: number; retry_at: Date | null }>(
+            "select * from app.render_job_defer($1, $2, $3, $4)", [jobId, secs, max, JSON.stringify(payload)])).rows[0];
+          return { status: r.status, attempt: r.attempt, retryAt: r.retry_at ? new Date(r.retry_at).toISOString() : null };
+        }),
+      claimDue: (limit, lease) =>
+        as({}, async () => (await db.query<{ job_id: string; attempt: number; payload: RenderRequest | null }>(
+          "select * from app.render_jobs_claim_due($1, $2)", [limit, lease])).rows.map((r) => ({ jobId: r.job_id, attempt: r.attempt, payload: r.payload }))),
     };
   }
 
@@ -214,7 +233,7 @@ async function main() {
   const callbackUrl = `http://127.0.0.1:${appPort}/api/render/callback`;
 
   // 模擬の書き出し用サーバー：mode に応じて、受け付けて完了・失敗を知らせる／受け付けない／知らせを保留する
-  type Mode = "succeed" | "fail" | "refuse" | "hold" | "succeed-no-file";
+  type Mode = "succeed" | "fail" | "refuse" | "hold" | "busy";
   let mode: Mode = "succeed";
   const received: RenderRequest[] = [];
   const authSeen: string[] = [];
@@ -246,6 +265,10 @@ async function main() {
       res.writeHead(503).end();
       return;
     }
+    if (mode === "busy") {
+      res.writeHead(429, { "retry-after": "120" }).end();
+      return;
+    }
     res.writeHead(202).end();
     if (mode === "hold") {
       held.push(body);
@@ -260,7 +283,12 @@ async function main() {
     })();
   });
   const workerPort = await listen(worker);
-  const config = { workerUrl: `http://127.0.0.1:${workerPort}`, workerSecret: WORKER_SECRET, callbackSecret: CALLBACK_SECRET, timeoutMinutes: 120 };
+  // 確認のため、依頼し直すまでの秒数は 0 秒（Retry-After を 0 に収める）・上限は3回
+  const config = {
+    workerUrl: `http://127.0.0.1:${workerPort}`, workerSecret: WORKER_SECRET, callbackSecret: CALLBACK_SECRET, timeoutMinutes: 120,
+    retryMaxAttempts: 3, retryMinSec: 0, retryMaxSec: 0,
+  };
+  const retry = () => retryDueRenders({ store: store(null), config, fetch });
   const start = (ctx: Ctx, versionId: string, deckIn?: SlideDeck) =>
     deckOf(versionId).then((d) =>
       startRender({ store: store(ctx), config, bucket: "test-bucket", callbackUrl, fetch },
@@ -347,6 +375,47 @@ async function main() {
     expectEq("完了と知らせてきても R2 に動画がない → 「失敗」として記録", [res.status, noFile.ok ? await statusOf(noFile.jobId) : null], [200, "failed"]);
     mode = "succeed";
 
+    // ------------------------------------------------------------ サーバーが混んでいる（429）
+    console.log("\n■ サーバーが混んでいる（429）：順番待ち → 自動で依頼し直す");
+    mode = "busy";
+    const sentBefore = received.length;
+    const busy1 = await start(A, std.version_id);
+    const busyId = busy1.ok ? busy1.jobId : "";
+    const listA = async () => as(A, async () => (await db.query<{ job_id: string; status: string; attempt: number | null; retry_at: Date | null }>(
+      "select * from app.render_jobs_list($1)", [std.version_id])).rows.find((r) => r.job_id === busyId), false);
+    expectEq("429 → 失敗にせず「待ち」・順番待ち1回目（次の時刻つき）", busy1.ok ? [busy1.status, await statusOf(busyId), (await listA())?.attempt, (await listA())?.retry_at !== null] : busy1.error,
+      ["queued", "queued", 1, true]);
+    expectEq("順番待ちのあいだも、同じ会社の2本目は断る", await start(A, std.version_id).then((r) => (r.ok ? "ok" : r.error)),
+      "書き出し中の動画があります。終わってから依頼してください（同時に書き出せるのは1本まで）");
+    const rA = await retry();
+    expectEq("時刻を過ぎたら依頼し直す。まだ混んでいれば順番待ち2回目", [rA, (await listA())?.attempt, received.length - sentBefore], [{ retried: 1, accepted: 0, deferred: 1, failed: 0 }, 2, 2]);
+    expectEq("依頼し直した本文は最初と同じ（同じ jobId・同じ教材の中身）",
+      received.at(-1)!.jobId === busyId && canon(received.at(-1)!) === canon(received.at(-2)!), true);
+    mode = "succeed";
+    const rB = await retry();
+    await pending;
+    expectEq("空いたら受け付けられ、書き出し中 → 完了", [rB.accepted, await statusOf(busyId)], [1, "succeeded"]);
+    expectEq("順番待ちは書き出しの回数・失敗に数えない（完了の1回だけ）",
+      Number(await one("select count(*)::int v from render_job_events where job_id = $1 and status in ('succeeded', 'failed')", [busyId])), 1);
+    // 上限：3回まで順番待ち → 4回目で失敗
+    mode = "busy";
+    const busy2 = await start(A, std.version_id);
+    const busy2Id = busy2.ok ? busy2.jobId : "";
+    await retry();
+    await retry();
+    const last = await retry();
+    expectEq("順番待ちが上限（3回）を超えたら「失敗」（内容つき）", [last.failed, await statusOf(busy2Id),
+      (await one<string>("select error v from render_job_events where job_id = $1 order by id desc limit 1", [busy2Id])).startsWith("書き出し用のサーバーが混み合っていて、3回")],
+      [1, "failed", true]);
+    // 取り出した依頼は、lease のあいだ二重に取り出さない
+    const busy3 = await start(A, std.version_id);
+    const busy3Id = busy3.ok ? busy3.jobId : "";
+    const claim1 = await store(null).claimDue(5, 120);
+    const claim2 = await store(null).claimDue(5, 120);
+    expectEq("同じ順番待ちを2回取り出さない（1回目 1件・2回目 0件）", [claim1.map((c) => c.jobId === busy3Id), claim2.length], [[true], 0]);
+    await sendCallback({ jobId: busy3Id, status: "failed", error: "テストで閉じる" });
+    mode = "succeed";
+
     // ------------------------------------------------------------ プラン・権限・版
     console.log("\n■ プラン・権限・版");
     await db.query("insert into plans (code, name) values ('no-video', '確認用（動画なし）')");
@@ -387,7 +456,7 @@ async function main() {
     const usage = await as(O, async () => (await db.query<{ tenant_id: string | null; renders: number; failed_renders: number; render_seconds: string }>(
       "select * from app.render_usage_by_tenant(now() - interval '1 day', now() + interval '1 day') order by tenant_id nulls last")).rows, false);
     const uA = usage.find((u) => u.tenant_id === tenantA)!;
-    expectEq("OEM：A社の書き出しの回数・失敗・時間（完了の分だけ）", [uA.renders, uA.failed_renders, Number(uA.render_seconds)], [1, 3, 300]);
+    expectEq("OEM：A社の書き出しの回数・失敗・時間（完了の分だけ。順番待ちは数えない）", [uA.renders, uA.failed_renders, Number(uA.render_seconds)], [2, 5, 600]);
 
     // ------------------------------------------------------------ 追記のみ・直接の書き込み
     console.log("\n■ 追記のみ");

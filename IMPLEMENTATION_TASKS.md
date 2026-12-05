@@ -317,7 +317,9 @@ Phase V（動画教材）    : V01〜V05 は今すぐ並行可 → V06〜V10 は
 - [x] API 使用量の画面に、動画の書き出しの回数・失敗・書き出し時間と Google Cloud の料金の見込み（単価は `RENDER_COST_USD_PER_HOUR`）
 - [x] 自動テスト（`npm run test:render`。模擬のサーバーで依頼・完了・失敗・プランでの拒否・他社から見えないこと）
 - [x] Preview の保護を通す決まり（知らせに `x-vercel-protection-bypass`。`docs/render-contract.md`）と、合言葉を作る手順（`docs/operations.md` §10。合言葉はまだ作っていない）
-- [ ] 書き出し用のサーバー（動画の担当）とつないで、開発用の環境で1本書き出す（サーバーの URL・鍵・Preview の合言葉の登録が必要）
+- [x] 書き出し用のサーバーと Preview をつなぐ（Preview の合言葉を作成し Secret Manager へ、RENDER_WORKER_URL・2つの鍵を Vercel の Preview に。Production には登録していない）
+- [x] サーバーの 429（同時に書き出せる上限）を「順番待ち」にし、自動で依頼し直す（Retry-After・2分ごとの定期実行と画面の読み直し・上限10回で失敗）。料金の見込みの単価を 0.63 ドル/時（8 vCPU・16GiB）に（0018）
+- [ ] 開発用の環境で1本書き出す（通しの確認）
 - [ ] 本番 DB への 0017 の適用（0015・0016 と一緒に、指示を受けてから）
 
 ---

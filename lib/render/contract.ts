@@ -193,6 +193,11 @@ export interface RenderConfig {
   callbackSecret: string;
   /** これより長く「待ち」「書き出し中」のままの依頼は、次の依頼のときに時間切れの失敗にする（分） */
   timeoutMinutes: number;
+  /** サーバーが混んでいる（429）ときに依頼し直す回数の上限（RENDER_RETRY_MAX。既定10） */
+  retryMaxAttempts: number;
+  /** 依頼し直すまでの秒数の範囲（Retry-After をこの範囲に収める。既定 30〜600 秒） */
+  retryMinSec: number;
+  retryMaxSec: number;
 }
 
 export function renderConfig(env: Env = process.env): RenderConfig | null {
@@ -207,17 +212,27 @@ export function renderConfig(env: Env = process.env): RenderConfig | null {
     return null;
   }
   const t = Number(env.RENDER_TIMEOUT_MINUTES);
-  return { workerUrl, workerSecret, callbackSecret, timeoutMinutes: Number.isFinite(t) && t >= 5 && t <= 1440 ? Math.floor(t) : 120 };
+  const m = Number(env.RENDER_RETRY_MAX);
+  return {
+    workerUrl,
+    workerSecret,
+    callbackSecret,
+    timeoutMinutes: Number.isFinite(t) && t >= 5 && t <= 1440 ? Math.floor(t) : 120,
+    retryMaxAttempts: Number.isInteger(m) && m >= 1 && m <= 100 ? m : 10,
+    retryMinSec: 30,
+    retryMaxSec: 600,
+  };
 }
 
 /**
  * 書き出しの料金の見込み（Google Cloud）。単価は環境変数 RENDER_COST_USD_PER_HOUR（書き出し1時間あたりのドル）。
- * 既定 0.32 ドル：Cloud Run で 4 vCPU・8 GiB を1時間使ったときの目安（vCPU 0.000018 ドル/秒・メモリ 0.000002 ドル/GiB 秒）。
+ * 既定 0.63 ドル：Cloud Run Jobs で 8 vCPU・16 GiB を1時間使ったときの目安（vCPU 0.000018 ドル/秒・メモリ 0.000002 ドル/GiB 秒。
+ * 8 × 0.000018 ＋ 16 × 0.000002 ＝ 0.000176 ドル/秒。書き出し用のサーバーの今の構成。video/worker/README.md）。
  * 実際の構成・地域・無料枠で変わるので、決まったら設定で直す
  */
 export function renderCostUsdPerHour(env: Env = process.env): number {
   const n = Number(env.RENDER_COST_USD_PER_HOUR);
-  return Number.isFinite(n) && n >= 0 && n <= 1000 ? n : 0.32;
+  return Number.isFinite(n) && n >= 0 && n <= 1000 && env.RENDER_COST_USD_PER_HOUR?.trim() ? n : 0.63;
 }
 
 export function renderCostUsd(renderSeconds: number, env: Env = process.env): number {

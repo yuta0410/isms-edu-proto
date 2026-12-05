@@ -15,6 +15,8 @@ const STATUS: Record<RenderStatus, { label: string; variant: "info" | "warning" 
   failed: { label: "失敗", variant: "destructive" },
 };
 
+const MAX_RETRY_NOTE = "10回続けて混み合っているときは失敗になります";
+
 const when = (iso: string) =>
   new Date(iso).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -91,7 +93,7 @@ export function RenderPanel({
           {latest && (
             <>
               <Badge variant={STATUS[latest.status].variant} className="ml-2">
-                {STATUS[latest.status].label}
+                {latest.attempt !== null ? "順番待ち" : STATUS[latest.status].label}
               </Badge>
               <span className="ml-2 text-xs text-muted-foreground">
                 {`依頼 ${when(latest.createdAt)}${latest.finishedAt ? `・終了 ${when(latest.finishedAt)}` : ""}${latest.renderSeconds != null ? `・書き出し ${Math.round(latest.renderSeconds)} 秒` : ""}`}
@@ -115,6 +117,13 @@ export function RenderPanel({
               ? "書き出しには数分〜十数分かかります。終わると依頼した人にメールでお知らせします（この画面を閉じても続きます）。"
               : "スライドと同じ版（文章・ナレーションの台本）から動画を作ります。AI での生成は行いません。同時に書き出せるのは1社1本までです。"}
       </p>
+      {latest?.attempt != null && (
+        <p className="text-xs text-warning">
+          {`書き出し用のサーバーが混み合っているため、順番を待っています（${latest.attempt}回目。${
+            latest.retryAt ? `${new Date(latest.retryAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} ごろ` : "まもなく"
+          }自動で依頼し直します。${MAX_RETRY_NOTE}）`}
+        </p>
+      )}
       {latest?.status === "failed" && latest.error && <p className="text-xs text-destructive">{`失敗の内容：${latest.error}`}</p>}
       {error && (
         <p role="alert" className="text-xs text-destructive">

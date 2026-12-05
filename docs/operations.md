@@ -119,6 +119,8 @@
 
 ## 10. Preview の保護を通す合言葉（動画の書き出し用）
 
+> 2026-12-06 作成済み（Vercel のプロジェクトに1件、Secret Manager（isms-edu-render）の `vercel-protection-bypass` に保存し、render-job・render-api から読める）。値はどこにも表示・保存していない。下は作り直すときの手順。
+
 Vercel の Preview には保護（Vercel のログインが必要）がかかっている。書き出し用のサーバー（`video/worker/`）から Preview の `/api/render/callback` へ完了の知らせを送るには、Vercel の **Protection Bypass for Automation** の合言葉が要る（受け渡しの決まりは [render-contract.md](render-contract.md)）。2026-12-06 時点では**まだ作っていない**。書き出し用のサーバーとの通しの確認を始めるときに作る。
 
 **守ること**：合言葉は画面にもログにも出さない（スクリーンショット・チャット・コミット・STATUS.md に貼らない）。合言葉があれば、Preview のどの配備も保護なしで開けるため、パスワードと同じに扱う。

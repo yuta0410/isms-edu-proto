@@ -6,7 +6,7 @@ import { linkGeneration } from "@/lib/dal/ai-generations";
 import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
 import { approveVersion, discardDraft, getVersion, saveDraft, type VersionInfo } from "@/lib/dal/courses";
-import { listRenderJobs, renderAvailable, requestRender, type RenderJobRow } from "@/lib/dal/render-jobs";
+import { listRenderJobs, renderAvailable, requestRender, retryDueRenderJobs, type RenderJobRow } from "@/lib/dal/render-jobs";
 import { listVersionVideos, type VideoInfo } from "@/lib/dal/videos";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
 import { toSources } from "@/lib/sources";
@@ -151,5 +151,8 @@ export async function requestRenderAction(versionId: string): Promise<{ ok: bool
 /** 版の書き出しの依頼の状態（新しい順）と、書き出しを使える設定か */
 export async function listRenderJobsAction(versionId: string): Promise<{ available: boolean; jobs: RenderJobRow[] }> {
   if (!UUID.test(String(versionId))) return { available: false, jobs: [] };
-  return { available: renderAvailable(), jobs: await listRenderJobs(await requireDalContext(), versionId) };
+  const ctx = await requireDalContext();
+  // 順番待ちで、依頼し直す時刻を過ぎたものがあれば、ここでも依頼し直す（定期実行を待たずに進める）
+  await retryDueRenderJobs();
+  return { available: renderAvailable(), jobs: await listRenderJobs(ctx, versionId) };
 }

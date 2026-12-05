@@ -6,6 +6,7 @@
 - 形の版：`contract_version = 1`（形を変えたら上げる）
 - 型の定義（本線）：`lib/render/contract.ts`。流れ：`lib/render/service.ts`。DB：`db/migrations/0017_render_jobs.sql`
 - 2026-12-06 作成
+- 変更の記録：2026-12-06 サーバーの 429 は「失敗」でなく順番待ちとして扱い、自動で依頼し直す（§1・§4。サーバー側の変更は不要）
 - 変更の記録：2026-12-06 完了の知らせに `x-vercel-protection-bypass` ヘッダーを追加（設定 `VERCEL_PROTECTION_BYPASS` があるときだけ。§2・§3）。**動画の担当は対応をお願いします**（形の版は 1 のまま。ヘッダーを足すだけで本文は変わらない）
 
 ## 全体の流れ
@@ -52,6 +53,8 @@ Content-Type: application/json
 
 サーバーの応答：受け付けたら **202**（本文なしでよい）。鍵が違えば 401。アプリは 15 秒待って応答がなければ「失敗」にする。
 
+**429（同時に書き出せる上限）**：アプリは「失敗」にせず「待ち」のまま**順番待ち**にし、`Retry-After`（秒。30〜600 に収める。なければ120）のあとで**同じ本文（同じ jobId）**をもう一度送る。依頼し直すのは、2分ごとの定期実行（`/api/cron/render-retry`）と、管理画面の動画の画面の読み直し。順番待ちが `RENDER_RETRY_MAX`（既定10回）を超えたら「失敗」にする。管理画面には「順番待ち（n回目・hh:mm ごろ自動で依頼し直します）」と出す。202・429 以外（400・413・503 など）は「失敗」。
+
 ## 2. サーバー → アプリ：完了・失敗の知らせ
 
 ```
@@ -85,7 +88,8 @@ X-Render-Signature: sha256=<本文の HMAC-SHA256（鍵 RENDER_CALLBACK_SECRET�
 | `RENDER_CALLBACK_SECRET` | アプリ・サーバー | 知らせの署名の鍵（16文字以上の乱数。上とは別の値） |
 | `RENDER_CALLBACK_URL` | アプリ（任意） | 知らせの宛先を変えるとき（Preview の保護を通すときなど）。既定は `{アプリの URL}/api/render/callback` |
 | `RENDER_TIMEOUT_MINUTES` | アプリ（任意） | 時間切れまでの分（5〜1440。既定120） |
-| `RENDER_COST_USD_PER_HOUR` | アプリ（任意） | 書き出し1時間あたりの料金の見込み（ドル。既定 0.32＝Cloud Run 4 vCPU・8 GiB の目安）。API 使用量の画面に使う |
+| `RENDER_COST_USD_PER_HOUR` | アプリ（任意） | 書き出し1時間あたりの料金の見込み（ドル。既定 0.63＝Cloud Run Jobs 8 vCPU・16 GiB の目安）。API 使用量の画面に使う |
+| `RENDER_RETRY_MAX` | アプリ（任意） | 429 のときに依頼し直す回数の上限（1〜100。既定10） |
 | `VERCEL_PROTECTION_BYPASS` | サーバー（Preview とつなぐときだけ） | Vercel の Protection Bypass for Automation の合言葉。知らせのヘッダー `x-vercel-protection-bypass` に付ける。作り方は [operations.md の「10. Preview の保護を通す合言葉」](operations.md#10-preview-の保護を通す合言葉動画の書き出し用) |
 | R2 の書き込みの鍵 | サーバー | `output.key` に置くため。アプリの R2 の鍵とは別の、書き込みだけの鍵にするのがよい |
 
@@ -95,5 +99,6 @@ X-Render-Signature: sha256=<本文の HMAC-SHA256（鍵 RENDER_CALLBACK_SECRET�
 
 - 依頼：`render_jobs`（1回の依頼につき1行。変えない）
 - 状態：`render_job_events` に追記（待ち `queued` → 書き出し中 `rendering` → 完了 `succeeded`／失敗 `failed`）。今の状態は最後の行
+- 順番待ち：`queued` のまま `attempt`（何回目）・`retry_at`（次に依頼し直す時刻）・`payload`（送る本文。最初の1回だけ）を持つ記録を足す（0018）
 - 完了したら `course_videos` に登録（同じ版・同じ会社の動画は新しい動画に差し替え。古い MP4 は R2 に残す）
 - 新しい版が承認されると、古い版の動画には管理画面で「内容が古い」を出す（受講中の配信は古い版のまま動画も古い版）

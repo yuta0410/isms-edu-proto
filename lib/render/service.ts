@@ -41,6 +41,10 @@ export interface RenderStore {
   mark(jobId: string, status: "rendering" | "failed", error: string | null): Promise<boolean>;
   target(jobId: string): Promise<{ outputKey: string; status: string } | null>;
   finish(jobId: string, cb: RenderCallback, sha256: string | null, voiceCredit: string | null): Promise<FinishResult>;
+  /** サーバーが混んでいた（429）：順番待ちにする（上限を超えたら失敗）。payload は送る本文（最初だけ保存） */
+  defer(jobId: string, retrySeconds: number, maxAttempts: number, payload: RenderRequest): Promise<{ status: string; attempt: number; retryAt: string | null }>;
+  /** 依頼し直す時刻を過ぎた順番待ちを取り出す（取り出したものはしばらく二重に取り出されない） */
+  claimDue(limit: number, leaseSeconds: number): Promise<{ jobId: string; attempt: number; payload: RenderRequest | null }[]>;
 }
 
 export interface StartDeps {
@@ -52,7 +56,51 @@ export interface StartDeps {
   fetch: typeof fetch;
 }
 
-export type StartResult = { ok: true; jobId: string; status: "rendering" | "failed"; error?: string } | { ok: false; error: string };
+export type StartResult =
+  | { ok: true; jobId: string; status: "rendering" | "queued" | "failed"; error?: string; retryAt?: string | null }
+  | { ok: false; error: string };
+
+/** Retry-After（秒）を読む。なければ既定、範囲外は設定の最小〜最大に収める */
+export function retryAfterSeconds(header: string | null, config: Pick<RenderConfig, "retryMinSec" | "retryMaxSec">, fallback = 120): number {
+  const n = header && /^\d+$/.test(header.trim()) ? Number(header.trim()) : fallback;
+  return Math.min(Math.max(n, config.retryMinSec), config.retryMaxSec);
+}
+
+type DispatchResult = { kind: "accepted" } | { kind: "busy"; retrySeconds: number } | { kind: "failed"; error: string };
+
+/** サーバーに本文を送る（202＝受け付けた、429＝混んでいる、それ以外・つながらない＝失敗） */
+async function dispatch(deps: Pick<StartDeps, "config" | "fetch">, body: RenderRequest): Promise<DispatchResult> {
+  try {
+    const res = await deps.fetch(`${deps.config.workerUrl}/render`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${deps.config.workerSecret}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.status === 429) return { kind: "busy", retrySeconds: retryAfterSeconds(res.headers.get("retry-after"), deps.config) };
+    if (res.ok) return { kind: "accepted" };
+    return { kind: "failed", error: `書き出し用のサーバーが依頼を受け付けませんでした（HTTP ${res.status}）` };
+  } catch (e) {
+    return { kind: "failed", error: `書き出し用のサーバーにつながりませんでした（${e instanceof Error ? e.name : "unknown"}）` };
+  }
+}
+
+/** 送った結果を記録する（受け付けた → 書き出し中、混んでいる → 順番待ち、それ以外 → 失敗） */
+async function record(deps: Pick<StartDeps, "store" | "config">, jobId: string, body: RenderRequest, r: DispatchResult): Promise<StartResult> {
+  if (r.kind === "accepted") {
+    // 送ったあとすぐに完了の知らせが届いていれば、mark は何もしない（完了・失敗がそのまま残る）
+    await deps.store.mark(jobId, "rendering", null);
+    return { ok: true, jobId, status: "rendering" };
+  }
+  if (r.kind === "busy") {
+    const d = await deps.store.defer(jobId, r.retrySeconds, deps.config.retryMaxAttempts, body);
+    return d.status === "failed"
+      ? { ok: true, jobId, status: "failed", error: "書き出し用のサーバーが混み合っていて、受け付けられませんでした" }
+      : { ok: true, jobId, status: "queued", retryAt: d.retryAt };
+  }
+  await deps.store.mark(jobId, "failed", r.error);
+  return { ok: true, jobId, status: "failed", error: r.error };
+}
 
 /** DB のエラーの文（日本語で書いたもの）をそのまま画面に出す。それ以外は決まった文 */
 function dbMessage(e: unknown): string {
@@ -65,6 +113,7 @@ function dbMessage(e: unknown): string {
 
 /**
  * 書き出しを依頼する：DB に依頼を作り、サーバーに送る。サーバーが受け付けたら「書き出し中」、断られたら「失敗」にする。
+ * サーバーが混んでいる（429）ときは「待ち」のまま順番待ちにし、retryDueRenders があとで依頼し直す。
  * version は承認済みの今の版（中身は DB の版そのもの。AI は使わない）
  */
 export async function startRender(
@@ -88,22 +137,32 @@ export async function startRender(
     output: { bucket: deps.bucket, key: job.outputKey },
     callbackUrl: deps.callbackUrl,
   };
-  let error: string | null = null;
-  try {
-    const res = await deps.fetch(`${deps.config.workerUrl}/render`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${deps.config.workerSecret}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (res.status !== 202 && !res.ok) error = `書き出し用のサーバーが依頼を受け付けませんでした（HTTP ${res.status}）`;
-  } catch (e) {
-    error = `書き出し用のサーバーにつながりませんでした（${e instanceof Error ? e.name : "unknown"}）`;
+  return record(deps, job.jobId, body, await dispatch(deps, body));
+}
+
+/**
+ * 順番待ちの依頼を、時刻を過ぎたものから依頼し直す（定期実行 /api/cron/render-retry と、管理画面の読み直しから呼ぶ）。
+ * 1回に最大 limit 件。取り出した依頼は lease のあいだ二重に送らない
+ */
+export async function retryDueRenders(
+  deps: Pick<StartDeps, "store" | "config" | "fetch">,
+  limit = 3,
+): Promise<{ retried: number; accepted: number; deferred: number; failed: number }> {
+  const out = { retried: 0, accepted: 0, deferred: 0, failed: 0 };
+  const due = await deps.store.claimDue(limit, 120);
+  for (const j of due) {
+    out.retried++;
+    if (!j.payload) {
+      await deps.store.mark(j.jobId, "failed", "依頼し直す内容が見つかりませんでした");
+      out.failed++;
+      continue;
+    }
+    const r = await record(deps, j.jobId, j.payload, await dispatch(deps, j.payload));
+    if (r.ok && r.status === "rendering") out.accepted++;
+    else if (r.ok && r.status === "queued") out.deferred++;
+    else out.failed++;
   }
-  await deps.store.mark(job.jobId, error ? "failed" : "rendering", error);
-  // 送ったあとすぐに完了の知らせが届いていれば、mark は何もしない（完了・失敗がそのまま残る）
-  if (error) return { ok: true, jobId: job.jobId, status: "failed", error };
-  return { ok: true, jobId: job.jobId, status: "rendering" };
+  return out;
 }
 
 export interface CallbackDeps {

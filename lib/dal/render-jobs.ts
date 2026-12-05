@@ -13,8 +13,8 @@ import { appBaseUrl } from "@/lib/app-url";
 import { withDbContext } from "@/lib/db";
 import { deckSha256 } from "@/lib/deck-hash";
 import { sendMail } from "@/lib/email/send";
-import { RENDER_VOICE, renderConfig, type RenderCallback } from "@/lib/render/contract";
-import { handleRenderCallback, startRender, type CallbackResponse, type RenderStore, type StartResult } from "@/lib/render/service";
+import { RENDER_VOICE, renderConfig, type RenderCallback, type RenderRequest } from "@/lib/render/contract";
+import { handleRenderCallback, retryDueRenders, startRender, type CallbackResponse, type RenderStore, type StartResult } from "@/lib/render/service";
 import { getObject, headObject, r2Config } from "@/lib/storage/r2";
 
 import type { DalContext } from "./context";
@@ -31,6 +31,10 @@ export interface RenderJobRow {
   finishedAt: string | null;
   durationSec: number | null;
   renderSeconds: number | null;
+  /** 順番待ち（サーバーが混んでいた）の回数。順番待ちでなければ null */
+  attempt: number | null;
+  /** 次に依頼し直す時刻（順番待ちのとき） */
+  retryAt: string | null;
   /** 自分が依頼したか */
   mine: boolean;
 }
@@ -75,7 +79,40 @@ function store(ctx: DalContext | null): RenderStore {
         courseTitle: r.course_title, versionNo: r.version_no,
       };
     },
+    async defer(jobId, retrySeconds, maxAttempts, payload) {
+      const { rows } = await withDbContext({}, (tx) =>
+        tx.execute<{ status: string; attempt: number; retry_at: Date | null }>(
+          sql`select * from app.render_job_defer(${jobId}::uuid, ${retrySeconds}, ${maxAttempts}, ${JSON.stringify(payload)}::jsonb)`,
+        ),
+      );
+      const r = rows[0];
+      return { status: r.status, attempt: r.attempt, retryAt: r.retry_at ? new Date(r.retry_at).toISOString() : null };
+    },
+    async claimDue(limit, leaseSeconds) {
+      const { rows } = await withDbContext({}, (tx) =>
+        tx.execute<{ job_id: string; attempt: number; payload: RenderRequest | null }>(
+          sql`select * from app.render_jobs_claim_due(${limit}, ${leaseSeconds})`,
+        ),
+      );
+      return rows.map((r) => ({ jobId: r.job_id, attempt: r.attempt, payload: r.payload }));
+    },
   };
+}
+
+/**
+ * 順番待ちの依頼を、時刻を過ぎたものから依頼し直す（定期実行と管理画面の読み直しから）。
+ * 失敗しても呼び出し元の画面は止めない（ログには種類だけ）
+ */
+export async function retryDueRenderJobs(limit = 3): Promise<{ retried: number; accepted: number; deferred: number; failed: number }> {
+  const config = renderConfig();
+  const none = { retried: 0, accepted: 0, deferred: 0, failed: 0 };
+  if (!config) return none;
+  try {
+    return await retryDueRenders({ store: store(null), config, fetch }, limit);
+  } catch (e) {
+    console.error("[render] 順番待ちの依頼し直しに失敗", e instanceof Error ? e.name : "unknown");
+    return none;
+  }
 }
 
 /** 完了の知らせを受ける URL。RENDER_CALLBACK_URL があればそれ（Preview の保護を越えるときなど） */
@@ -132,7 +169,7 @@ export async function listRenderJobs(ctx: DalContext, versionId: string | null):
     tx.execute<{
       job_id: string; course_version_id: string; requested_by: string | null; created_at: Date; status: RenderStatus;
       error: string | null; duration_sec: string | null; render_seconds: string | null; finished_at: Date | null;
-      tenant_id: string | null;
+      tenant_id: string | null; attempt: number | null; retry_at: Date | null;
     }>(sql`select * from app.render_jobs_list(${versionId}::uuid)`),
   );
   return rows
@@ -147,6 +184,8 @@ export async function listRenderJobs(ctx: DalContext, versionId: string | null):
       finishedAt: r.finished_at ? new Date(r.finished_at).toISOString() : null,
       durationSec: r.duration_sec === null ? null : Number(r.duration_sec),
       renderSeconds: r.render_seconds === null ? null : Number(r.render_seconds),
+      attempt: r.status === "queued" && r.attempt !== null ? Number(r.attempt) : null,
+      retryAt: r.status === "queued" && r.retry_at ? new Date(r.retry_at).toISOString() : null,
       mine: r.requested_by === ctx.db.userId,
     }));
 }

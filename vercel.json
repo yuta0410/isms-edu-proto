@@ -13,6 +13,11 @@
       "timezone": "Asia/Tokyo",
       "path": "/api/cron/backup",
       "requestMethod": "POST"
+    },
+    "render-retry": {
+      "schedule": "*/2 * * * *",
+      "path": "/api/cron/render-retry",
+      "requestMethod": "POST"
     }
   }
 }

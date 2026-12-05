@@ -591,4 +591,8 @@ export const renderJobEvents = pgTable("render_job_events", {
   renderSeconds: numeric("render_seconds", { precision: 10, scale: 1 }),
   chapters: jsonb("chapters"),
   courseVideoId: uuid("course_video_id"),
+  /** 順番待ち（サーバーが 429）の回数・次に依頼し直す時刻・送る本文（0018） */
+  attempt: smallint("attempt"),
+  retryAt: tstz("retry_at"),
+  payload: jsonb("payload"),
 });
