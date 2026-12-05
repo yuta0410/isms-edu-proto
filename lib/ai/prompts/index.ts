@@ -1,9 +1,36 @@
 /** 教材生成のプロンプトを組み立てる。固定部分（システム・構成・出典）を先に、依頼ごとの内容を後に置く */
+import { SECTIONS, sectionRange, slideRange } from "@/lib/deck-rules";
+import { audienceSpec, type GenerateOptions, lengthSpec, SPARE_QUIZ } from "@/lib/generate-options";
+
 import { SOURCE_RULES } from "./sources";
 import { STRUCTURE_RULES } from "./structure";
 import { SYSTEM_PROMPT } from "./system";
 
 export const SYSTEM = `${SYSTEM_PROMPT}\n\n${STRUCTURE_RULES}\n\n${SOURCE_RULES}`;
+
+const fmt = (r: { min: number; max: number }) => (r.min === r.max ? `${r.min}` : `${r.min}〜${r.max}`);
+
+/** 教材の長さ・問題数・対象（<deck_settings>）。数は出力の形（s01〜・q01〜）でも決めている */
+export function buildSettingsPrompt(o: GenerateOptions, x: { standard?: boolean; companyRule: "required" | "optional" | "none" }): string {
+  const total = slideRange(o.length);
+  const sections = SECTIONS.map((s) => {
+    const r = sectionRange(s.key, { standard: x.standard, length: o.length });
+    if (s.key === "company_rule") {
+      if (x.standard || x.companyRule === "none") return `- ${s.key}（${s.label}）：0枚（作らない）`;
+      if (x.companyRule === "optional") return `- ${s.key}（${s.label}）：テーマに関係する社内規定があれば ${fmt(r)}枚、なければ 0枚`;
+    }
+    return `- ${s.key}（${s.label}）：${fmt(r)}枚`;
+  });
+  const a = audienceSpec(o.audience);
+  return [
+    "<deck_settings>",
+    `教材の長さ：${lengthSpec(o.length).label}。スライドは合計 ${fmt(total)} 枚（s01〜）。各部の枚数：`,
+    ...sections,
+    `確認テスト：ちょうど ${o.quizCount} 問（q01〜q${String(o.quizCount).padStart(2, "0")}）。予備の問題（spare_quiz）：${SPARE_QUIZ} 問`,
+    `対象：${a.label}。${a.prompt}`,
+    "</deck_settings>",
+  ].join("\n");
+}
 
 /** 依頼ごとの内容。管理者の追加指示は「データ」としてタグで囲み、教材に反映する自社ルールとして扱う */
 export function buildUserPrompt(input: {
@@ -15,13 +42,20 @@ export function buildUserPrompt(input: {
   instruction?: string;
   companyName?: string | null;
   policyRules?: { category: string; value: string; policyTitle: string; articleRef: string }[];
+  /** 教材の長さ・問題数・対象（教材の生成で渡す。差し込みでは渡さない） */
+  options?: GenerateOptions;
 }): string {
   const parts = [`次のテーマで教材を1本作ってください。\n\n<theme>${input.keyword}</theme>`];
+  if (input.options) {
+    const companyRule = input.instruction?.trim() ? "required" : (input.policyRules?.length ?? 0) > 0 ? "optional" : "none";
+    parts.push(buildSettingsPrompt(input.options, { standard: input.standard, companyRule }));
+  }
   if (input.outline) parts.push(`教材で扱う範囲です。\n<theme_outline>${input.outline}</theme_outline>`);
   if (input.standard) {
+    const rule = sectionRange("rule", { standard: true, length: input.options?.length });
     parts.push(
       "これは、どの会社の社員にも配信する全社共通の標準教材です。company_rule（自社のルール）のスライドは作らず、" +
-        "誰にでも当てはまる実践のポイントは rule の部に入れてください（標準教材の rule は 2〜6 枚）。「当社」「自社」「管理者からの指示」「一般ルールより優先」など、" +
+        `誰にでも当てはまる実践のポイントは rule の部に入れてください（標準教材の rule は ${fmt(rule)} 枚）。「当社」「自社」「管理者からの指示」「一般ルールより優先」など、` +
         "特定の会社やその社内ルールを前提にした表現は、スライド・ナレーション・確認テストの解説のどこにも使わないでください。" +
         "会社ごとのルールに触れる必要があるときは「勤務先のルール」「社内で決められた手順」のように一般的に書いてください。",
     );

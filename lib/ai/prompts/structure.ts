@@ -1,12 +1,13 @@
 /** 構成テンプレート：スライドの流れと分量、クイズの作り方（T10。値は lib/deck-rules.ts と共通） */
-import { QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, TEXT_LIMITS } from "@/lib/deck-rules";
+import { QUIZ_CATEGORIES, SECTIONS, TEXT_LIMITS } from "@/lib/deck-rules";
 
 const L = TEXT_LIMITS;
-const range = (min: number, max: number) => (min === max ? `${min}枚` : `${min}〜${max}枚`);
 
+/** 固定の指示（キャッシュする）。枚数・問題数・対象は依頼ごとに <deck_settings> で渡す（lib/ai/prompts/index.ts） */
 export const STRUCTURE_RULES = `# 構成（必ずこの順番。各スライドの section に役割を入れる）
-スライドは合計 ${L.slides.min}〜${L.slides.max} 枚（10枚前後が目安）。
-${SECTIONS.map((s, i) => `${i + 1}. ${s.key}（${s.label}）：${range(s.min, s.max)}`).join("\n")}
+スライドの合計枚数と各部の枚数は、依頼の <deck_settings> に書いた数を必ず守る。
+スライドは slides の s01 から順に、次の順番で並べる。
+${SECTIONS.map((s, i) => `${i + 1}. ${s.key}（${s.label}）`).join("\n")}
 
 各部の中身：
 - intro：このテーマが、なぜ受講者の毎日の業務に関係するか
@@ -29,7 +30,8 @@ ${SECTIONS.map((s, i) => `${i + 1}. ${s.key}（${s.label}）：${range(s.min, s.
 - estimated_minutes：スライドとクイズを合わせた受講時間の目安（分）
 
 # 確認テスト（quiz）
-- ${QUIZ_LIMITS.questions.min}〜${QUIZ_LIMITS.questions.max} 問（6〜8問が目安）。スライドで扱った内容から出題する
+- 問題数は <deck_settings> の数ちょうど。quiz の q01 から順に入れる。スライドで扱った内容から出題する
+- spare_quiz（予備の問題）：<deck_settings> の数だけ、quiz と同じ作り方で、quiz と重複しない問題を入れる
 - 知識の暗記ではなく「この場面でどうする？」という具体的な場面設定の問題を中心にする
 - 選択肢は4つ。誤答も「ありがちだが誤り」なもの（現場でやってしまいがちな行動）にし、明らかに不自然な選択肢は避ける
 - 正解の位置（answer_index）は問題ごとにばらつかせる

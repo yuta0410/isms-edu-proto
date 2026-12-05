@@ -2,6 +2,7 @@
  * 教材の構成と文字量のルール（T10）。AI のプロンプト・生成結果の確認（lib/ai/schema.ts）・
  * 生成画面の編集欄が同じ値を使う（ブラウザからも読むので server-only にしない）。
  */
+import { type DeckLength, lengthSpec } from "@/lib/generate-options";
 import type { QuizCategory, Slide, SlideSection } from "@/lib/types";
 
 /** 構成の順番と、各部の枚数 */
@@ -58,12 +59,23 @@ export type CompanyRuleMode = "required" | "optional" | "none";
  */
 export const STANDARD_RULE_MAX = 6;
 
-/** 構成（部の順番と枚数）の問題。standard なら一般ルールの部を STANDARD_RULE_MAX 枚まで許す */
-export function structureProblems(sections: SlideSection[], mode: CompanyRuleMode, o: { standard?: boolean } = {}): string[] {
+/** 各部の枚数の範囲。length（教材の長さ）を指定したときはその長さの範囲、ないときは従来の範囲（SECTIONS） */
+export function sectionRange(key: SlideSection, o: { standard?: boolean; length?: DeckLength } = {}): { min: number; max: number } {
+  const base = o.length ? lengthSpec(o.length).sections[key] : SECTIONS.find((s) => s.key === key)!;
+  // 標準教材は「自社のルール」の部の代わりに、実践のポイントを一般ルールの部に足せる
+  const max = key === "rule" && o.standard ? (o.length ? base.max + 2 : STANDARD_RULE_MAX) : base.max;
+  return { min: base.min, max };
+}
+
+/** 合計の枚数の範囲（length があればその長さ、なければ従来の 8〜12 枚） */
+export const slideRange = (length?: DeckLength) => (length ? lengthSpec(length).slides : TEXT_LIMITS.slides);
+
+/** 構成（部の順番と枚数）の問題。standard なら一般ルールの部を多めに許す。length は教材の長さ（生成の設定） */
+export function structureProblems(sections: SlideSection[], mode: CompanyRuleMode, o: { standard?: boolean; length?: DeckLength } = {}): string[] {
   const p: string[] = [];
-  const L = TEXT_LIMITS;
-  if (sections.length < L.slides.min || sections.length > L.slides.max) {
-    p.push(`スライドは ${L.slides.min}〜${L.slides.max} 枚にしてください（今は ${sections.length} 枚）`);
+  const total = slideRange(o.length);
+  if (sections.length < total.min || sections.length > total.max) {
+    p.push(`スライドは ${total.min}〜${total.max} 枚にしてください（今は ${sections.length} 枚）`);
   }
   const order = SECTIONS.map((s) => s.key);
   for (let i = 1; i < sections.length; i++) {
@@ -79,8 +91,8 @@ export function structureProblems(sections: SlideSection[], mode: CompanyRuleMod
       continue;
     }
     if (s.key === "company_rule" && mode === "optional" && n === 0) continue;
-    const max = s.key === "rule" && o.standard ? STANDARD_RULE_MAX : s.max;
-    if (n < s.min || n > max) p.push(`「${s.label}」は ${s.min === max ? s.min : `${s.min}〜${max}`} 枚にしてください（今は ${n} 枚）`);
+    const { min, max } = sectionRange(s.key, o);
+    if (n < min || n > max) p.push(`「${s.label}」は ${min === max ? min : `${min}〜${max}`} 枚にしてください（今は ${n} 枚）`);
   }
   return p;
 }

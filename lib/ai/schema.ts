@@ -3,7 +3,8 @@
  * API の構造化出力でスキーマに沿った JSON を受け取り、件数などスキーマで表せない条件はここで確かめる。
  * 合わなければ理由を添えて再試行する（lib/ai/generate.ts）。
  */
-import { charCount, type CompanyRuleMode, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, slideTextProblems, standardDeckProblems, structureProblems } from "@/lib/deck-rules";
+import { charCount, type CompanyRuleMode, QUIZ_CATEGORIES, QUIZ_LIMITS, SECTIONS, sectionRange, slideRange, slideTextProblems, standardDeckProblems, structureProblems, TEXT_LIMITS } from "@/lib/deck-rules";
+import { type DeckLength, lengthSpec, SPARE_QUIZ } from "@/lib/generate-options";
 import { INSTRUCTION_SOURCE, PUBLIC_SOURCE_KEYS, publicSource } from "@/lib/sources";
 import type { QuizCategory, SlideDeck, SlideLayout, SlideSection, SlideSource } from "@/lib/types";
 
@@ -63,6 +64,164 @@ export const DECK_JSON_SCHEMA = {
   },
 } as const;
 
+/**
+ * 長さと問題数を指定した教材の形（構造化出力）。配列の個数の制約（minItems など）は構造化出力で使えないため、
+ * スライドは s01・s02 …、問題は q01・q02 … という名前の項目にして、個数を出力の形で決める。
+ * - スライド：最小の枚数までは必須、最大の枚数までは任意（例：標準なら s01〜s10 が必須、s11・s12 が任意）
+ * - 問題：指定の問題数ちょうど（q01〜qNN がすべて必須）
+ * - 予備の問題 spare_quiz：SPARE_QUIZ 問（本編の問題が形式に合わないときに入れ替える。作り直さずに問題数を合わせるため）
+ */
+export const pad2 = (n: number) => String(n).padStart(2, "0");
+
+export function deckJsonSchema(o: { length: DeckLength; quizCount: number }) {
+  const s = lengthSpec(o.length).slides;
+  const slideKeys = Array.from({ length: s.max }, (_, i) => `s${pad2(i + 1)}`);
+  const quizKeys = Array.from({ length: o.quizCount }, (_, i) => `q${pad2(i + 1)}`);
+  const spareKeys = Array.from({ length: SPARE_QUIZ }, (_, i) => `x${pad2(i + 1)}`);
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: ["title", "description", "estimated_minutes", "slides", "quiz", "spare_quiz"],
+    properties: {
+      title: DECK_JSON_SCHEMA.properties.title,
+      description: DECK_JSON_SCHEMA.properties.description,
+      estimated_minutes: DECK_JSON_SCHEMA.properties.estimated_minutes,
+      slides: {
+        type: "object",
+        additionalProperties: false,
+        description: `スライド。s01 から順に ${s.min}〜${s.max} 枚（${s.min} 枚目までは必須）。構成の順番どおりに並べる`,
+        required: slideKeys.slice(0, s.min),
+        properties: Object.fromEntries(slideKeys.map((k) => [k, SLIDE_ITEM_SCHEMA])),
+      },
+      quiz: {
+        type: "object",
+        additionalProperties: false,
+        description: `確認テスト。ちょうど ${o.quizCount} 問（q01〜q${pad2(o.quizCount)}）`,
+        required: quizKeys,
+        properties: Object.fromEntries(quizKeys.map((k) => [k, QUIZ_ITEM_SCHEMA])),
+      },
+      spare_quiz: {
+        type: "object",
+        additionalProperties: false,
+        description: `予備の問題 ${SPARE_QUIZ} 問。quiz と同じ作り方で、quiz と重複しない問題`,
+        required: spareKeys,
+        properties: Object.fromEntries(spareKeys.map((k) => [k, QUIZ_ITEM_SCHEMA])),
+      },
+    },
+  } as const;
+}
+
+/** 名前つきの項目（s01・q01 …）を番号順の配列にする。配列で来たときはそのまま */
+function itemsOf(v: unknown, prefix: string): unknown[] {
+  if (Array.isArray(v)) return v;
+  if (!v || typeof v !== "object") return [];
+  return Object.entries(v as Record<string, unknown>)
+    .filter(([k]) => new RegExp(`^${prefix}\\d+$`).test(k))
+    .sort(([a], [b]) => Number(a.slice(1)) - Number(b.slice(1)))
+    .map(([, x]) => x);
+}
+
+/** 出力（名前つきの項目の形・配列の形のどちらでも）を、配列の形にそろえる */
+export function normalizeDeckOutput(raw: unknown): Raw & { spare_quiz: RawQuiz[] } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    ...r,
+    slides: itemsOf(r.slides, "s") as RawSlide[],
+    quiz: itemsOf(r.quiz, "q") as RawQuiz[],
+    spare_quiz: itemsOf(r.spare_quiz, "x") as RawQuiz[],
+  };
+}
+
+/**
+ * 枚数と問題数を設定に合わせる（AI に作り直させない。Claude API の呼び出しは増やさない）。
+ * - 問題：形式に合う本編の問題 → 形式に合う予備の問題の順に、指定の問題数まで使う（多い分は削る）。
+ *   足りないときは形式に合わない問題も残す（確認で理由を出して作り直しになる）
+ * - スライド：多いときは、枚数の多い部（一般ルール → リスク → 事例の順）の後ろから削る（導入・まとめ・自社のルールは削らない）。
+ *   少ないときは、要点が2つ以上でナレーションの長いスライドを2枚に分ける（要点とナレーションを前後に分ける）
+ * 何をしたかを adjustments に日本語で返す（記録用）
+ */
+export function fitDeckOutput(
+  raw: ReturnType<typeof normalizeDeckOutput>,
+  o: { length: DeckLength; quizCount: number; standard?: boolean },
+): { deck: Raw; adjustments: string[] } {
+  const adjustments: string[] = [];
+  // ---- 問題
+  const main = raw.quiz ?? [];
+  const okMain = main.filter((q, i) => quizProblems(q, i).length === 0);
+  const okSpare = raw.spare_quiz.filter((q, i) => quizProblems(q, i).length === 0);
+  const badMain = main.filter((q, i) => quizProblems(q, i).length > 0);
+  let quiz = [...okMain];
+  if (okMain.length < main.length) adjustments.push(`形式に合わない問題 ${main.length - okMain.length} 問を外しました`);
+  if (quiz.length < o.quizCount && okSpare.length > 0) {
+    const add = okSpare.slice(0, o.quizCount - quiz.length);
+    quiz.push(...add);
+    adjustments.push(`予備の問題を ${add.length} 問足しました`);
+  }
+  if (quiz.length < o.quizCount) quiz.push(...badMain.slice(0, o.quizCount - quiz.length));
+  if (quiz.length > o.quizCount) {
+    adjustments.push(`多い問題 ${quiz.length - o.quizCount} 問を削りました`);
+    quiz = quiz.slice(0, o.quizCount);
+  }
+  // ---- スライド
+  let slides = [...(raw.slides ?? [])];
+  const total = slideRange(o.length);
+  const count = (key: string) => slides.filter((x) => x.section === key).length;
+  const range = (key: string) => sectionRange(key as SlideSection, o);
+  while (slides.length > total.max) {
+    // 削れる部：一般ルール → リスク → 事例。その部の最小の枚数より多いものから、枚数の多い順
+    const cand = (["rule", "risk", "incident"] as const)
+      .filter((k) => count(k) > range(k).min)
+      .sort((a, b) => count(b) - range(b).min - (count(a) - range(a).min));
+    if (cand.length === 0) break;
+    const k = cand[0];
+    const at = slides.map((x) => x.section).lastIndexOf(k);
+    slides = [...slides.slice(0, at), ...slides.slice(at + 1)];
+    adjustments.push(`多いスライド（${SECTIONS.find((x) => x.key === k)?.label}）を1枚削りました`);
+  }
+  while (slides.length < total.min) {
+    const at = splittableIndex(slides, (k) => count(k) < range(k).max);
+    if (at < 0) break;
+    const [a, b] = splitSlide(slides[at]);
+    slides = [...slides.slice(0, at), a, b, ...slides.slice(at + 1)];
+    adjustments.push(`スライド「${txt(a.title)}」を2枚に分けました`);
+  }
+  return { deck: { ...raw, slides, quiz }, adjustments };
+}
+
+/** 2枚に分けられるスライド（一般ルール → リスク → 事例の順で、要点2つ以上・ナレーションが最小の2倍以上） */
+function splittableIndex(slides: RawSlide[], roomIn: (section: string) => boolean): number {
+  for (const k of ["rule", "risk", "incident"]) {
+    if (!roomIn(k)) continue;
+    let best = -1;
+    slides.forEach((s, i) => {
+      if (s.section !== k || !strs(s.bullets) || s.bullets.length < 2 || !str(s.narration)) return;
+      if (charCount(s.narration) < TEXT_LIMITS.narration.min * 2) return;
+      if (best < 0 || charCount(s.narration) > charCount(slides[best].narration as string)) best = i;
+    });
+    if (best >= 0) return best;
+  }
+  return -1;
+}
+
+/** 1枚を2枚に分ける：要点は前半・後半に、ナレーションは真ん中に近い「。」で分ける。2枚目の題名に「（続き）」 */
+function splitSlide(s: RawSlide): [RawSlide, RawSlide] {
+  const bullets = s.bullets as string[];
+  const half = Math.ceil(bullets.length / 2);
+  const n = s.narration as string;
+  const mid = [...n].length / 2;
+  const cuts = [...n.matchAll(/。/g)].map((m) => (m.index ?? 0) + 1).filter((i) => i > 0 && i < n.length);
+  const cut = cuts.length > 0 ? cuts.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a)) : Math.floor(n.length / 2);
+  const title = txt(s.title);
+  const cont = charCount(`${title}（続き）`) <= TEXT_LIMITS.titleChars ? `${title}（続き）` : title;
+  const em = (bs: string[]) => (Array.isArray(s.emphasis) ? s.emphasis.filter((w) => typeof w === "string" && bs.some((b) => b.includes(w))) : []);
+  const first = bullets.slice(0, half);
+  const second = bullets.slice(half);
+  return [
+    { ...s, bullets: first, emphasis: em(first), narration: n.slice(0, cut).trim() },
+    { ...s, title: cont, bullets: second, emphasis: em(second), narration: n.slice(cut).trim() },
+  ];
+}
+
 /** 標準教材への差し込み（T14）：自社のルールのスライドと追加の問題だけ */
 export const ADDITION_JSON_SCHEMA = {
   type: "object",
@@ -97,7 +256,7 @@ export interface DeckPolicyRule {
 export function validateDeck(
   raw: unknown,
   keyword: string,
-  opts: { hasInstruction: boolean; policyRules: DeckPolicyRule[]; standard?: boolean },
+  opts: { hasInstruction: boolean; policyRules: DeckPolicyRule[]; standard?: boolean; length?: DeckLength; quizCount?: number },
 ): { ok: true; deck: SlideDeck } | { ok: false; problems: string[] } {
   const mode: CompanyRuleMode = opts.standard ? "none" : opts.hasInstruction ? "required" : opts.policyRules.length > 0 ? "optional" : "none";
   const refs = new Map(opts.policyRules.map((x) => [x.ref, x]));
@@ -111,13 +270,15 @@ export function validateDeck(
   const slides = Array.isArray(r.slides) ? r.slides : [];
   const keys = SECTIONS.map((x) => x.key) as string[];
   if (slides.every((x) => typeof x.section === "string" && keys.includes(x.section))) {
-    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), mode, { standard: opts.standard }));
+    p.push(...structureProblems(slides.map((x) => x.section as SlideSection), mode, { standard: opts.standard, length: opts.length }));
   } else {
     p.push("各スライドの section を指定してください");
   }
   slides.forEach((s, i) => p.push(...slideProblems(s, i, opts, refs)));
   const quiz = Array.isArray(r.quiz) ? r.quiz : [];
-  if (quiz.length < L.quiz.min || quiz.length > L.quiz.max) p.push(`クイズは ${L.quiz.min}〜${L.quiz.max} 問にしてください（今は ${quiz.length} 問）`);
+  if (opts.quizCount !== undefined) {
+    if (quiz.length !== opts.quizCount) p.push(`クイズはちょうど ${opts.quizCount} 問にしてください（今は ${quiz.length} 問）`);
+  } else if (quiz.length < L.quiz.min || quiz.length > L.quiz.max) p.push(`クイズは ${L.quiz.min}〜${L.quiz.max} 問にしてください（今は ${quiz.length} 問）`);
   quiz.forEach((q, i) => p.push(...quizProblems(q, i)));
   // 正解の位置が偏りすぎない（全問同じ位置は不可）
   const pos = new Set(quiz.map((q) => q.answer_index));

@@ -1,7 +1,8 @@
 /**
  * POST /api/generate  教材（スライドとクイズ）を Claude API で生成する（T09）。
  *
- * Body: { keyword: string, instruction?: string, baseVersionId?: string }
+ * Body: { keyword: string, instruction?: string, baseVersionId?: string, options?: { length, quizCount, audience } }
+ * options は教材の長さ（short・standard・long）・確認テストの問題数（5・8・10）・対象（all・new_hire・manager）。省くと既定（標準・8問・全社員向け）
  * baseVersionId があれば「標準教材＋自社規定の差し込み」（T14）：自社のルールのスライドと追加の問題だけを作って元の教材に入れる
  * 会社の管理者の生成では、自社の有効な社内規定のルール（確認・有効化済み）をプロンプトに入れる（T13）
  * 応答：1行に1つの JSON（NDJSON）を順に送る。
@@ -14,6 +15,7 @@ import { aiConfig } from "@/lib/ai/config";
 import { customizeDeck, generateDeck, type GenerateProgress } from "@/lib/ai/generate";
 import type { ApiCallRecord } from "@/lib/ai/usage";
 import { finishGeneration, startGeneration } from "@/lib/dal/ai-generations";
+import { type GenerateOptions, parseGenerateOptions } from "@/lib/generate-options";
 import { recordAiCalls } from "@/lib/dal/ai-usage";
 import type { DalContext } from "@/lib/dal/context";
 import { getApprovedVersionForUse } from "@/lib/dal/courses";
@@ -52,14 +54,17 @@ export async function POST(request: Request) {
   let keyword = "";
   let instruction = "";
   let baseVersionId = "";
+  let options: GenerateOptions | null = null;
   try {
-    const body = (await request.json()) as { keyword?: unknown; instruction?: unknown; baseVersionId?: unknown };
+    const body = (await request.json()) as { keyword?: unknown; instruction?: unknown; baseVersionId?: unknown; options?: unknown };
     keyword = String(body?.keyword ?? "").trim();
     instruction = String(body?.instruction ?? "").trim();
     baseVersionId = String(body?.baseVersionId ?? "").trim();
+    options = parseGenerateOptions(body?.options);
   } catch {
     return fail("送信内容が正しくありません", 400);
   }
+  if (!options) return fail("教材の長さ・問題数・対象の値が正しくありません", 400);
   // 標準教材＋自社規定の差し込み（T14）：元にする承認済みの版
   let base: Awaited<ReturnType<typeof getApprovedVersionForUse>> = null;
   if (baseVersionId) {
@@ -112,7 +117,7 @@ export async function POST(request: Request) {
       const hooks = { onCall: (c: ApiCallRecord) => void calls.push(c) };
       const outcome = await (base
         ? customizeDeck({ base: base.deck, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal, hooks)
-        : generateDeck({ keyword, instruction, companyName: started.usage.companyName, policyRules }, send, stop.signal, hooks)
+        : generateDeck({ keyword, instruction, companyName: started.usage.companyName, policyRules, options: options! }, send, stop.signal, hooks)
       ).catch((): Awaited<ReturnType<typeof generateDeck>> => ({
         status: "failed", deck: null, model: cfg.model ?? "", attempts: 0, inputTokens: 0, outputTokens: 0,
         error: "生成中に問題が起きました",
@@ -121,7 +126,8 @@ export async function POST(request: Request) {
       clearTimeout(timer);
       await finishGeneration(ctx, started.id, { ...outcome, durationMs: Date.now() - t0 });
       await recordAiCalls(ctx, base ? "deck_customize" : "deck_generate", started.id, calls);
-      console.info(`[ai] 生成 ${outcome.status}：${outcome.attempts}回・入力 ${outcome.inputTokens}・出力 ${outcome.outputTokens} トークン・${Math.round((Date.now() - t0) / 1000)}秒`);
+      console.info(`[ai] 生成 ${outcome.status}：${outcome.attempts}回・入力 ${outcome.inputTokens}・出力 ${outcome.outputTokens} トークン・${Math.round((Date.now() - t0) / 1000)}秒${base ? "" : `・${options!.length}/${options!.quizCount}問/${options!.audience}`}`);
+      if (outcome.adjustments?.length) console.info(`[ai] 数の調整：${outcome.adjustments.join(" / ")}`);
       if (outcome.deck) send({ type: "done", deck: outcome.deck, generationId: started.id, sourceVersionId: base?.versionId ?? null });
       else send({ type: "error", error: outcome.error ?? "生成に失敗しました" });
       try {

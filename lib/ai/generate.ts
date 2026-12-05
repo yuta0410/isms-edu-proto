@@ -10,11 +10,12 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 
 import { QUIZ_LIMITS, TEXT_LIMITS } from "@/lib/deck-rules";
+import { DEFAULT_GENERATE_OPTIONS, type GenerateOptions } from "@/lib/generate-options";
 import type { SlideDeck } from "@/lib/types";
 
 import { aiConfig } from "./config";
 import { buildAdditionPrompt, buildUserPrompt, SYSTEM } from "./prompts";
-import { ADDITION_JSON_SCHEMA, DECK_JSON_SCHEMA, type DeckPolicyRule, validateAddition, validateDeck } from "./schema";
+import { ADDITION_JSON_SCHEMA, deckJsonSchema, type DeckPolicyRule, fitDeckOutput, normalizeDeckOutput, validateAddition, validateDeck } from "./schema";
 import { type AiHooks, callFromMessage, errorCodeOf, failedCall } from "./usage";
 
 export type GenerateProgress =
@@ -34,6 +35,8 @@ export interface GenerateInput {
   companyName?: string | null;
   /** 自社の有効な社内規定のルール（T13。確認・有効化されたものだけ） */
   policyRules?: PolicyRuleInput[];
+  /** 教材の長さ・確認テストの問題数・対象（省くと既定：標準・8問・全社員向け） */
+  options?: GenerateOptions;
 }
 
 export interface PolicyRuleInput {
@@ -54,6 +57,8 @@ export interface GenerateOutcome {
   outputTokens: number;
   /** 画面に出す理由（日本語） */
   error: string | null;
+  /** 枚数・問題数を設定に合わせるためにしたこと（作り直さずに削った・足した。記録用） */
+  adjustments?: string[];
 }
 
 /** 書きかけの JSON から、何枚目・何問目まで来たかを数える（進行表示用の目安） */
@@ -225,25 +230,39 @@ export async function generateDeck(
   signal?: AbortSignal,
   hooks: AiHooks = {},
 ): Promise<GenerateOutcome> {
+  const options = input.options ?? DEFAULT_GENERATE_OPTIONS;
+  const spec = { length: options.length, quizCount: options.quizCount };
   const vopts = input.standard
-    ? { hasInstruction: false, policyRules: [], standard: true }
-    : { hasInstruction: Boolean(input.instruction?.trim()), policyRules: policyRefs(input) };
+    ? { hasInstruction: false, policyRules: [], standard: true, ...spec }
+    : { hasInstruction: Boolean(input.instruction?.trim()), policyRules: policyRefs(input), ...spec };
+  let adjustments: string[] = [];
   const r = await runStructured(
     {
-      schema: DECK_JSON_SCHEMA,
-      firstPrompt: buildUserPrompt(input),
+      // 枚数と問題数は出力の形（s01〜・q01〜）で決める
+      schema: deckJsonSchema(spec),
+      firstPrompt: buildUserPrompt({ ...input, options }),
       validate: (parsed) => {
-        const v = validateDeck(parsed, input.keyword, vopts);
+        // 数が合わないときは作り直さずに、削るか（予備の問題・スライドの分割で）足して合わせる
+        const fitted = fitDeckOutput(normalizeDeckOutput(parsed), { ...spec, standard: input.standard });
+        const v = validateDeck(fitted.deck, input.keyword, vopts);
+        if (v.ok) adjustments = fitted.adjustments;
         return v.ok ? { ok: true, value: v.deck } : v;
       },
-      count: countSoFar,
+      // 予備の問題は進み具合に数えない
+      count: (json) => {
+        const c = countSoFar(json);
+        return { slides: c.slides, questions: Math.min(c.questions, options.quizCount) };
+      },
       invalidMessage: "AI の出力が教材の形式に合いませんでした",
     },
     onProgress,
     signal,
     hooks,
   );
-  return { status: r.status, deck: r.value, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error };
+  return {
+    status: r.status, deck: r.value, model: r.model, attempts: r.attempts, inputTokens: r.inputTokens, outputTokens: r.outputTokens, error: r.error,
+    ...(adjustments.length > 0 ? { adjustments } : {}),
+  };
 }
 
 /**
