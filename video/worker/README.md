@@ -12,6 +12,7 @@
 ```
 
 開発用の受付の URL：`https://render-api-480834588544.asia-northeast1.run.app`（プロジェクト isms-edu-render・東京）
+本番用の受付の URL：`https://render-api-prod-480834588544.asia-northeast1.run.app`（同じプロジェクト・東京。§4b）
 
 ## 1. 受け渡しの決まり
 
@@ -103,9 +104,47 @@ TAG=<タグ> bash video/worker/deploy.sh build       # Cloud Build でコンテ�
 TAG=<タグ> CALLBACK_ALLOWED_HOSTS=.vercel.app bash video/worker/deploy.sh deploy   # ジョブと受付を置く
 ```
 
-- 本番の R2・DB には向けない（deploy.sh は開発用のバケットでなければ止まる）。本番用は別途手順を作る
+- 開発用は本番の R2・DB には向けない（deploy.sh は開発用のバケットでなければ止まる）。本番用は `STAGE=prod`（§4b）
 - 本線が使う値：受付の URL（`RENDER_WORKER_URL`）と、Secret Manager の `render-worker-secret`・`render-callback-secret`。`gcloud secrets versions access latest --secret <名前>` の出力を Vercel の環境変数に直接入れる（画面やチャットに貼らない）
 - Preview とつなぐとき：Vercel の Protection Bypass の合言葉を `printf '%s' "<値>" | gcloud secrets create vercel-protection-bypass --data-file=- --replication-policy=user-managed --locations=asia-northeast1` で入れてから deploy を流し直す
+
+## 4b. 本番用（2026-12-06 設置）
+
+開発用とは別のサーバー・サービスアカウント・鍵で動かす。イメージは開発用と同じもの（今は `worker:dev-3`）を使う。
+
+| | 開発用 | 本番用 |
+| --- | --- | --- |
+| 受付（Cloud Run サービス） | `render-api` | `render-api-prod` |
+| 書き出し（Cloud Run Jobs） | `render-job` | `render-job-prod` |
+| 受付の URL（本線の `RENDER_WORKER_URL`） | `https://render-api-480834588544.asia-northeast1.run.app` | `https://render-api-prod-480834588544.asia-northeast1.run.app` |
+| サービスアカウント | `render-api`・`render-job` | `render-api-prod`・`render-job-prod` |
+| 書き出し先・状態の記録（`ALLOWED_BUCKETS`・`STATE_BUCKET`） | `isms-edu-dev` | `isms-edu-prod` だけ |
+| 結果の送り先（`CALLBACK_ALLOWED_HOSTS`） | `.vercel.app`（Preview） | `isms-academy.vercel.app` だけ |
+| 確認用の受け取り口（`ENABLE_TEST_CALLBACK`） | 確認のときだけ | 使わない（常に 0） |
+| Preview の合言葉（`VERCEL_PROTECTION_BYPASS`） | あり | **入れない** |
+| 構成 | 受付 1 vCPU・512MiB・0〜2台／書き出し 8 vCPU・16GiB・60分・繰り返しなし・同時に2本 | 同じ |
+
+Secret Manager（isms-edu-render・東京）の名前：
+
+| 中身 | 開発用 | 本番用 |
+| --- | --- | --- |
+| R2 のアクセスキー ID | `r2-access-key-id` | `r2-prod-access-key-id`（鍵 isms-edu-prod-render。isms-edu-prod だけを読み書きできる） |
+| R2 のシークレット | `r2-secret-access-key` | `r2-prod-secret-access-key` |
+| 依頼の Bearer（本線の `RENDER_WORKER_SECRET`） | `render-worker-secret` | `render-worker-secret-prod` |
+| 結果の署名（本線の `RENDER_CALLBACK_SECRET`） | `render-callback-secret` | `render-callback-secret-prod` |
+
+本線（Vercel の Production）に登録する値：`RENDER_WORKER_URL`＝上の本番用の URL、`RENDER_WORKER_SECRET`・`RENDER_CALLBACK_SECRET`＝`gcloud --project isms-edu-render secrets versions access latest --secret render-worker-secret-prod`（`render-callback-secret-prod`）の出力を `vercel env add <名前> production --sensitive` に直接渡す（画面やチャットに出さない）。
+
+置き方（何度実行してもよい）：
+
+```
+# 先に本番の R2 の鍵を Secret Manager の r2-prod-access-key-id・r2-prod-secret-access-key に入れておく（値は標準入力から）
+STAGE=prod bash video/worker/deploy.sh setup              # サービスアカウント render-api-prod・render-job-prod
+STAGE=prod bash video/worker/deploy.sh secrets            # Bearer・署名の鍵を本番用に乱数で作る（あれば変えない）。R2 の鍵がなければ止まる
+STAGE=prod TAG=dev-3 bash video/worker/deploy.sh deploy   # ジョブと受付を置く（書き出し先・送り先は固定で変えられない）
+```
+
+設置のときに確かめたこと（書き出しはしていない）：`/health` が 200、鍵なし・開発用の鍵の依頼が 401、書き出し先が isms-edu-dev・送り先が Preview の依頼が 400、正しい鍵の依頼が 202（状態の記録をあらかじめ置いた確認用の jobId で、重複として受け付けさせた。記録は確認後に削除）、`render-job-prod` の実行は0回。本番の R2 の鍵が isms-edu-dev では 403 になることも確認。
 
 ## 5. 確かめ方
 
