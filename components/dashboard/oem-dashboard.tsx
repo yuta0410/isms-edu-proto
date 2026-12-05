@@ -53,7 +53,8 @@ export function OemDashboard({
 }) {
   const ws = useWorkspace();
   const tenants = visibleTenants(ws);
-  const [corp, setCorp] = useState<string>(tenants[0].id);
+  // 契約企業が0社のとき（本番の開始直後など）は先頭がないので空文字にし、下で「まだありません」を出す
+  const [corp, setCorp] = useState<string>(tenants[0]?.id ?? "");
   const [showUpsell, setShowUpsell] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -97,6 +98,33 @@ ${ws.partner.name}`
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
+  }
+
+  if (tenants.length === 0) {
+    return (
+      <div className="min-h-screen">
+        <header className="flex h-16 items-center border-b bg-card px-6">
+          <div>
+            <h1 className="font-heading text-base font-semibold">
+              統括ダッシュボード
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              {ws.partner.name} / 契約企業 0 社
+            </p>
+          </div>
+        </header>
+        <div className="mx-auto max-w-6xl px-6 py-6">
+          <DashboardSection
+            title="契約企業ポートフォリオ"
+            description="会社を登録すると、各社の受講状況・弱点分析がここに表示されます。"
+          >
+            <p className="border-y py-4 text-sm text-muted-foreground">
+              まだ契約企業がありません。会社の登録と管理者の招待は運営が行います（運用マニュアル「モニター企業を開設する」）。
+            </p>
+          </DashboardSection>
+        </div>
+      </div>
+    );
   }
 
   return (

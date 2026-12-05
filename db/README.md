@@ -42,6 +42,12 @@ npm run db:verify             # 件数と、app_user で見える行（RLS の�
 3. `npm run db:check`（PGlite で適用・シード投入・Drizzle との一致・拒否すべき操作を検証）と `npm run db:test:rls`（RLS とデータ分離のテスト）
 4. 本番・検証の Neon への適用（`npm run db:migrate`）は、確認を取ってから行う
 
+### データ0件で画面が落ちないことのテスト
+
+`npm run test:empty`：開発用 DB を使うアプリを起動しておき（`npm run build` のあと、開発用 DB の値で `next start`。既定は http://localhost:3000、別のポートなら `TEST_BASE_URL`）、「契約企業0社のパートナーの管理者」と「データ0件の会社の管理者」でログインして、管理画面の全ページが開くことを確かめる。確認専用のパートナー `test-empty-oem`・`test-empty-co`（会社 `test-empty`）とアカウント（`@example.test`）を開発用 DB に作って使い回す（デモの会社には入れない）。本番の DB では動かない。
+
+- `next start`（production モード）は `.env.development.local` を読まず、`.env.production.local` を読む。開発用 DB で動かすときは `DATABASE_URL`・`APP_DB_PASSWORD` などを開発用の値で明示して起動する
+
 `drizzle-kit generate`（スキーマからの自動生成）は使わない。RLS・トリガー・複合外部キーを手書き SQL で管理しているため。`npx drizzle-kit studio` で中身を見るのは可。
 
 ## シードの作り直し

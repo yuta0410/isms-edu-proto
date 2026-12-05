@@ -6,6 +6,7 @@ import "server-only";
 
 import { Client } from "pg";
 
+import { withExplicitSslMode } from "@/lib/db/ssl";
 import {
   deleteObject,
   listObjects,
@@ -50,7 +51,7 @@ export async function runBackup(
   ownerUrl: string,
   now = new Date(),
 ): Promise<BackupResult> {
-  const db = new Client({ connectionString: ownerUrl });
+  const db = new Client({ connectionString: withExplicitSslMode(ownerUrl) });
   await db.connect();
   let dump: Awaited<ReturnType<typeof dumpDatabase>>;
   try {

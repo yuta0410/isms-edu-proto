@@ -28,6 +28,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, Pool } from "pg";
 
+import { withExplicitSslMode } from "../../lib/db/ssl";
+
 const PROD_FILE = ".env.production.local";
 
 function readEnvFile(file: string): Record<string, string> {
@@ -48,7 +50,7 @@ function appUrl(pooled: string, password: string): string {
   const u = new URL(pooled);
   u.username = "app_user";
   u.password = password;
-  return u.toString();
+  return withExplicitSslMode(u.toString());
 }
 
 /** RLS・トリガー・関数・権限の「指紋」（中身の比較用。行のデータは読まない） */
@@ -105,7 +107,9 @@ async function main() {
   if (!existsSync(file)) throw new Error(`${file} がありません`);
 
   const prod = readEnvFile(file);
-  const owner = prod.DATABASE_URL_UNPOOLED;
+  const owner = prod.DATABASE_URL_UNPOOLED
+    ? withExplicitSslMode(prod.DATABASE_URL_UNPOOLED)
+    : prod.DATABASE_URL_UNPOOLED;
   const pooled = prod.DATABASE_URL;
   const password = prod.APP_DB_PASSWORD;
   const missing = [
@@ -120,7 +124,8 @@ async function main() {
   if (password.length < 24)
     throw new Error("APP_DB_PASSWORD は24文字以上にしてください");
 
-  const dev = readEnvFile(".env.development.local").DATABASE_URL_UNPOOLED;
+  const devRaw = readEnvFile(".env.development.local").DATABASE_URL_UNPOOLED;
+  const dev = devRaw ? withExplicitSslMode(devRaw) : devRaw;
   const sameAsDev = !!dev && new URL(dev).hostname === new URL(owner).hostname;
   if (apply && sameAsDev)
     throw new Error(

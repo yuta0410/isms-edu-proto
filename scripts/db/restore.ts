@@ -26,6 +26,7 @@ import {
   restoreDatabase,
   type Queryable,
 } from "@/lib/backup/format";
+import { withExplicitSslMode } from "@/lib/db/ssl";
 import { getObject } from "@/lib/storage/r2";
 
 import { readArgs } from "../ops/_ops";
@@ -84,7 +85,7 @@ async function main() {
     throw new Error(
       `リハーサルは --rehearse、復元は --apply --confirm ${name}`,
     );
-  const db = new Client({ connectionString: url });
+  const db = new Client({ connectionString: withExplicitSslMode(url) });
   await db.connect();
   try {
     await restoreDatabase(db, gz, { rehearse, log: console.log });

@@ -5,6 +5,8 @@
  * 接続先（ホスト・DB名・オプション）だけを使い、ユーザーを app_user、パスワードを
  * APP_DB_PASSWORD に差し替える。こうすると Neon 連携の設定には手を加えずに済む。
  */
+import { withExplicitSslMode } from "./ssl";
+
 export const APP_DB_ROLE = "app_user";
 
 export function appDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -15,5 +17,5 @@ export function appDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const u = new URL(base);
   u.username = APP_DB_ROLE;
   u.password = password;
-  return u.toString();
+  return withExplicitSslMode(u.toString());
 }

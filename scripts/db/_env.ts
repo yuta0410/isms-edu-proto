@@ -7,6 +7,8 @@
  */
 import { existsSync } from "node:fs";
 
+import { withExplicitSslMode } from "../../lib/db/ssl";
+
 for (const f of [".env.development.local", ".env.local"]) {
   if (existsSync(f)) process.loadEnvFile(f);
 }
@@ -22,7 +24,7 @@ export function ownerUrl(): string {
       "DATABASE_URL_UNPOOLED が未設定です（npx vercel env pull .env.development.local --environment=development）",
     );
   }
-  return url;
+  return withExplicitSslMode(url);
 }
 
 /** ログ用：パスワードを伏せた接続先 */
