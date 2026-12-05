@@ -2,3 +2,4 @@
 export { LessonMp4Player, type LessonMp4PlayerProps, type Mp4Source } from "./Mp4Player.tsx";
 export type { LessonVideoEvent, WatchProps } from "./tracker.tsx";
 export type { WatchChapter, WatchRange } from "./watch.ts";
+export { keepSourceFresh, type RefreshHooks, type SourceRefresh } from "./refresh.ts";

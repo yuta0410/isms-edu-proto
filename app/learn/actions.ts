@@ -10,6 +10,7 @@ import { memberships, users } from "@/lib/db/schema";
 import {
   recordSlideView,
   recordVideo,
+  refreshMyVideoUrl,
   submitQuiz,
   type LearnerVideoEvent,
   type QuizResult,
@@ -149,6 +150,15 @@ function cleanVideoEvent(raw: unknown): LearnerVideoEvent | null {
     watched_seconds: Number(e.watched_seconds),
     ...(Number.isInteger(e.chapter) && Number(e.chapter) >= 0 && Number(e.chapter) < 100 ? { chapter: Number(e.chapter) } : {}),
   };
+}
+
+/** 動画の再生用 URL を取り直す（期限の前に。再生位置は画面が保つ） */
+export async function refreshVideoUrlAction(deliveryId: string): Promise<{ ok: true; id: string; url: string } | { ok: false; error: string }> {
+  if (!UUID.test(String(deliveryId))) return { ok: false, error: "配信が正しくありません" };
+  const ctx = await getLearnerContext();
+  if (!ctx) return { ok: false, error: SIGN_IN_AGAIN };
+  const r = await refreshMyVideoUrl(ctx, deliveryId);
+  return r ? { ok: true, ...r } : { ok: false, error: "動画を読み込めませんでした。開き直してください" };
 }
 
 /** 動画の視聴の記録（再生・停止・30秒ごと・チャプターを見終えたとき・最後まで再生したとき・画面を離れるとき） */

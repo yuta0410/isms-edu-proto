@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { getVersionAction, getVersionVideosAction } from "@/app/admin/courses/actions";
@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { VersionInfo } from "@/lib/dal/courses";
 import type { VideoInfo } from "@/lib/dal/videos";
+import { keepSourceFresh } from "@/video/src/player/mp4";
 
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
@@ -83,7 +84,7 @@ function Body({ versionId }: { versionId: string }) {
           </p>
         )}
         {videos.map((v) => (
-          <RenderedVideo key={v.id} v={v} />
+          <RenderedVideo key={v.id} v={v} versionId={versionId} />
         ))}
       </TabsContent>
       <TabsContent value="preview" className="mt-3">
@@ -102,7 +103,17 @@ function Body({ versionId }: { versionId: string }) {
   );
 }
 
-function RenderedVideo({ v }: { v: VideoInfo }) {
+function RenderedVideo({ v, versionId }: { v: VideoInfo; versionId: string }) {
+  // 署名付き URL の期限（1時間）の前に取り直し、再生位置を保ったまま差し替える
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !v.url) return;
+    return keepSourceFresh(el, {
+      everySec: v.urlRefreshSec,
+      fetch: async () => (await getVersionVideosAction(versionId)).find((x) => x.id === v.id)?.url ?? null,
+    });
+  }, [v.id, v.url, v.urlRefreshSec, versionId]);
   return (
     <section className="flex flex-col gap-2">
       <p className="text-xs text-muted-foreground">
@@ -110,8 +121,9 @@ function RenderedVideo({ v }: { v: VideoInfo }) {
         {v.renderedAt && `・書き出し ${new Date(v.renderedAt).toLocaleDateString("ja-JP")}`}・ハッシュ {v.sha256.slice(0, 12)}…
       </p>
       {v.url ? (
-        // 管理者の確認用（早送りの制限なし）。署名URLの期限は1時間
+        // 管理者の確認用（早送りの制限なし）
         <video
+          ref={ref}
           src={v.url}
           poster={v.posterUrl ?? undefined}
           controls

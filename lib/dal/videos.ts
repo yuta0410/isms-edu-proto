@@ -14,6 +14,14 @@ import type { DalContext } from "./context";
 
 /** 署名URLの期限（秒）。3分ほどの動画を止めながら見ても切れないよう長めにする（上限は 1 時間） */
 const VIDEO_URL_SEC = 3600;
+/**
+ * 画面が URL を取り直す間隔（秒）。期限の10分前。
+ * 確認のときだけ環境変数 VIDEO_URL_REFRESH_SEC で短くできる（20〜3000 秒。本番には入れない）
+ */
+function urlRefreshSec(): number {
+  const n = Number(process.env.VIDEO_URL_REFRESH_SEC);
+  return Number.isFinite(n) && n >= 20 && n <= VIDEO_URL_SEC - 600 ? Math.floor(n) : VIDEO_URL_SEC - 600;
+}
 
 export interface VideoChapter {
   index: number;
@@ -31,6 +39,8 @@ export interface VideoInfo {
   tenantName: string | null;
   url: string | null;
   posterUrl: string | null;
+  /** 画面が url を取り直す間隔（秒。url の期限より短い） */
+  urlRefreshSec: number;
   durationSec: number;
   chapters: VideoChapter[];
   voiceCredit: string | null;
@@ -76,6 +86,7 @@ function toInfo(r: VideoRow): VideoInfo {
     tenantName: r.tenant_name,
     url: stored ? presignGet(r.storage_path, { expiresSec: VIDEO_URL_SEC, contentType: "video/mp4" }) : null,
     posterUrl: stored && r.poster_path ? presignGet(r.poster_path, { expiresSec: VIDEO_URL_SEC, contentType: "image/png" }) : null,
+    urlRefreshSec: urlRefreshSec(),
     durationSec: Number(r.duration_sec),
     chapters: toChapters(r.chapters),
     voiceCredit: r.voice_credit,

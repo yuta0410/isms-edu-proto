@@ -55,7 +55,7 @@ turbopack: {
 
 ### 2-4. フォントと外部への通信
 
-`LessonPreview`・`LessonPlayer`（Player 方式）は、Noto Sans JP を Google Fonts（fonts.googleapis.com・fonts.gstatic.com）から読み込みます。今の本線には Content-Security-Policy（読み込み先を制限するヘッダー）がないので、そのままで動きます。将来 CSP を入れるときは、この2つを許可してください。MP4 方式は外部への通信がありません（MP4 の置き場所だけ）。
+（2026-12-05 に変更）部品（`theme.ts`）は文字を読み込みません。書き出しと部品の確認用ページは `video/src/fonts.ts` で Noto Sans JP を Google Fonts から読み込み、本線のプレビューは `next/font/google` がビルドのときに取り込んだフォントをアプリの中から配り、`setVideoFont` で名前を渡します（`components/admin/lesson-video-preview.tsx`）。画面を開いたときに Google Fonts へは通信しません。MP4 方式も外部への通信はありません（MP4 の置き場所の R2 だけ）。
 
 ## 3. V06：管理画面のプレビュー
 

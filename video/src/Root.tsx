@@ -1,5 +1,9 @@
 import { Composition } from "remotion";
 import { Lesson, calculateLessonMetadata, type LessonProps } from "./compositions/Lesson.tsx";
+import { loadVideoFonts } from "./fonts.ts";
+
+// 書き出しと Studio では Noto Sans JP を Google Fonts から読み込む（これまでと同じ文字）
+loadVideoFonts();
 
 // 研修動画（16:9・formats/training.json）。長さ・大きさは public/lessons/<lessonId>/timeline.json から決まる
 export const RemotionRoot: React.FC = () => (

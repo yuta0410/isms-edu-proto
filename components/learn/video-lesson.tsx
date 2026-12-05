@@ -5,7 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, ListChecks, Loader2, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { recordVideoAction } from "@/app/learn/actions";
+import { recordVideoAction, refreshVideoUrlAction } from "@/app/learn/actions";
 import type { MyProgress } from "@/lib/dal/learner";
 import type { VideoInfo } from "@/lib/dal/videos";
 // 受講用の再生部品（video/ の部品。Remotion は読み込まない。video/docs/integration-guide.md）
@@ -46,14 +46,30 @@ export function VideoLesson({
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
   }, []);
 
+  // 再生用の URL は期限つき（1時間）。期限の前に取り直し、再生位置を保ったまま差し替える（部品が行う）
   const source = useMemo(
     () => ({
       src: video.url ?? "",
       chapters: video.chapters,
       duration: video.durationSec,
       ...(video.posterUrl ? { poster: video.posterUrl } : {}),
+      refresh: {
+        everySec: video.urlRefreshSec,
+        fetch: async () => {
+          const r = await refreshVideoUrlAction(deliveryId);
+          if (!r.ok) {
+            setError(r.error);
+            return null;
+          }
+          if (r.id !== video.id) {
+            setError("動画が新しくなりました。画面を開き直してください");
+            return null;
+          }
+          return r.url;
+        },
+      },
     }),
-    [video],
+    [video, deliveryId],
   );
 
   async function send(e: Exclude<LessonVideoEvent, { type: "seek_blocked" }>) {

@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { WatchShell, type ViewProps, type WatchProps } from "./tracker.tsx";
+import { keepSourceFresh, type SourceRefresh } from "./refresh.ts";
 import { clampSeek, type WatchChapter } from "./watch.ts";
 
 export type Mp4Source = {
@@ -17,6 +18,8 @@ export type Mp4Source = {
   duration: number;
   /** 再生前に出す画像（out/<動画ID>-start.png など）。なければ黒 */
   poster?: string;
+  /** 署名付き URL を期限の前に取り直す（再生位置は保つ）。なければ取り直さない */
+  refresh?: SourceRefresh;
 };
 
 export type LessonMp4PlayerProps = WatchProps & {
@@ -46,8 +49,18 @@ export const Mp4View: React.FC<ViewProps<Mp4Source>> = ({ source, start, w, seek
       v.currentTime = c.to;
     };
     let resumed = false;
+    // URL の差し替え中（refresh.ts）は、読み込み直しで起きる再生・停止・シークを記録しない
+    let swapping = false;
+    const stopRefresh = source.refresh
+      ? keepSourceFresh(v, source.refresh, {
+          swapping: (on) => {
+            swapping = on;
+          },
+          swapped: (at) => w.onJump(at),
+        })
+      : null;
     const onMeta = () => {
-      if (resumed) return;
+      if (resumed || swapping) return;
       resumed = true;
       // 続きから（最後まで見ていたら先頭から）
       const at = start >= source.duration - 1 ? 0 : start;
@@ -55,6 +68,7 @@ export const Mp4View: React.FC<ViewProps<Mp4Source>> = ({ source, start, w, seek
       v.currentTime = at;
     };
     const onSeeking = () => {
+      if (swapping) return;
       const c = clampSeek(w.state.current, v.currentTime);
       if (!c.allowed) {
         w.onTime(v.currentTime, false);
@@ -63,6 +77,7 @@ export const Mp4View: React.FC<ViewProps<Mp4Source>> = ({ source, start, w, seek
       w.onJump(Math.min(v.currentTime, c.to));
     };
     const onTime = () => {
+      if (swapping) return;
       posRef.current = v.currentTime;
       if (v.seeking) return;
       const back = w.onTime(v.currentTime, !v.paused);
@@ -71,9 +86,9 @@ export const Mp4View: React.FC<ViewProps<Mp4Source>> = ({ source, start, w, seek
     const onRate = () => {
       if (v.playbackRate !== 1) v.playbackRate = 1;
     };
-    const onPlay = () => w.onPlay(v.currentTime);
-    const onPause = () => !v.ended && w.onPause(v.currentTime);
-    const onEnded = () => w.report("ended", v.currentTime);
+    const onPlay = () => !swapping && w.onPlay(v.currentTime);
+    const onPause = () => !swapping && !v.ended && w.onPause(v.currentTime);
+    const onEnded = () => !swapping && w.report("ended", v.currentTime);
     v.addEventListener("loadedmetadata", onMeta);
     v.addEventListener("seeking", onSeeking);
     v.addEventListener("timeupdate", onTime);
@@ -83,6 +98,7 @@ export const Mp4View: React.FC<ViewProps<Mp4Source>> = ({ source, start, w, seek
     v.addEventListener("ended", onEnded);
     if (v.readyState >= 1) onMeta();
     return () => {
+      stopRefresh?.();
       v.removeEventListener("loadedmetadata", onMeta);
       v.removeEventListener("seeking", onSeeking);
       v.removeEventListener("timeupdate", onTime);

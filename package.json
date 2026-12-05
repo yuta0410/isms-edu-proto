@@ -35,7 +35,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
-    "@remotion/google-fonts": "4.0.546",
     "@remotion/media": "4.0.546",
     "@remotion/player": "4.0.546",
     "better-auth": "^1.7.29",

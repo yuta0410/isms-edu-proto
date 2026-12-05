@@ -1,13 +1,15 @@
 // 研修動画のテーマ（企業研修向け・落ち着いた配色・角丸は小さめ）
 // ブランド色は本線の T17（デザイントークンの見直し）で決まる予定。決まったら BRAND の値だけを差し替える
-import { loadFont } from "@remotion/google-fonts/NotoSansJP";
 
-// Noto Sans JP（SIL Open Font License 1.1。licenses/noto-sans-jp.md）
-const { fontFamily } = loadFont("normal", {
-  weights: ["400", "500", "700"],
-  ignoreTooManyRequestsWarning: true,
-});
-export const FONT = fontFamily;
+/**
+ * 文字（Noto Sans JP。SIL Open Font License 1.1。licenses/noto-sans-jp.md）。
+ * ここでは読み込まない（外部への通信をしない）。書き出しでは fonts.ts（Google Fonts）が、
+ * 本線のプレビューではアプリの中に置いたフォント（next/font）が setVideoFont で読み込んだ名前を入れる
+ */
+export let FONT = '"Noto Sans JP", sans-serif';
+export const setVideoFont = (family: string) => {
+  FONT = family;
+};
 
 /** ブランド色（本線 T17 の確定値：紺 #1f4371 ＝ oklch(0.38 0.09 256)）。濃い・薄いは同じ色相で作った補助色 */
 export const BRAND = {

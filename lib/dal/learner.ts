@@ -77,6 +77,22 @@ function toRanges(v: unknown): [number, number][] {
  * 配信1件分の教材（スライド・テスト）。本人が対象でなければ null。
  * テストの正解はブラウザに渡さない（answer_index は -1。採点は app.learner_submit_quiz）
  */
+/**
+ * 動画の再生用 URL を取り直す（署名付き URL の期限の前に画面が呼ぶ）。自分の配信で、動画の受講形式のときだけ。
+ * 動画が差し替えられていたら id が変わる（画面は開き直しを促す）
+ */
+export async function refreshMyVideoUrl(ctx: LearnerContext, deliveryId: string): Promise<{ id: string; url: string } | null> {
+  return withDbContext(ctx.db, async (tx) => {
+    const { rows } = await tx.execute<{ version_id: string; tenant_id: string }>(sql`
+      select d.course_version_id as version_id, d.tenant_id
+        from public.deliveries d join public.enrollments e on e.delivery_id = d.id
+       where d.id = ${deliveryId} and d.status in ('active', 'closed') and d.learning_mode = 'video'`);
+    if (!rows[0]) return null;
+    const v = await readDeliveryVideo(tx, rows[0].version_id, rows[0].tenant_id);
+    return v?.url ? { id: v.id, url: v.url } : null;
+  });
+}
+
 export async function getMyCourse(
   ctx: LearnerContext,
   deliveryId: string,

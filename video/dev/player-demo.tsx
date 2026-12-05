@@ -5,6 +5,9 @@ import { createRoot } from "react-dom/client";
 import { COURSES } from "../../constants/courses.ts";
 import { LessonPlayer, LessonPreview, type LessonVideoEvent } from "../src/player/index.ts";
 import type { LessonTimeline } from "../src/types.ts";
+import { loadVideoFonts } from "../src/fonts.ts";
+
+loadVideoFonts();
 import chapters from "../out/password-mfa--d.chapters.json";
 
 const ID = "password-mfa--d";
