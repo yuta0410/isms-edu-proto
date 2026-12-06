@@ -19,6 +19,7 @@ import {
   Users,
   Activity,
   BookOpen,
+  MailWarning,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -40,6 +41,7 @@ const NAV: Record<WorkspaceMode, NavItem[]> = {
     { href: "/admin/distribution", label: "配信と進捗", icon: Send },
     { href: "/admin/members", label: "受講者管理", icon: Users },
     { href: "/admin/materials", label: "社内規定", icon: ScrollText },
+    { href: "/admin/phishing", label: "標的型メール訓練", icon: MailWarning },
     { href: "/admin/evidence", label: "証跡・記録", icon: FileCheck2 },
   ],
   oem: [
@@ -49,6 +51,7 @@ const NAV: Record<WorkspaceMode, NavItem[]> = {
     { href: "/admin/opportunities", label: "提案パイプライン", icon: SquareKanban },
     { href: "/admin/courses", label: "監修教材ライブラリ", icon: Layers },
     { href: "/admin/usage", label: "API 使用量", icon: Activity },
+    { href: "/admin/phishing", label: "標的型メール訓練", icon: MailWarning },
   ],
 };
 

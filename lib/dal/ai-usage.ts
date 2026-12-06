@@ -13,7 +13,7 @@ import { withDbContext } from "@/lib/db";
 
 import type { DalContext } from "./context";
 
-export type AiFeature = "deck_generate" | "deck_customize" | "policy_extract" | "policy_transcribe";
+export type AiFeature = "deck_generate" | "deck_customize" | "policy_extract" | "policy_transcribe" | "phishing_mail";
 
 /** 呼び出しを記録する（失敗しても画面の操作は止めない。ログには種類だけ） */
 export async function recordAiCalls(

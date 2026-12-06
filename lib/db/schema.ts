@@ -116,7 +116,7 @@ export const planFeatures = pgTable(
   "plan_features",
   {
     planCode: text("plan_code").notNull(),
-    feature: text("feature", { enum: ["deck_generate", "deck_customize", "policy_extract", "video_lesson", "video_generate"] }).notNull(),
+    feature: text("feature", { enum: ["deck_generate", "deck_customize", "policy_extract", "video_lesson", "video_generate", "phishing_training"] }).notNull(),
     enabled: boolean("enabled").notNull().default(false),
     monthlyLimit: integer("monthly_limit"),
   },
@@ -493,7 +493,7 @@ export const mailLogs = pgTable("mail_logs", {
   tenantId: uuid("tenant_id").notNull(),
   deliveryId: uuid("delivery_id"),
   memberId: uuid("member_id"),
-  kind: text("kind", { enum: ["delivery", "auto_reminder", "manual_reminder", "link_request"] }).notNull(),
+  kind: text("kind", { enum: ["delivery", "auto_reminder", "manual_reminder", "link_request", "phishing"] }).notNull(),
   toAddress: text("to_address"),
   providerId: text("provider_id"),
   status: text("status", { enum: ["sent", "failed", "skipped_no_email", "skipped_quota"] }).notNull(),
@@ -534,7 +534,7 @@ export const aiApiCalls = pgTable("ai_api_calls", {
   tenantId: uuid("tenant_id"),
   userId: uuid("user_id"),
   feature: text("feature", {
-    enum: ["deck_generate", "deck_customize", "standard_deck", "policy_extract", "policy_transcribe"],
+    enum: ["deck_generate", "deck_customize", "standard_deck", "policy_extract", "policy_transcribe", "phishing_mail"],
   }).notNull(),
   generationId: uuid("generation_id"),
   attempt: smallint("attempt").notNull().default(1),
@@ -614,4 +614,58 @@ export const tenantCourseApprovals = pgTable("tenant_course_approvals", {
   approvedByLabel: text("approved_by_label").notNull(),
   approvedAt: tstz("approved_at").notNull().defaultNow(),
   note: text("note"),
+});
+
+/** 標的型攻撃メール訓練（0022。宛先・記録は DB の関数だけが書く。見られるのは自社の管理者だけ） */
+export const phishingCampaigns = pgTable("phishing_campaigns", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  title: text("title").notNull(),
+  theme: text("theme").notNull(),
+  difficulty: text("difficulty", { enum: ["easy", "normal", "hard"] }).notNull(),
+  senderKind: text("sender_kind", { enum: ["internal", "partner", "public"] }).notNull(),
+  senderName: text("sender_name").notNull(),
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  hints: jsonb("hints").notNull().default(sql`'[]'::jsonb`),
+  reportGuide: text("report_guide"),
+  source: text("source", { enum: ["ai", "manual"] }).notNull().default("manual"),
+  status: text("status", { enum: ["draft", "sent"] }).notNull().default("draft"),
+  createdBy: uuid("created_by"),
+  createdAt: tstz("created_at").notNull().defaultNow(),
+  updatedAt: tstz("updated_at").notNull().defaultNow(),
+  sentAt: tstz("sent_at"),
+  sentBy: uuid("sent_by"),
+});
+
+export const phishingTargets = pgTable("phishing_targets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  campaignId: uuid("campaign_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  toAddress: text("to_address").notNull(),
+  sendStatus: text("send_status", { enum: ["pending", "sent", "failed"] }).notNull().default("pending"),
+  providerId: text("provider_id"),
+  sendError: text("send_error"),
+  sentAt: tstz("sent_at"),
+  clickedAt: tstz("clicked_at"),
+  clickCount: integer("click_count").notNull().default(0),
+  reportLinkAt: tstz("report_link_at"),
+  reportedAt: tstz("reported_at"),
+  reportedBy: uuid("reported_by"),
+  createdAt: tstz("created_at").notNull().defaultNow(),
+});
+
+export const phishingEvents = pgTable("phishing_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  campaignId: uuid("campaign_id").notNull(),
+  targetId: uuid("target_id").notNull(),
+  eventType: text("event_type", { enum: ["sent", "send_failed", "click", "report_link", "report_marked", "report_unmarked"] }).notNull(),
+  actorUserId: uuid("actor_user_id"),
+  occurredAt: tstz("occurred_at").notNull().defaultNow(),
 });

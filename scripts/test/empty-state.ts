@@ -35,6 +35,7 @@ import type { Client } from "pg";
 import { OPPORTUNITIES, TENANT_ACCOUNTS } from "../../constants/accounts";
 import { PARTNER, TENANT_DIRECTORY } from "../../constants/tenants";
 import { hashToken, LEARNER_COOKIE, newToken } from "../../lib/learner/tokens";
+import { findBlockedNames } from "../../lib/phishing/content";
 import { canSeeManual, canViewChapter, visibleRoles, type ManualRole } from "../../lib/manual/access";
 import { connectOwner, ensureUser, setPassword, upsertMembership } from "../ops/_ops";
 
@@ -52,6 +53,9 @@ const PAGES = [
   "/admin/schedule",
   "/admin/tenants",
   "/admin/usage",
+  // 標的型メール訓練（会社は訓練の一覧、OEM は会社ごとの集計）
+  "/admin/phishing",
+  "/admin/phishing/new",
   // 任意の期間で「運営」の内訳を開く（0件）
   "/admin/usage?period=custom&from=2026-01-01&to=2026-01-31&tenant=ops",
 ];
@@ -182,6 +186,33 @@ async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: L
   }
   const memberId = m[0].id;
 
+  // 標的型メール訓練の学習ページの確認用：送信済みの訓練を1件（毎回、鍵だけ新しくする。メールは送らない）
+  {
+    const { rows: mm } = await db.query<{ name: string }>("select name from public.members where id = $1", [memberId]);
+    let { rows: pc } = await db.query<{ id: string }>(
+      "select id from public.phishing_campaigns where tenant_id = $1 and title = '【確認用】訓練' limit 1",
+      [tenantId],
+    );
+    if (!pc[0]) {
+      ({ rows: pc } = await db.query<{ id: string }>(
+        `insert into public.phishing_campaigns (partner_id, tenant_id, title, theme, difficulty, sender_kind, sender_name, subject, body, hints, report_guide)
+         values ($1, $2, '【確認用】訓練', '社内システムの再ログイン', 'normal', 'internal', '情報システム担当', '【至急】社内ポータルの再ログインのお願い',
+                 E'各位\n\n本日中に再ログインをお願いします。\n\n{{訓練リンク}}\n\n情報システム担当', '["期限で急がせている", "いつもと違う手順を求めている"]'::jsonb,
+                 '不審なメールは情報システム担当へ') returning id`,
+        [coPartner, tenantId],
+      ));
+      await db.query("update public.phishing_campaigns set status = 'sent', sent_at = now() where id = $1", [pc[0].id]);
+    }
+    const tok = newToken();
+    await db.query(
+      `insert into public.phishing_targets (partner_id, tenant_id, campaign_id, member_id, token_hash, to_address, send_status, sent_at)
+       values ($1, $2, $3, $4, $5, 'learner@example.test', 'sent', now())
+       on conflict (campaign_id, member_id) do update set token_hash = excluded.token_hash`,
+      [coPartner, tenantId, pc[0].id, memberId, tok.hash],
+    );
+    phishingCheck = { raw: tok.raw, memberName: mm[0].name };
+  }
+
   const video = (versionId: string) =>
     db.query(
       `insert into public.course_videos (course_version_id, partner_id, tenant_id, lesson_id, storage_path, sha256, size_bytes, duration_sec, chapters, voice_credit)
@@ -274,6 +305,34 @@ async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: L
 }
 
 /** 受講画面を開く（受講者の Cookie で） */
+/** 標的型メール訓練の学習ページ（ログインなし）の確認。prepareVideo が用意する */
+let phishingCheck: { raw: string; memberName: string } | null = null;
+
+async function checkPhishing() {
+  if (!phishingCheck) return;
+  console.log("\n■ 標的型メール訓練の学習ページ（ログインなし・確認用の会社 test-video）");
+  for (const [path, label, must] of [
+    [`/c/${phishingCheck.raw}`, "訓練用リンクの先", "訓練メールでした"],
+    [`/c/${phishingCheck.raw}/report`, "報告用リンクの先", "報告ありがとうございます"],
+  ] as const) {
+    const res = await fetch(`${BASE}${path}`, { redirect: "manual" });
+    const html = await res.text();
+    const text = visibleText(html);
+    const inputs = ["<input", "<form", "<textarea", "<select"].filter((t) => html.includes(t));
+    // タグ（<meta>・アイコンの apple-touch-icon など）を除いた、画面に出る文字だけで調べる
+    const brands = findBlockedNames(text.replace(/<[^>]*>/g, " "));
+    if (res.status !== 200) ng(`${label}：${res.status}`);
+    else if (!text.includes(must) || !html.includes('data-testid="training-reveal"')) ng(`${label}：種明かしの文言がない`);
+    else if (inputs.length) ng(`${label}：入力欄がある（${inputs.join("、")}）`);
+    else if (brands.length) ng(`${label}：実在の名前がある（${brands.join("、")}）`);
+    else if (text.includes(phishingCheck.memberName)) ng(`${label}：受講者の名前が出ている`);
+    else ok(`${label}：種明かし（「${must}」）・入力欄なし・実在の名前なし・受講者の名前なし`);
+  }
+  const bad = await fetch(`${BASE}/c/${"A".repeat(43)}`, { redirect: "manual" });
+  if (bad.status === 404) ok("知らない鍵の訓練用リンク：404");
+  else ng(`知らない鍵の訓練用リンク：${bad.status}`);
+}
+
 async function checkLearner(l: LearnerCheck) {
   console.log("\n■ 動画の受講画面（確認用の会社 test-video の受講者）");
   for (const p of l.pages) {
@@ -513,6 +572,7 @@ async function main() {
   }
   const { accounts, learner } = await prepare();
   for (const a of accounts) await check(a);
+  await checkPhishing();
   if (learner) {
     await checkLearner(learner);
     console.log(`\n■ 操作マニュアル（受講者）`);

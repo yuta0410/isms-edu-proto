@@ -117,4 +117,5 @@ export const FEATURE_LABELS: Record<string, string> = {
   standard_deck: "標準教材の作成（運営）",
   policy_extract: "社内規定の読み取り（ルールの抽出）",
   policy_transcribe: "社内規定の読み取り（本文の書き起こし）",
+  phishing_mail: "標的型メール訓練の文面",
 };

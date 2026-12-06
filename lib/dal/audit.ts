@@ -39,7 +39,9 @@ export type AuditAction =
   | "tenant.resume"
   | "standard_course.provide"
   | "standard_course.withdraw"
-  | "standard_course.approve";
+  | "standard_course.approve"
+  | "phishing.send"
+  | "phishing.report_mark";
 
 export interface AuditEntry {
   action: AuditAction;

@@ -18,6 +18,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html: string;
+  /** 差出人の表示名（標的型メール訓練だけ。「〜（訓練）」。送信元のアドレスは変えない） */
+  fromName?: string;
 }
 
 export interface MailResult {
@@ -25,9 +27,11 @@ export interface MailResult {
   id: string | null;
 }
 
-export function mailFrom(env: NodeJS.ProcessEnv = process.env): string {
+export function mailFrom(env: NodeJS.ProcessEnv = process.env, fromName?: string): string {
   const address = env.MAIL_FROM_ADDRESS || "no-reply@e-and-n.co.jp";
-  const name = env.MAIL_FROM_NAME || SERVICE_NAME;
+  // 表示名に使えない文字（" < > @ 改行）は取り除く
+  const custom = fromName?.replace(/["<>@\r\n]/g, "").trim();
+  const name = custom || env.MAIL_FROM_NAME || SERVICE_NAME;
   return `${name} <${address}>`;
 }
 
@@ -75,7 +79,7 @@ export async function sendMail(msg: MailMessage, env: NodeJS.ProcessEnv = proces
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: mailFrom(env), to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
+    body: JSON.stringify({ from: mailFrom(env, msg.fromName), to: [msg.to], subject: msg.subject, text: msg.text, html: msg.html }),
   });
   const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string; name?: string };
   if (!res.ok || !body.id) {
@@ -127,7 +131,7 @@ async function sendDeliverable(msgs: MailMessage[], env: NodeJS.ProcessEnv): Pro
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify(
-          chunk.map((m) => ({ from: mailFrom(env), to: [m.to], subject: m.subject, text: m.text, html: m.html })),
+          chunk.map((m) => ({ from: mailFrom(env, m.fromName), to: [m.to], subject: m.subject, text: m.text, html: m.html })),
         ),
       });
       const body = (await res.json().catch(() => ({}))) as { data?: { id: string }[]; message?: string; name?: string };

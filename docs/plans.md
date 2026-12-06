@@ -17,6 +17,7 @@
 | `policy_extract` | 社内規定の読み取り（AI。ルールの抽出と本文の書き起こし） | 規定の登録の件数（その月に登録した数） | 使える・月10件 |
 | `video_lesson` | 動画での受講（配信を「動画」にできる） | 上限なし | 使える |
 | `video_generate` | 動画の生成（承認した版から動画を書き出す。AI は使わない。0017 で追加） | 上限なし（同時に1本まで） | 使える |
+| `phishing_training` | 標的型メール訓練（0022 で追加。docs/phishing-training.md） | 上限なし（送信は1日のメールの上限の中）。AI の文面の生成は会社ごとに月 `PHISHING_AI_MONTHLY_LIMIT`（既定50回） | 使える |
 
 - 「動画の生成」（`video_generate`）は 0017 で追加。会社の管理者が「動画にする」で書き出しを依頼するときに `app.request_render` が確かめる。運営のスクリプト（`npm run video:upload`）はプランに関係しない
 - 標準教材の作成（`standard_deck`）は運営だけの操作なので、プランに関係しない
@@ -33,6 +34,7 @@
 | 社内規定の登録 | `policies` への追加のトリガー `app.policies_plan_check` | 「…社内規定の読み取りは使えません」「今月の規定の登録は上限（10件）に達しました」 |
 | 動画での配信 | `deliveries` のトリガー `app.deliveries_mode_check` | 「…動画での受講は使えません」 |
 | 動画の書き出し | `app.request_render` | 「…動画の生成は使えません」 |
+| 標的型メール訓練 | `phishing_campaigns` のトリガー・`app.phishing_prepare_send`・`app.phishing_ai_check` | 「…標的型メール訓練は使えません」 |
 
 - プランにない機能（`plan_features` に行がない機能）は使えない扱い
 - 月の上限が空（`null`）なら上限なし
