@@ -87,6 +87,20 @@ export function joinAll(chapters) {
   mkdirSync(DIST)
   writeFileSync(path.join(DIST, 'index.html'), indexHtml(toc, total, { full: false }))
   for (const c of toc) copyFileSync(path.join(OUT, `${c.id}.mp4`), path.join(DIST, `${c.id}.mp4`))
+  // アプリの「操作マニュアル」の画面が使う目次（npm run manual:upload が読む。章ごとの動画と同じ版）
+  const credit = (voiceCredit() ?? '').replace(/^ナレーション\s*/, '')
+  const manifest = {
+    credit,
+    chapters: toc.map((c) => ({
+      id: c.id,
+      part: c.part,
+      label: c.label,
+      title: c.title,
+      seconds: Math.round(c.dur * 10) / 10,
+      sections: c.sections.map((s) => ({ no: s.no, title: s.title, t: Math.round(s.local * 10) / 10 })),
+    })),
+  }
+  writeFileSync(path.join(DIST, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   return { full, total, toc, sections: nSec, dist: DIST }
 }
 

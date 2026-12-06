@@ -18,6 +18,7 @@ import {
   SquareKanban,
   Users,
   Activity,
+  BookOpen,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -52,22 +53,27 @@ const NAV: Record<WorkspaceMode, NavItem[]> = {
 };
 
 /** 管理画面の枠（サイドバー・ナビ・ログアウト）。認証はサーバー側の layout で済んでいる。 */
-export function AdminFrame({ children }: { children: React.ReactNode }) {
+/** showManual：メニューに「操作マニュアル」を出すか（公開範囲はサーバーの layout が環境変数から決める） */
+export function AdminFrame({ children, showManual = false }: { children: React.ReactNode; showManual?: boolean }) {
   const { workspace, signOut } = useSession();
   if (!workspace) return null;
   return (
-    <AdminShell workspace={workspace} onLogout={() => void signOut()}>
+    <AdminShell workspace={workspace} showManual={showManual} onLogout={() => void signOut()}>
       {children}
     </AdminShell>
   );
 }
 
+const MANUAL_ITEM: NavItem = { href: "/admin/manual", label: "操作マニュアル", icon: BookOpen };
+
 function AdminShell({
   workspace,
+  showManual,
   onLogout,
   children,
 }: {
   workspace: Workspace;
+  showManual: boolean;
   onLogout: () => void;
   children: React.ReactNode;
 }) {
@@ -109,7 +115,7 @@ function AdminShell({
           <p className="hidden px-2 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground/70 uppercase md:block">
             {isOem ? "コンサルティング" : "メニュー"}
           </p>
-          {NAV[mode].map((item) => {
+          {(showManual ? [...NAV[mode], MANUAL_ITEM] : NAV[mode]).map((item) => {
             const active = pathname === item.href;
             const Icon = item.icon;
             return (

@@ -138,3 +138,12 @@ Vercel の Preview には保護（Vercel のログインが必要）がかかっ
 
 - 同じ画面で合言葉を削除する（すぐ使えなくなる）。漏れたかもしれないときは、削除して作り直し、サーバーの設定を入れ替える
 - 本番（Production）には保護がないので、本番のサーバーには `VERCEL_PROTECTION_BYPASS` を入れない
+
+## 11. 操作マニュアルの動画（ツールの中で見る）
+
+- 画面：メニューの「操作マニュアル」（管理画面 `/admin/manual`、受講者 `/learn/manual`）。運営は全16章、会社の管理者は第6〜16章、受講者は第13〜16章
+- 公開範囲：Production の環境変数 `MANUAL_VISIBLE_ROLES`。未設定（今）は運営だけ。ナレーション（VOICEVOX No.7）の商用利用が確認できたら `oem,tenant_admin,learner` を登録してデプロイし直す（`tenant_admin` だけ足すこともできる。知らない値は無視）
+- 動画の置き場所：本番の R2（isms-edu-prod）の `manual/ch01.mp4`〜`ch16.mp4`（非公開。画面を開くと期限1時間の署名URLで配る）
+- 置く・差し替える：本番の R2 の鍵（R2_BUCKET・R2_ENDPOINT・R2_ACCESS_KEY_ID・R2_SECRET_ACCESS_KEY）を環境変数に入れて
+  `npm run manual:upload -- --bucket isms-edu-prod [--only chNN] --execute`。`--execute` なしは確認だけ。バケット名が違うと止まる。
+  中身が同じ章は省く。章の長さ・小見出しが変わると `lib/manual/chapters.json` が変わるので、コミットしてデプロイする

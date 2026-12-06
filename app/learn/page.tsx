@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { CheckCircle2, Clock, GraduationCap } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock, GraduationCap } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listMyEnrollments, type MyEnrollment } from "@/lib/dal/learner";
 import { requireLearner } from "@/lib/learner/session";
+import { showManualFor } from "@/lib/manual/server";
 
 import { learnerLogoutAction } from "./actions";
 
@@ -33,11 +34,21 @@ export default async function LearnHomePage() {
             <p className="text-xs text-muted-foreground">{ctx.name} 様の受講画面</p>
           </div>
         </div>
-        <form action={learnerLogoutAction}>
-          <Button type="submit" variant="ghost" size="sm" data-testid="learner-logout">
-            ログアウト
-          </Button>
-        </form>
+        <div className="flex items-center gap-2">
+          {showManualFor("learner") && (
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/learn/manual" data-testid="learner-manual">
+                <BookOpen className="size-4" />
+                操作マニュアル
+              </Link>
+            </Button>
+          )}
+          <form action={learnerLogoutAction}>
+            <Button type="submit" variant="ghost" size="sm" data-testid="learner-logout">
+              ログアウト
+            </Button>
+          </form>
+        </div>
       </header>
 
       <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6 sm:py-10">

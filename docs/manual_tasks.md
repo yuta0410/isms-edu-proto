@@ -30,8 +30,18 @@
 1. `node run.mjs build`（画面のコードを変えたあとは必ず）
 2. 台本を直し、`node run.mjs try chNN` で操作が通るか確かめる（止まったら `.work/chNN/fail.png`）
 3. `node run.mjs chNN` → `out/sheets/chNN_*.png` を目で見る
-4. `node run.mjs join`
+4. `node run.mjs join`（`out/dist/manifest.json` も作り直す）
 5. 本体で `npm run build`（`.next` を通常のビルドに戻す）
+6. ツールの中の「操作マニュアル」を差し替える：本番の R2 の鍵を環境変数に入れて
+   `npm run manual:upload -- --bucket isms-edu-prod --only chNN --execute`（中身が同じ章は省く）。
+   長さ・小見出しが変わったら `lib/manual/chapters.json` が更新されるので、コミットしてデプロイする
+
+## ツールの中で見る（操作マニュアルの画面）
+
+- 画面：管理画面 `/admin/manual`、受講者 `/learn/manual`（章は `?ch=chNN`）。メニューの「操作マニュアル」から開く
+- 見せる章：運営は全16章、会社の管理者は第6〜16章、受講者は第13〜16章。見せない章は URL を直接開いても 404（サーバーで判定。`lib/manual/access.ts`）
+- 公開範囲：環境変数 `MANUAL_VISIBLE_ROLES`（未設定なら運営だけ）。No.7 の商用利用が確認できたら `oem,tenant_admin,learner` を Production に登録してデプロイし直す
+- 動画：R2 の `manual/chNN.mp4`（非公開）。画面を開いたときに、期限1時間の署名URLを作って渡す
 
 ## 前提にしたこと（決めて進めたこと）
 
@@ -48,3 +58,4 @@
 
 - 2026-12-06: 16章の台本・録画の仕組みを作成し、全16章（約26分）を1章ずつ録画。コンタクトシートで確認し、通し・目次・再生ページを作成
 - 2026-12-06: 確認結果を受けて画面を修正（顧客・アカウント管理の企業名の列を左に固定、受講者管理の「無効にする」「有効に戻す」でページ内に通知し行はその場に残す）。録画用に、書き出しの見本の動画（第3章）と見本の提案（第4章）を追加。第2・3・4・7・8章を撮り直し、通し・目次・再生ページを作り直し
+- 2026-12-06: ツールの中で見る「操作マニュアル」の画面（/admin/manual・/learn/manual）と R2 へのアップロード（npm run manual:upload）を追加。公開範囲は MANUAL_VISIBLE_ROLES（既定は運営だけ）

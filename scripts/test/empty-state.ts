@@ -35,6 +35,7 @@ import type { Client } from "pg";
 import { OPPORTUNITIES, TENANT_ACCOUNTS } from "../../constants/accounts";
 import { PARTNER, TENANT_DIRECTORY } from "../../constants/tenants";
 import { hashToken, LEARNER_COOKIE, newToken } from "../../lib/learner/tokens";
+import { canSeeManual, canViewChapter, visibleRoles, type ManualRole } from "../../lib/manual/access";
 import { connectOwner, ensureUser, setPassword, upsertMembership } from "../ops/_ops";
 
 const BASE = (process.env.TEST_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -97,11 +98,47 @@ type Account = {
   pages: Record<string, { has?: string[]; not?: string[] }>;
   /** CSV の書き出し（/api/usage/csv）の期待する応答 */
   csv: number;
+  /** 操作マニュアルの立場（指定したアカウントだけ確かめる） */
+  manualRole?: ManualRole;
   /** ほかの CSV（動画の視聴の記録など）の期待する応答と、含むべき文言 */
   moreCsv?: { path: string; status: number; has?: string[] }[];
 };
 
 /** 受講画面の確認（test-video の受講者） */
+/**
+ * 操作マニュアル（/admin/manual・/learn/manual）：章を ?ch= で1つずつ開き、見せる章は 200、見せない章は 404 になるか。
+ * 期待はアプリと同じ環境変数 MANUAL_VISIBLE_ROLES で決める（未設定なら運営だけ。アプリとこのテストで同じ値にして実行する）
+ */
+async function checkManual(cookie: string, role: ManualRole, base: string) {
+  const visible = visibleRoles(process.env.MANUAL_VISIBLE_ROLES);
+  const open = async (path: string) => {
+    const res = await fetch(`${BASE}${path}`, { headers: { cookie }, redirect: "manual" });
+    return { status: res.status, html: await res.text() };
+  };
+  const want = canSeeManual(role, visible) ? 200 : 404;
+  // メニュー（管理画面のサイドバー・受講者のホームの見出し）に「操作マニュアル」が出るのは、見られるときだけ
+  const home = await open(base.startsWith("/learn") ? "/learn" : "/admin/dashboard");
+  const link = home.html.includes(base.startsWith("/learn") ? 'data-testid="learner-manual"' : 'data-testid="nav-manual"');
+  if (link !== (want === 200)) ng(`メニューの「操作マニュアル」：${link ? "出ている" : "出ていない"}（期待：${want === 200 ? "出す" : "出さない"}）`);
+  else ok(`メニューの「操作マニュアル」：${link ? "出ている" : "出ていない"}`);
+  const top = await open(base);
+  if (top.status !== want) ng(`${base}：${top.status}（期待 ${want}）`);
+  else if (want === 200 && !(visibleText(top.html).includes("画面はサンプルデータです") && top.html.includes("ナレーション："))) ng(`${base}：動画の下の表示がない`);
+  else ok(`${base}：${want}（${want === 200 ? "目次とプレイヤー・クレジット" : "見せない"}）`);
+  const allowed: string[] = [];
+  const denied: string[] = [];
+  const wrong: string[] = [];
+  for (let n = 1; n <= 16; n++) {
+    const id = `ch${String(n).padStart(2, "0")}`;
+    const expect = canViewChapter(role, id, visible) ? 200 : 404;
+    const r = await open(`${base}?ch=${id}`);
+    if (r.status !== expect) wrong.push(`${id}=${r.status}（期待 ${expect}）`);
+    else (expect === 200 ? allowed : denied).push(id);
+  }
+  if (wrong.length) ng(`${base}?ch=：${wrong.join("、")}`);
+  else ok(`${base}?ch=：見られる ${allowed.length} 章（${allowed[0] ?? "なし"}〜${allowed.at(-1) ?? ""}）・直接開いても 404 の章 ${denied.length}`);
+}
+
 type LearnerCheck = { cookie: string; adminLabel: string; pages: { path: string; label: string; has: string[]; not: string[] }[] };
 
 const VIDEO_CHAPTERS = JSON.stringify([
@@ -288,7 +325,7 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
       role: string,
       expect: string[],
       partnerTexts: string[],
-      checks: Pick<Account, "pages" | "csv" | "moreCsv">,
+      checks: Pick<Account, "pages" | "csv" | "moreCsv" | "manualRole">,
     ) => {
       const user = await ensureUser(db, email, label);
       const password = randomBytes(18).toString("base64url");
@@ -309,6 +346,7 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
         "/admin/tenants": { has: ["動画の視聴（企業ごとの集計）", "まだ契約企業がありません"] },
       },
       csv: 200,
+      manualRole: "oem",
       // OEM は受講者ごとの視聴の記録を書き出せない
       moreCsv: [{ path: `/api/video-watch/csv?delivery=${randomUUID()}`, status: 403 }],
     });
@@ -323,6 +361,7 @@ async function prepare(): Promise<{ accounts: Account[]; learner: LearnerCheck |
         "/admin/distribution": { not: ["視聴の記録"] },
       },
       csv: 403,
+      manualRole: "tenant_admin",
       // 見えない（ない）配信の視聴の記録 → 見つからない
       moreCsv: [{ path: `/api/video-watch/csv?delivery=${randomUUID()}`, status: 404 }],
     });
@@ -428,6 +467,7 @@ async function check(a: Account) {
   if (csv.status !== a.csv) ng(`/api/usage/csv：${csv.status}（期待 ${a.csv}）`);
   else if (a.csv === 200 && !(body.includes("運営") && body.includes("料金の見込み（USD）"))) ng("/api/usage/csv：運営の行・見出しがない");
   else ok(`/api/usage/csv：${csv.status}${a.csv === 200 ? "（見出しと運営の行あり）" : "（断られた）"}`);
+  if (a.manualRole) await checkManual(cookie, a.manualRole, "/admin/manual");
   for (const m of a.moreCsv ?? []) {
     const res = await fetch(`${BASE}${m.path}`, { headers: { cookie }, redirect: "manual" });
     const text = await res.text();
@@ -454,7 +494,11 @@ async function main() {
   }
   const { accounts, learner } = await prepare();
   for (const a of accounts) await check(a);
-  if (learner) await checkLearner(learner);
+  if (learner) {
+    await checkLearner(learner);
+    console.log(`\n■ 操作マニュアル（受講者）`);
+    await checkManual(learner.cookie, "learner", "/learn/manual");
+  }
   console.log(failures ? `\n失敗 ${failures} 件` : "\nすべて成功");
   process.exitCode = failures ? 1 : 0;
 }

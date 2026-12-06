@@ -21,6 +21,10 @@ node run.mjs join           # 通し（out/manual-full.mp4）・目次（chapter
 node run.mjs clean          # サンプルデータ・パスワードのファイル（.work/run）を消す
 ```
 
+ツールの中の「操作マニュアル」（`/admin/manual`・`/learn/manual`）に出すには、`join` のあとに本体で
+`npm run manual:upload -- --bucket isms-edu-prod [--only ch08] --execute` を実行する（R2 の `manual/chNN.mp4` に置き、
+目次を `lib/manual/chapters.json` に書き写す。`--execute` を付けないと確認だけ）。台帳 `docs/manual_tasks.md` の「ツールの中で見る」も参照
+
 録画と書き出しは1章ずつ（メモリが少ない PC のため）。章の前に空きメモリが 1.6 GB 未満なら止まる。
 
 ## 録画の環境（本物には一切つながない）
