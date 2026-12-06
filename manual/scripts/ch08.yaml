@@ -78,4 +78,5 @@ steps:
     caption: "その場で再生して、中身を確かめられます"
   - wait: 4
   - press: Escape
+    caption_clear: true
   - wait: 1
