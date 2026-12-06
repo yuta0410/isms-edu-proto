@@ -7,6 +7,8 @@ import {
   Search,
   Mail,
   Users,
+  CheckCircle2,
+  X,
 } from "lucide-react";
 
 import {
@@ -36,6 +38,7 @@ import { LinkDialog } from "@/components/admin/members/link-dialog";
 import { MemberDialog } from "@/components/admin/members/member-dialog";
 import type { GroupInfo } from "@/lib/dal/members";
 import { useTenantWorkspace } from "@/lib/workspace";
+import { keepOrder, memberActiveNotice } from "@/lib/member-list";
 import { cn } from "@/lib/utils";
 
 /** 受講者管理の表示。データは app/admin/members/page.tsx が DAL（RLS つき）から渡す */
@@ -49,20 +52,28 @@ export function MembersView({ members, groups }: { members: Member[]; groups: Gr
   const [editing, setEditing] = useState<Member | null>(null);
   const [linkFor, setLinkFor] = useState<Member | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ id: string; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  // 一覧の並び。無効にした・有効に戻した行がその場に残るよう、最初に表示した順を保つ
+  // （サーバーは無効の人を下に並べる。並べ直すのは通知の「並べ直す」を押したときだけ。新しく追加した人は末尾）
+  const [order, setOrder] = useState<string[]>(() => members.map((m) => m.id));
 
   function toggleActive(m: Member) {
     const active = m.status === "inactive";
     if (!active && !confirm(`${m.name} さんを無効にしますか？（受講記録は残り、配信の対象から外れます）`)) return;
     setRowError(null);
+    setNotice(null);
     startTransition(async () => {
       const r = await setMemberActiveAction(m.id, active);
       if (!r.ok) setRowError(r.error);
+      else setNotice({ id: m.id, text: memberActiveNotice(m.name, active) });
     });
   }
 
+  const ordered = keepOrder(members, order);
+
   const q = query.trim().toLowerCase();
-  const filtered = members.filter(
+  const filtered = ordered.filter(
     (m) =>
       (group === "all" || m.groups.includes(group)) &&
       (!q ||
@@ -120,6 +131,35 @@ export function MembersView({ members, groups }: { members: Member[]; groups: Gr
           <p role="alert" className="mb-4 text-sm text-destructive">
             {rowError}
           </p>
+        )}
+        {notice && (
+          <div
+            data-testid="member-notice"
+            className="mb-4 flex items-center gap-4 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm duration-200 animate-in fade-in"
+          >
+            <CheckCircle2 className="size-4 shrink-0 text-success" />
+            <span role="status" aria-live="polite" className="flex-1">
+              {notice.text}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setOrder(members.map((m) => m.id));
+                setNotice(null);
+              }}
+              className="text-xs text-primary underline-offset-2 hover:underline"
+            >
+              一覧を並べ直す
+            </button>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="通知を閉じる"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
         )}
         <StatRow
           items={[
@@ -192,7 +232,15 @@ export function MembersView({ members, groups }: { members: Member[]; groups: Gr
                   {filtered.map((m) => {
                     const status = MEMBER_STATUS_META[m.status];
                     return (
-                      <TableRow key={m.id}>
+                      <TableRow
+                        key={m.id}
+                        data-testid="member-row"
+                        data-status={m.status}
+                        className={cn(
+                          m.status === "inactive" && "text-muted-foreground",
+                          notice?.id === m.id && "bg-success/5",
+                        )}
+                      >
                         <TableCell>
                           <span className="flex flex-col">
                             <span className="font-medium">{m.name}</span>

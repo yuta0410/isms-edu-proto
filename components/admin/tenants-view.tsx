@@ -27,6 +27,7 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { OemOnly } from "@/components/oem-only";
+import { STICKY_CELL, STICKY_HEAD } from "@/lib/sticky-column";
 import { type AdminRowView, NewTenantForm, TenantAdminsCell, TenantStatusButton } from "@/components/admin/tenant-onboarding";
 import {
   PLAN_LABEL,
@@ -172,11 +173,12 @@ function TenantsView({
               利用プラン（使える機能と月の上限）・登録社員数・契約状況を確認できます。プランの変更は運営が行います。
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <Table>
+          <CardContent>
+            {/* 横に流れても、どの行がどの会社か分かるよう企業名の列を左に固定する */}
+            <Table data-testid="tenants-table">
               <TableHeader>
                 <TableRow>
-                  <TableHead>企業名</TableHead>
+                  <TableHead className={STICKY_HEAD}>企業名</TableHead>
                   <TableHead>利用プラン</TableHead>
                   <TableHead className="text-right">登録社員数</TableHead>
                   <TableHead>テナント管理者</TableHead>
@@ -189,8 +191,8 @@ function TenantsView({
                 {accounts.map((t) => {
                   const status = STATUS_META[t.status];
                   return (
-                    <TableRow key={t.tenant_id}>
-                      <TableCell>
+                    <TableRow key={t.tenant_id} className="group">
+                      <TableCell className={STICKY_CELL} data-testid="tenant-name-cell">
                         <span className="flex flex-col">
                           <span className="font-medium">
                             {t.name ?? t.tenant_id}
@@ -206,7 +208,7 @@ function TenantsView({
                             <Badge variant="info" className="w-fit">
                               {plans[t.tenant_id].name}
                             </Badge>
-                            <span className="text-xs text-muted-foreground">
+                            <span className="block max-w-64 text-xs whitespace-normal text-muted-foreground">
                               {describePlan(plans[t.tenant_id].features).join("／") || "使える機能なし"}
                             </span>
                           </span>
