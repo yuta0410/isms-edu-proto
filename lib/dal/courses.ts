@@ -6,9 +6,10 @@
  * 状態：生成 → 編集（下書きの版）→ 承認（承認済みの版。courses.current_version_id）→ 配信。
  * 改訂は新しい版（version_no + 1）を下書きで作り、承認すると前の版は「廃止」になる。
  * 旧版の配信・受講記録は旧版に紐づいたまま残る（承認済みの版の中身は DB のトリガーで変えられない）。
- * 標準教材（運営が登録）：下書き＝AI下書き（配信不可）、承認済み＝確認済み（監修前）、監修済み。
- * 運営（OEM のパートナーの管理者）は教材スタジオから標準教材を下書きとして保存・承認できる（0019）。
- * 承認前の下書きは各社からは見えない（RLS）。監修済みにするのはこれまでどおり運営のスクリプトだけ。
+ * 標準教材：運営（OEM のパートナーの管理者）が教材スタジオで下書きを作り、「各社に提供」する（0019・0021。版は承認済みになる）。
+ * 提供した教材は各社の教材ライブラリに「未承認（運営提供）」で並び、各社の管理者が会社ごとに「承認」すると配信できる
+ * （tenant_course_approvals。追記のみ）。提供の取り消し（courses.withdrawn_at）で、未承認の会社の一覧からは下がる。
+ * 提供前の下書きは各社からは見えない（RLS）。監修の印（監修前・監修済み）はこれまでどおり運営のスクリプトだけが付ける。
  */
 import "server-only";
 
@@ -41,6 +42,14 @@ export interface CourseRow {
   sourceTitle: string | null;
   /** 動画のある版のうち最も新しい版の番号（見える動画だけ。今の版より古ければ「内容が古い」） */
   videoVersionNo: number | null;
+  /** 標準教材：運営が提供中か（提供を取り消すと false） */
+  provided: boolean;
+  /** 標準教材：この会社が承認した最も新しい版（会社の管理者の画面。OEM では null） */
+  approval: { versionId: string; versionNo: number; approvedAt: string; approvedBy: string } | null;
+  /** 標準教材：今の版を承認した会社の数（OEM の画面） */
+  approvedTenants: number;
+  /** 配信できるか（承認済みの版がある。標準教材は、この会社が今の版を承認している） */
+  deliverable: boolean;
 }
 
 export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
@@ -62,6 +71,12 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
       draft_no: number | null;
       source_title: string | null;
       video_version_no: number | null;
+      withdrawn: boolean;
+      ap_version_id: string | null;
+      ap_version_no: number | null;
+      ap_at: string | null;
+      ap_by: string | null;
+      approved_tenants: number;
     }>(sql`
       select c.id as course_id, c.slug, c.title, c.scope, c.estimated_minutes, t.slug as tenant_slug,
              (select count(*) from public.slides s
@@ -77,7 +92,12 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
              src.title as source_title,
              (select max(vv.version_no) from public.course_videos x
                 join public.course_versions vv on vv.id = x.course_version_id
-               where vv.course_id = c.id) as video_version_no
+               where vv.course_id = c.id) as video_version_no,
+             c.withdrawn_at is not null as withdrawn,
+             ap.course_version_id as ap_version_id, ap.version_no as ap_version_no,
+             to_char(ap.approved_at at time zone 'Asia/Tokyo', 'YYYY/MM/DD HH24:MI') as ap_at, ap.approved_by_label as ap_by,
+             (select count(distinct a.tenant_id) from public.tenant_course_approvals a
+               where a.course_version_id = c.current_version_id)::int as approved_tenants
         from public.courses c
         left join public.tenants t on t.id = c.tenant_id
         left join public.course_versions cv on cv.id = c.current_version_id
@@ -85,6 +105,11 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
                             where v.course_id = c.id and v.status = 'draft' and c.scope in ('tenant', 'standard')
                             order by v.version_no desc limit 1) d on true
         left join public.courses src on src.id = c.source_course_id
+        -- この会社が承認した最も新しい版（RLS で自社の承認だけが見える。OEM では使わない）
+        left join lateral (select a.course_version_id, av.version_no, a.approved_at, a.approved_by_label
+                             from public.tenant_course_approvals a join public.course_versions av on av.id = a.course_version_id
+                            where a.course_id = c.id and a.tenant_id = app.active_tenant_id()
+                            order by av.version_no desc limit 1) ap on c.scope = 'standard'
        where c.archived_at is null
          -- 標準教材の下書き（まだ一度も承認されていないもの）は、運営（OEM の管理者）にだけ見える（RLS。0019）
        order by c.scope = 'tenant' desc, c.updated_at desc, c.title`),
@@ -104,6 +129,13 @@ export async function listCourses(ctx: DalContext): Promise<CourseRow[]> {
     draft: r.draft_id ? { versionId: r.draft_id, versionNo: r.draft_no ?? 1 } : null,
     sourceTitle: r.source_title,
     videoVersionNo: r.video_version_no,
+    provided: r.scope === "standard" ? !!r.cur_id && !r.withdrawn : true,
+    approval:
+      r.ap_version_id && !ctx.isOem
+        ? { versionId: r.ap_version_id, versionNo: r.ap_version_no ?? 1, approvedAt: r.ap_at ?? "", approvedBy: r.ap_by ?? "—" }
+        : null,
+    approvedTenants: r.approved_tenants,
+    deliverable: !ctx.isOem && !!r.cur_id && (r.scope !== "standard" || r.ap_version_id === r.cur_id),
   }));
 }
 
@@ -311,7 +343,8 @@ export async function saveDraft(
 
 /**
  * 下書きの版を承認する。前の承認済みの版は「廃止」にし、教材の現在の版にする（以後この版の中身は変えられない）。
- * 運営（OEM の管理者）が標準教材を承認すると「確認済み（監修前）」になり、各社の教材ライブラリに並ぶ
+ * 運営（OEM の管理者）が標準教材の下書きを承認する＝「各社に提供」。各社の教材ライブラリに「未承認（運営提供）」で並ぶ
+ * （各社の管理者が会社ごとに承認すると配信できる。approveProvidedCourse）。取り消していた提供も元に戻す
  */
 export async function approveVersion(ctx: DalContext, versionId: string): Promise<{ ok: boolean; error?: string }> {
   const standard = ctx.isOem;
@@ -338,7 +371,8 @@ export async function approveVersion(ctx: DalContext, versionId: string): Promis
       if (standard) {
         // 標準教材は、承認した版の題名・説明・所要時間を教材の表示に使う（運営のスクリプトの承認と同じ）
         await tx.execute(sql`update public.courses set title = ${(v.deck.title || v.deck.keyword).slice(0, 100)},
-                               description = ${v.deck.description ?? ""}, estimated_minutes = ${v.deck.estimated_minutes ?? 10}
+                               description = ${v.deck.description ?? ""}, estimated_minutes = ${v.deck.estimated_minutes ?? 10},
+                               withdrawn_at = null
                               where id = ${v.courseId}`);
       }
       return { ok: true };
@@ -379,4 +413,69 @@ export async function discardDraft(ctx: DalContext, versionId: string): Promise<
 export async function getApprovedVersionForUse(ctx: DalContext, versionId: string): Promise<VersionInfo | null> {
   const v = await getVersion(ctx, versionId);
   return v && v.status === "approved" ? v : null;
+}
+
+/**
+ * 標準教材の提供を取り消す（withdraw）・もう一度提供する（運営だけ。RLS の courses_standard_update と app.can_manage_standard）。
+ * 取り消しても、すでに承認した会社の一覧には残り、配信もできる（承認の記録は追記のみで消えない）
+ */
+export async function setStandardProvided(ctx: DalContext, courseId: string, provided: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!ctx.isOem) return { ok: false, error: "運営（パートナーの管理者）だけが行えます" };
+  const res = await withDbContext(ctx.db, (tx) =>
+    tx.execute(sql`
+      update public.courses set withdrawn_at = ${provided ? null : sql`now()`}, updated_at = now()
+       where id = ${courseId} and scope = 'standard' and partner_id is null and tenant_id is null
+         and current_version_id is not null and archived_at is null and app.can_manage_standard()
+         and (withdrawn_at is null) = ${!provided}
+      returning id`),
+  ).catch(() => null);
+  if (!res || res.rows.length === 0) return { ok: false, error: provided ? "提供できる教材が見つかりません" : "提供を取り消せる教材が見つかりません" };
+  return { ok: true };
+}
+
+export type ApproveProvidedResult = { ok: true; created: boolean; approvedAt: string } | { ok: false; error: string };
+
+/** 会社の管理者が、運営提供の標準教材の今の版を承認する（会社ごと。DB の関数 app.approve_provided_course） */
+export async function approveProvidedCourse(ctx: DalContext, versionId: string): Promise<ApproveProvidedResult> {
+  if (ctx.isOem || !ctx.db.tenantId) return { ok: false, error: "会社の管理者だけが承認できます" };
+  try {
+    const { rows } = await withDbContext(ctx.db, (tx) =>
+      tx.execute<{ created: boolean; approved_at: string }>(
+        sql`select created, to_char(approved_at at time zone 'Asia/Tokyo', 'YYYY/MM/DD HH24:MI') as approved_at from app.approve_provided_course(${versionId}::uuid)`,
+      ),
+    );
+    if (!rows[0]) return { ok: false, error: "承認できませんでした" };
+    return { ok: true, created: rows[0].created, approvedAt: rows[0].approved_at };
+  } catch (e) {
+    const err = e as { cause?: { message?: string; code?: string }; message?: string; code?: string };
+    const msg = `${err.cause?.message ?? ""} ${err.message ?? ""}`;
+    if (msg.includes("approve_not_provided")) return { ok: false, error: "この教材の今の版は承認できません（提供が取り消されたか、新しい版に変わった可能性があります）" };
+    if (msg.includes("approve_not_allowed") || (err.cause?.code ?? err.code) === "42501") return { ok: false, error: "承認する権限がありません（閲覧のみの管理者は承認できません）" };
+    console.error("[courses] 標準教材の承認に失敗", err.cause?.code ?? err.code ?? "unknown");
+    return { ok: false, error: "承認できませんでした" };
+  }
+}
+
+export interface CourseApprovalRecord {
+  courseTitle: string;
+  versionNo: number;
+  approvedAt: string;
+  approvedBy: string;
+  note: string | null;
+}
+
+/** 自社の標準教材の承認の記録（証跡・記録の画面。新しい順） */
+export async function listCourseApprovals(ctx: DalContext): Promise<CourseApprovalRecord[]> {
+  if (ctx.isOem) return [];
+  const { rows } = await withDbContext(ctx.db, (tx) =>
+    tx.execute<{ title: string; version_no: number; approved_at: string; approved_by_label: string; note: string | null }>(sql`
+      select c.title, v.version_no, to_char(a.approved_at at time zone 'Asia/Tokyo', 'YYYY/MM/DD HH24:MI') as approved_at,
+             a.approved_by_label, a.note
+        from public.tenant_course_approvals a
+        join public.course_versions v on v.id = a.course_version_id
+        join public.courses c on c.id = a.course_id
+       where a.tenant_id = app.active_tenant_id()
+       order by a.approved_at desc, c.title limit 200`),
+  );
+  return rows.map((r) => ({ courseTitle: r.title, versionNo: r.version_no, approvedAt: r.approved_at, approvedBy: r.approved_by_label, note: r.note }));
 }

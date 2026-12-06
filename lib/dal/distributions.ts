@@ -10,7 +10,9 @@ import { sql } from "drizzle-orm";
 import { withDbContext } from "@/lib/db";
 import type { DistributionRecord, NotifyChannel } from "@/lib/types";
 
-import { formatJst, type DalContext } from "./context";
+import { formatJst } from "@/lib/format-jst";
+
+import type { DalContext } from "./context";
 import { listDeliverySummaries } from "./enrollments";
 
 export async function listDistributions(ctx: DalContext): Promise<DistributionRecord[]> {

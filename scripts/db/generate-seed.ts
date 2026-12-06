@@ -556,6 +556,20 @@ emit(
 const courseTitle = (slug: string) =>
   COURSES.find((c) => c.id === slug)?.title ?? STOCK_COURSES.find((s) => s.id === slug)?.title ?? slug;
 
+// 標準教材は、配信の前に各社の承認が要る（0021）。デモの配信に合わせて承認の記録を入れる（承認者は各社の管理者の表示名）
+emit(
+  `insert into public.tenant_course_approvals (partner_id, tenant_id, course_id, course_version_id, approved_by_label, approved_at)
+select distinct on (x.tenant_id, x.version_id) ${lit(partnerId)}::uuid, x.tenant_id::uuid, c.id, v.id, 'デモの管理者', x.at::timestamptz
+  from (values
+${[...new Map(deliveries.map((d) => [`${tenantId(d.corp)}:${versionId(d.course, 1)}`, d])).values()]
+  .map((d) => `    (${lit(tenantId(d.corp))}, ${lit(versionId(d.course, 1))}, ${lit(ts(d.distributedMin - 60))})`)
+  .join(",\n")}
+  ) as x(tenant_id, version_id, at)
+  join public.course_versions v on v.id = x.version_id::uuid
+  join public.courses c on c.id = v.course_id
+ where c.scope = 'standard'
+ order by x.tenant_id, x.version_id, x.at;`,
+);
 emit(
   insert(
     "public.deliveries",

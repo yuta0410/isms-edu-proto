@@ -11,7 +11,9 @@ import type { Enrollment } from "@/constants/enrollments";
 import { withDbContext } from "@/lib/db";
 import { courses, courseVersions, deliveries, enrollments, members, tenants } from "@/lib/db/schema";
 
-import { formatJst, type DalContext } from "./context";
+import { formatJst } from "@/lib/format-jst";
+
+import type { DalContext } from "./context";
 
 /** 配信ごとの集計（会社・教材の単位で足し合わせられる形） */
 export interface DeliverySummary {

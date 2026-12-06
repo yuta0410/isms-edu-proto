@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { CourseApprovalRecord } from "@/lib/dal/courses";
 import type { EvidenceListItem, EvidenceOptions } from "@/lib/dal/evidence";
 
 /** ブラウザで PDF を保存させる */
@@ -34,7 +35,18 @@ const selectClass = "h-9 w-full rounded-md border border-input bg-transparent px
  * 証跡（受講記録の証明・実施報告）の発行（T15）。期間・教材・グループで絞り込み、サーバーで PDF を作る。
  * 発行した PDF のハッシュ値を記録し、PDF の QR コードから開く検証ページで照合できる。
  */
-export function EvidenceView({ options, reports, defaults }: { options: EvidenceOptions; reports: EvidenceListItem[]; defaults: { from: string; to: string } }) {
+export function EvidenceView({
+  options,
+  reports,
+  defaults,
+  approvals = [],
+}: {
+  options: EvidenceOptions;
+  reports: EvidenceListItem[];
+  defaults: { from: string; to: string };
+  /** 標準教材の自社の承認の記録（0021。追記のみ） */
+  approvals?: CourseApprovalRecord[];
+}) {
   const router = useRouter();
   const [from, setFrom] = useState(defaults.from);
   const [to, setTo] = useState(defaults.to);
@@ -202,6 +214,43 @@ export function EvidenceView({ options, reports, defaults }: { options: Evidence
                         )}
                       </div>
                     </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+
+        <section className="rounded-md border bg-card" aria-label="標準教材の承認の記録">
+          <div className="flex items-center gap-2 border-b px-4 py-2 text-sm font-semibold">
+            標準教材の承認の記録
+            <span className="font-normal text-muted-foreground">{approvals.length} 件</span>
+          </div>
+          <p className="px-4 pt-2 text-xs text-muted-foreground">
+            運営が提供した標準教材を、自社で承認した記録です（追記のみで、変更・削除はできません）。証跡 PDF の「使用教材と改訂履歴」にも載ります。
+          </p>
+          {approvals.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-muted-foreground">まだ承認した標準教材はありません。</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-4">教材</TableHead>
+                  <TableHead>版</TableHead>
+                  <TableHead>承認日時</TableHead>
+                  <TableHead className="pr-4">承認者</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {approvals.map((a) => (
+                  <TableRow key={`${a.courseTitle}-${a.versionNo}-${a.approvedAt}`}>
+                    <TableCell className="pl-4 whitespace-normal">
+                      <span className="block">{a.courseTitle}</span>
+                      {a.note && <span className="block text-xs text-muted-foreground">{a.note}</span>}
+                    </TableCell>
+                    <TableCell className="tabular-nums">第{a.versionNo}版</TableCell>
+                    <TableCell className="tabular-nums">{a.approvedAt}</TableCell>
+                    <TableCell className="pr-4">{a.approvedBy}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

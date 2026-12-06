@@ -19,7 +19,7 @@ export default async function PrintCoursePage({ params }: { params: Promise<{ ve
   if (!v) notFound();
   const d = v.deck;
   const state =
-    v.status === "draft" ? (v.scope === "standard" ? "AI下書き" : "下書き（未承認）") : v.scope === "standard" && v.supervision === "unsupervised" ? "監修前" : v.supervision === "supervised" ? "監修済み" : null;
+    v.status === "draft" ? (v.scope === "standard" ? "下書き（未提供）" : "下書き（未承認）") : v.scope === "standard" && v.supervision === "unsupervised" ? "監修前" : v.supervision === "supervised" ? "監修済み" : null;
   const sess = ctx.admin.session;
   const company = sess?.mode === "tenant" ? (sess.tenants.find((t) => t.id === sess.tenantId)?.name ?? null) : null;
 

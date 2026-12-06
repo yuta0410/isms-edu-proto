@@ -213,6 +213,22 @@ insert into public.quizzes (id, course_version_id, position, question, options, 
   ('e6762d6e-22b4-5808-bb01-45039153a517', '90909f05-478c-53bf-a476-82fdfcee85f9', 1, '標的型攻撃メールが疑われる場合の対応として最も適切なものはどれですか？', array['とりあえず添付ファイルを開いて内容を確認する', '本物か確かめるため記載のリンクからログインしてみる', 'リンクや添付を開かず、差出人や内容を確認し不審なら報告する', '自分宛でなさそうなので無視して放置する']::text[], 2, '不審なメールはリンク・添付を開かず、差出人や文面を確認したうえで情報システム部門へ報告するのが基本です。', 'phishing'),
   ('a97ca553-6e44-529d-ab3a-dca7c319eb6f', '90909f05-478c-53bf-a476-82fdfcee85f9', 2, '不審な添付ファイルを誤って開いてしまった直後の初動として適切なものはどれですか？', array['様子を見て、何も起きなければ報告しない', 'ネットワークから切断し、ただちに情報システム部門へ報告する', '自分でウイルス対策ソフトを入れ直してから考える', '周囲に知られないよう端末を再起動して隠す']::text[], 1, '感染拡大を防ぐため、まずネットワークから切断し、隠さず速やかに報告することが最優先です。', 'malware');
 
+insert into public.tenant_course_approvals (partner_id, tenant_id, course_id, course_version_id, approved_by_label, approved_at)
+select distinct on (x.tenant_id, x.version_id) '73c5d236-8324-5160-9f84-55579ad972d3'::uuid, x.tenant_id::uuid, c.id, v.id, 'デモの管理者', x.at::timestamptz
+  from (values
+    ('739a87c5-40d6-5286-91e3-6bfec6a1e6fe', 'cbe4b252-a95b-585d-b0d5-0b5fe7da672e', '2026-09-25 08:00:00+09'),
+    ('739a87c5-40d6-5286-91e3-6bfec6a1e6fe', 'f294312e-fa9c-5458-aefd-420bbcf03ff2', '2026-10-01 09:30:00+09'),
+    ('23d4671b-5638-53c7-8a2e-2f5596554e8b', '90909f05-478c-53bf-a476-82fdfcee85f9', '2026-10-06 12:15:00+09'),
+    ('23d4671b-5638-53c7-8a2e-2f5596554e8b', 'f294312e-fa9c-5458-aefd-420bbcf03ff2', '2026-09-15 07:45:00+09'),
+    ('fbbe6a59-e41a-5a63-8470-988f44a37b7f', 'cbe4b252-a95b-585d-b0d5-0b5fe7da672e', '2026-09-18 16:00:00+09'),
+    ('23d4671b-5638-53c7-8a2e-2f5596554e8b', 'cbe4b252-a95b-585d-b0d5-0b5fe7da672e', '2026-05-25 17:00:00+09'),
+    ('fbbe6a59-e41a-5a63-8470-988f44a37b7f', 'f294312e-fa9c-5458-aefd-420bbcf03ff2', '2026-05-30 17:00:00+09'),
+    ('739a87c5-40d6-5286-91e3-6bfec6a1e6fe', '90909f05-478c-53bf-a476-82fdfcee85f9', '2026-05-31 17:00:00+09')
+  ) as x(tenant_id, version_id, at)
+  join public.course_versions v on v.id = x.version_id::uuid
+  join public.courses c on c.id = v.course_id
+ where c.scope = 'standard'
+ order by x.tenant_id, x.version_id, x.at;
 insert into public.deliveries (id, partner_id, tenant_id, course_version_id, title, due_on, auto_remind, channels, status, distributed_at) values
   ('ea3f4b54-2a3b-51a4-a29f-5537f7dcdf55', '73c5d236-8324-5160-9f84-55579ad972d3', '739a87c5-40d6-5286-91e3-6bfec6a1e6fe', 'cbe4b252-a95b-585d-b0d5-0b5fe7da672e', '個人情報の適切な取り扱い', '2026-10-31', true, array['email', 'line', 'slack']::text[], 'active', '2026-09-25 09:00:00+09'),
   ('b5ba0aa2-b880-5790-bc8a-225b91bd4487', '73c5d236-8324-5160-9f84-55579ad972d3', '739a87c5-40d6-5286-91e3-6bfec6a1e6fe', 'f294312e-fa9c-5458-aefd-420bbcf03ff2', 'パスワード管理と多要素認証', '2026-10-19', true, array['email', 'slack']::text[], 'active', '2026-10-01 10:30:00+09'),

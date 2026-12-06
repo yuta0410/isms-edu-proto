@@ -368,7 +368,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
     if (
       !confirm(
         isOem
-          ? `第${saved.versionNo}版を「確認済み（監修前）」として承認しますか？承認すると全社共通の標準教材として各社の教材ライブラリに並び、この版の内容は変更できなくなります。`
+          ? `第${saved.versionNo}版を各社に提供しますか？提供すると、すべての契約企業の教材ライブラリに「未承認（運営提供）」として並び、各社の管理者が承認すると配信できるようになります。この版の内容は変更できなくなります。`
           : `第${saved.versionNo}版を承認しますか？承認すると配信できるようになり、この版の内容は変更できなくなります。`,
       )
     )
@@ -378,7 +378,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
     try {
       const res = await approveVersionAction(saved.versionId);
       if (!res.ok || !res.slug) {
-        setSaveError(res.error ?? "承認できませんでした");
+        setSaveError(res.error ?? (isOem ? "提供できませんでした" : "承認できませんでした"));
         return;
       }
       setApproved({ slug: res.slug, versionNo: saved.versionNo });
@@ -960,10 +960,10 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                   <>
                     <Badge variant="success">
                       <CheckCircle2 className="size-3" />
-                      {isOem ? `第${approved.versionNo}版を確認済み（監修前）として承認` : `第${approved.versionNo}版を承認済み`}
+                      {isOem ? `第${approved.versionNo}版を各社に提供済み` : `第${approved.versionNo}版を承認済み`}
                     </Badge>
                     <span className="ml-2">
-                      {isOem ? "全社共通の標準教材として、各社の教材ライブラリに並びます。" : "配信できます。教材ライブラリにも表示されます。"}
+                      {isOem ? "各社の教材ライブラリに「未承認（運営提供）」として並びます。各社の管理者が承認すると配信できます。" : "配信できます。教材ライブラリにも表示されます。"}
                     </span>
                     {renderNote && (
                       <p role="status" className={`mt-1 ${renderNote.ok ? "text-muted-foreground" : "text-destructive"}`}>
@@ -976,7 +976,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                     <Badge variant="info">第{saved!.versionNo}版の下書きを保存済み</Badge>
                     <span className="ml-2">
                       {isOem
-                        ? "内容を確認したら「確認済み（監修前）として承認」してください。承認するまで各社からは見えません。"
+                        ? "内容を確認したら「各社に提供」してください。提供するまで各社からは見えません。"
                         : "内容を確認したら「承認」してください。承認するまで配信できません。"}
                     </span>
                   </>
@@ -1030,8 +1030,8 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                         {publishing && isSaved ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
                         {isOem
                           ? output === "slides"
-                            ? "確認済み（監修前）として承認"
-                            : "確認済み（監修前）として承認し、動画を書き出す"
+                            ? "各社に提供"
+                            : "各社に提供し、動画を書き出す"
                           : output === "slides"
                             ? "承認して配信できるようにする"
                             : "承認して動画を書き出す"}

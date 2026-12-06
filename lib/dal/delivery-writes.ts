@@ -70,11 +70,16 @@ interface Recipient {
   email: string | null;
 }
 
-/** 配信できる教材（自社・監修・標準のうち、承認済みの版があるもの）。同じ slug なら自社版を優先 */
+/**
+ * 配信できる教材（自社・監修・標準のうち、承認済みの版があるもの）。同じ slug なら自社版を優先。
+ * 標準教材は、この会社が今の版を承認しているものだけ（0021。DB の配信のトリガーでも確かめる）
+ */
 async function resolveCourse(tx: DbTx, slug: string) {
   const { rows } = await tx.execute<{ version_id: string; title: string }>(sql`
     select c.current_version_id as version_id, c.title from public.courses c
      where c.slug = ${slug} and c.current_version_id is not null and c.archived_at is null
+       and (c.scope <> 'standard' or exists (select 1 from public.tenant_course_approvals a
+                                              where a.tenant_id = app.active_tenant_id() and a.course_version_id = c.current_version_id))
      order by case c.scope when 'tenant' then 0 when 'partner' then 1 else 2 end limit 1`);
   return rows[0] ?? null;
 }
@@ -176,7 +181,7 @@ export async function createDelivery(
   return withDbContext(ctx.db, async (tx) => {
     await tx.execute(sql`select app.lock_mail_quota()`); // 同時の配信・リマインドで上限を超えないよう順番待ち
     const course = await resolveCourse(tx, input.courseSlug);
-    if (!course) return { ok: false as const, error: "配信できる版（承認済み）がない教材です" };
+    if (!course) return { ok: false as const, error: "配信できる版（承認済み）がない教材です。標準教材は、教材ライブラリで「承認」してから配信できます" };
     const people = await groupRecipients(tx, input.groupIds);
     if (people.length === 0) return { ok: false as const, error: "選んだグループに有効な受講者がいません" };
     const q = await quota(tx);

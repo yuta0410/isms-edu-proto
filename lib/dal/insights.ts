@@ -89,17 +89,20 @@ export async function getTenantInsights(
         questions: number;
         supervision: string;
         last_delivered: string | null;
+        approved: boolean;
       }>(sql`
         select q.category, c.slug, c.title, c.estimated_minutes as minutes, count(*)::int as questions, v.supervision,
                (select to_char(max(d.distributed_at) at time zone 'Asia/Tokyo', 'YYYY-MM-DD')
                   from public.deliveries d join public.course_versions dv on dv.id = d.course_version_id
-                 where dv.course_id = c.id and d.status <> 'cancelled') as last_delivered
+                 where dv.course_id = c.id and d.status <> 'cancelled') as last_delivered,
+               exists (select 1 from public.tenant_course_approvals a
+                        where a.tenant_id = app.active_tenant_id() and a.course_version_id = v.id) as approved
           from public.courses c
           join public.course_versions v on v.id = c.current_version_id and v.status = 'approved'
           join public.quizzes q on q.course_version_id = v.id
-         where c.scope = 'standard' and c.archived_at is null
+         where c.scope = 'standard' and c.archived_at is null and c.withdrawn_at is null
            and q.category in (select jsonb_array_elements_text(${JSON.stringify(weak.map((w) => w.category))}::jsonb))
-         group by q.category, c.id, c.slug, c.title, c.estimated_minutes, v.supervision`);
+         group by q.category, c.id, c.slug, c.title, c.estimated_minutes, v.supervision, v.id`);
       suggestions = weak.map((w) => ({
         category: w.category,
         incorrectRate: w.incorrectRate,
@@ -119,6 +122,7 @@ export async function getTenantInsights(
             questions: r.questions,
             supervised: r.supervision === "supervised",
             lastDeliveredOn: r.last_delivered,
+            approved: r.approved,
           })),
       }));
     }

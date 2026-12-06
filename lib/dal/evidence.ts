@@ -13,7 +13,9 @@ import { appBaseUrl } from "@/lib/app-url";
 import { withDbContext, type DbTx } from "@/lib/db";
 import type { EvidenceFilters, EvidenceSnapshot } from "@/lib/evidence-types";
 
-import { formatJst, type DalContext } from "./context";
+import { formatJst } from "@/lib/format-jst";
+
+import type { DalContext } from "./context";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -138,10 +140,12 @@ async function collect(tx: DbTx, ctx: DalContext, f: EvidenceFilters) {
   const cList = courseIds.length > 0 ? sql.join(courseIds.map((id) => sql`${id}::uuid`), sql`, `) : sql`null::uuid`;
   const versions = await tx.execute<{
     course_id: string; title: string; scope: string; version_no: number; status: string; approved_at: Date | null;
-    supervision: string; change_note: string; content_sha256: string | null;
+    supervision: string; change_note: string; content_sha256: string | null; ta_at: Date | null; ta_by: string | null;
   }>(sql`
-    select c.id as course_id, c.title, c.scope, v.version_no, v.status, v.approved_at, v.supervision, v.change_note, v.content_sha256
+    select c.id as course_id, c.title, c.scope, v.version_no, v.status, v.approved_at, v.supervision, v.change_note, v.content_sha256,
+           ta.approved_at as ta_at, ta.approved_by_label as ta_by
       from public.courses c join public.course_versions v on v.course_id = c.id
+      left join public.tenant_course_approvals ta on ta.course_version_id = v.id and ta.tenant_id = app.active_tenant_id()
      where c.id in (${cList}) and v.status <> 'draft'
      order by c.title, v.version_no`);
   return { head: head.rows[0], courseLabel, groupLabel, learners: learners.rows, deliveries: deliveries.rows, versions: versions.rows };
@@ -180,6 +184,9 @@ function snapshotOf(data: NonNullable<Awaited<ReturnType<typeof collect>>>, f: E
       supervision: v.scope === "tenant" ? "—" : v.supervision === "supervised" ? "監修済み" : "監修前",
       change_note: v.change_note || "—",
       content_sha256: v.content_sha256,
+      ...(v.scope === "standard"
+        ? { company_approval: v.ta_at ? { approved_at: formatJst(new Date(v.ta_at)) ?? "", approved_by: v.ta_by ?? "—" } : null }
+        : {}),
     });
     courses.set(v.course_id, c);
   }

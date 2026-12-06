@@ -13,7 +13,7 @@ import { learnerLinkMail } from "@/lib/email/templates";
 import { newToken } from "@/lib/learner/tokens";
 
 import type { DalContext } from "./context";
-import { formatJst } from "./context";
+import { formatJst } from "@/lib/format-jst";
 
 export function learnerLinkUrl(raw: string): string {
   return `${appBaseUrl()}/learn/l/${raw}`;

@@ -166,11 +166,11 @@ export function TenantDashboard({
                           : "未配信"}
                       </span>
                       <Link
-                        href={`/admin/courses?deliver=${encodeURIComponent(c.slug)}`}
+                        href={c.approved === false ? "/admin/courses" : `/admin/courses?deliver=${encodeURIComponent(c.slug)}`}
                       >
                         <Button variant="ghost" size="sm" className="gap-1">
                           <Send className="size-3.5" />
-                          配信設定
+                          {c.approved === false ? "中身を見て承認" : "配信設定"}
                         </Button>
                       </Link>
                     </li>

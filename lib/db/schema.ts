@@ -233,6 +233,8 @@ export const courses = pgTable("courses", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
   archivedAt: tstz("archived_at"),
+  /** 標準教材の提供を取り消した日時（0021。承認した会社には残る） */
+  withdrawnAt: tstz("withdrawn_at"),
 });
 
 export const courseVersions = pgTable("course_versions", {
@@ -250,7 +252,7 @@ export const courseVersions = pgTable("course_versions", {
   createdAt: createdAt(),
   approvedBy: uuid("approved_by"),
   approvedAt: tstz("approved_at"),
-  /** 監修の状態（T14）。標準教材：下書き＝AI下書き、承認済み＋unsupervised＝確認済み（監修前）、承認済み＋supervised＝監修済み */
+  /** 監修の状態（T14）。標準教材：下書き＝提供前、承認済み＝運営が各社に提供（各社の承認は tenant_course_approvals。0021）。unsupervised＝監修前、supervised＝監修済み */
   supervision: text("supervision", { enum: ["unsupervised", "supervised"] }).notNull().default("unsupervised"),
   /** 作るときに選んだもの（0019）。video・both なら承認したときに動画の書き出しを依頼する */
   outputKind: text("output_kind", { enum: ["slides", "video", "both"] }).notNull().default("slides"),
@@ -599,4 +601,17 @@ export const renderJobEvents = pgTable("render_job_events", {
   attempt: smallint("attempt"),
   retryAt: tstz("retry_at"),
   payload: jsonb("payload"),
+});
+
+/** 標準教材の各社の承認（0021。追記のみ。書けるのは app.approve_provided_course だけ） */
+export const tenantCourseApprovals = pgTable("tenant_course_approvals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  partnerId: uuid("partner_id").notNull(),
+  tenantId: uuid("tenant_id").notNull(),
+  courseId: uuid("course_id").notNull(),
+  courseVersionId: uuid("course_version_id").notNull(),
+  approvedBy: uuid("approved_by"),
+  approvedByLabel: text("approved_by_label").notNull(),
+  approvedAt: tstz("approved_at").notNull().defaultNow(),
+  note: text("note"),
 });

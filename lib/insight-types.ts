@@ -26,6 +26,8 @@ export interface SuggestedCourse {
   supervised: boolean;
   /** この会社で最後に配信した日（未配信なら null） */
   lastDeliveredOn: string | null;
+  /** 自社が今の版を承認済みか（未承認なら配信の前に教材ライブラリで承認する。0021） */
+  approved: boolean;
 }
 
 export interface CategorySuggestion {

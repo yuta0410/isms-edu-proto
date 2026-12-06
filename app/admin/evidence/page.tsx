@@ -5,6 +5,7 @@
 import { EvidenceView } from "@/components/admin/evidence-view";
 import { TenantOnly } from "@/components/tenant-only";
 import { requireDalContext } from "@/lib/dal/context";
+import { listCourseApprovals } from "@/lib/dal/courses";
 import { getEvidenceOptions, listEvidence } from "@/lib/dal/evidence";
 
 /** 既定の期間：今日から1年前まで（日本時間） */
@@ -20,10 +21,10 @@ export default async function EvidencePage() {
   const ctx = await requireDalContext();
   const message = "証跡には受講者の氏名が含まれるため、各社の管理者が出力します。";
   if (ctx.isOem) return <TenantOnly message={message}>{null}</TenantOnly>;
-  const [options, reports] = await Promise.all([getEvidenceOptions(ctx), listEvidence(ctx)]);
+  const [options, reports, approvals] = await Promise.all([getEvidenceOptions(ctx), listEvidence(ctx), listCourseApprovals(ctx)]);
   return (
     <TenantOnly message={message}>
-      <EvidenceView options={options} reports={reports} defaults={defaultPeriod()} />
+      <EvidenceView options={options} reports={reports} defaults={defaultPeriod()} approvals={approvals} />
     </TenantOnly>
   );
 }

@@ -296,11 +296,19 @@ export async function renderEvidencePdf(s: EvidenceSnapshot): Promise<Uint8Array
     }
     w.y += 2;
     w.table(
-      cols([["版", 6, "center"], ["状態", 14], ["承認日時", 16], ["監修", 8], ["変更内容", 28], ["内容のハッシュ値（SHA-256・先頭16桁）", 28]]),
-      c.versions.map((v) => [`${v.no}`, v.status, v.approved_at ?? "—", v.supervision, v.change_note, v.content_sha256 ? v.content_sha256.slice(0, 16) : "—"]),
+      cols([["版", 5, "center"], ["状態", 12], ["承認・提供日時", 15], ["監修", 7], ["自社の承認", 19], ["変更内容", 20], ["内容のハッシュ値（SHA-256・先頭16桁）", 22]]),
+      c.versions.map((v) => [
+        `${v.no}`,
+        v.status,
+        v.approved_at ?? "—",
+        v.supervision,
+        v.company_approval === undefined ? "—" : v.company_approval ? `${v.company_approval.approved_at} ${v.company_approval.approved_by}` : "未承認",
+        v.change_note,
+        v.content_sha256 ? v.content_sha256.slice(0, 16) : "—",
+      ]),
     );
   }
-  w.paragraph("承認した版の内容は変更できず、改訂は新しい版として記録される。受講記録は受講した版に紐づいたまま残る。", 8, { color: MUTED });
+  w.paragraph("承認した版の内容は変更できず、改訂は新しい版として記録される。受講記録は受講した版に紐づいたまま残る。標準教材の「承認・提供日時」は運営が各社に提供した日時、「自社の承認」は自社の管理者が承認した日時と承認者（追記のみの記録）。", 8, { color: MUTED });
 
   // 4. 受講者明細
   w.heading("4. 受講者明細");

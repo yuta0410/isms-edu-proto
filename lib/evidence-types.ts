@@ -39,7 +39,11 @@ export interface EvidenceSnapshot {
     title: string;
     scope_label: string;
     used_versions: number[];
-    versions: { no: number; status: string; approved_at: string | null; supervision: string; change_note: string; content_sha256: string | null }[];
+    versions: {
+      no: number; status: string; approved_at: string | null; supervision: string; change_note: string; content_sha256: string | null;
+      /** 標準教材：自社の承認（日時・承認者。0021）。承認していない版は null。自社教材・監修教材は省く */
+      company_approval?: { approved_at: string; approved_by: string } | null;
+    }[];
   }[];
   deliveries: {
     title: string;

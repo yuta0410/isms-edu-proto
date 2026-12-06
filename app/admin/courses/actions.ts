@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { linkGeneration } from "@/lib/dal/ai-generations";
 import { recordAudit } from "@/lib/dal/audit";
 import { requireDalContext } from "@/lib/dal/context";
-import { discardDraft, getVersion, type OutputKind, saveDraft, type VersionInfo } from "@/lib/dal/courses";
+import { approveProvidedCourse, discardDraft, getVersion, type OutputKind, saveDraft, setStandardProvided, type VersionInfo } from "@/lib/dal/courses";
 import { approveAndRequestRender, listRenderJobs, renderAvailable, requestRender, retryDueRenderJobs, type RenderJobRow } from "@/lib/dal/render-jobs";
 import { listVersionVideos, type VideoInfo } from "@/lib/dal/videos";
 import { QUIZ_CATEGORIES } from "@/lib/deck-rules";
@@ -111,7 +111,8 @@ export async function approveVersionAction(
   if (!res.ok) return { ok: false, error: res.error };
   const v = await getVersion(ctx, versionId);
   await recordAudit(ctx, {
-    action: "course_version.approve",
+    // 運営が標準教材を承認する＝各社に提供する（0021）
+    action: v?.scope === "standard" ? "standard_course.provide" : "course_version.approve",
     targetType: "course_version",
     targetId: versionId,
     metadata: { course_slug: v?.courseSlug ?? null, title: v?.deck.title ?? null, version_no: v?.versionNo ?? null, scope: v?.scope ?? null },
@@ -129,6 +130,42 @@ export async function approveVersionAction(
     slug: v?.courseSlug,
     ...(res.render ? { render: { ok: res.render.ok && !res.render.error, ...(res.render.error ? { error: res.render.error } : {}) } } : {}),
   };
+}
+
+/** 運営：標準教材の提供を取り消す・もう一度提供する */
+export async function setStandardProvidedAction(courseId: string, provided: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!UUID.test(String(courseId))) return { ok: false, error: "教材が見つかりません" };
+  const ctx = await requireDalContext();
+  const res = await setStandardProvided(ctx, courseId, provided === true);
+  if (res.ok) {
+    await recordAudit(ctx, {
+      action: provided ? "standard_course.provide" : "standard_course.withdraw",
+      targetType: "course",
+      targetId: courseId,
+      metadata: { again: provided === true },
+    });
+  }
+  revalidatePath("/admin/courses");
+  return res;
+}
+
+/** 会社の管理者：運営提供の標準教材の今の版を承認する（会社ごと。承認すると配信できる） */
+export async function approveProvidedAction(versionId: string): Promise<{ ok: boolean; error?: string; approvedAt?: string }> {
+  if (!UUID.test(String(versionId))) return { ok: false, error: "版が見つかりません" };
+  const ctx = await requireDalContext();
+  const res = await approveProvidedCourse(ctx, versionId);
+  revalidatePath("/admin/courses");
+  if (!res.ok) return { ok: false, error: res.error };
+  if (res.created) {
+    const v = await getVersion(ctx, versionId);
+    await recordAudit(ctx, {
+      action: "standard_course.approve",
+      targetType: "course_version",
+      targetId: versionId,
+      metadata: { course_slug: v?.courseSlug ?? null, title: v?.deck.title ?? null, version_no: v?.versionNo ?? null, supervision: v?.supervision ?? null },
+    });
+  }
+  return { ok: true, approvedAt: res.approvedAt };
 }
 
 export async function discardDraftAction(versionId: string): Promise<{ ok: boolean }> {

@@ -152,6 +152,14 @@ async function prepareVideo(db: Client, coPartner: string): Promise<{ learner: L
       [versionId, coPartner, tenantId, VIDEO_CHAPTERS],
     );
   const delivery = async (versionId: string, title: string, mode: "slides" | "video") => {
+    // 標準教材は、配信の前に会社の承認が要る（0021）
+    await db.query(
+      `insert into public.tenant_course_approvals (partner_id, tenant_id, course_id, course_version_id, approved_by_label, note)
+       select $1, $2, v.course_id, v.id, '確認用', '確認用の配信のため' from public.course_versions v join public.courses c on c.id = v.course_id
+        where v.id = $3 and c.scope = 'standard'
+       on conflict (tenant_id, course_version_id) do nothing`,
+      [coPartner, tenantId, versionId],
+    );
     const { rows: found } = await db.query<{ id: string }>(
       "select id from public.deliveries where tenant_id = $1 and course_version_id = $2 limit 1",
       [tenantId, versionId],

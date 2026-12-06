@@ -33,6 +33,7 @@ const GUARDS: [string, string][] = [
   ["public.ai_api_calls", "ai_api_calls_append_only"],
   ["public.render_job_events", "render_job_events_append_only"],
   ["public.render_jobs", "render_jobs_append_only"],
+  ["public.tenant_course_approvals", "tenant_course_approvals_append_only"],
   ["public.ai_generations", "ai_generations_guard"],
   ["public.course_versions", "course_versions_guard"],
   ["public.slides", "slides_content_guard"],
@@ -51,6 +52,7 @@ const STEPS: [string, string][] = [
     "delete from public.evidence_reports where tenant_id = $1",
   ],
   ["送信履歴", "delete from public.mail_logs where tenant_id = $1"],
+  ["標準教材の承認の記録", "delete from public.tenant_course_approvals where tenant_id = $1"],
   [
     "Claude API の使用量",
     `delete from public.ai_api_calls where tenant_id = $1
@@ -108,6 +110,7 @@ const COUNT_TABLES = [
   "learning_events",
   "evidence_reports",
   "mail_logs",
+  "tenant_course_approvals",
   "ai_generations",
   "learner_sessions",
   "learner_link_tokens",

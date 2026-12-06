@@ -45,7 +45,7 @@ for (const isOem of [false, true]) {
   check(`${who}：既定はスライド・標準・8問・全社員向け`, checked(h, "output", "slides") && checked(h, "length", "standard") && checked(h, "quiz-count", "8") && checked(h, "audience", "all"));
   check(`${who}：見込みに API の料金（円・ドル）と書き出し時間が出る`, h.includes('data-testid="generate-estimate"') && /AI の生成（Claude API）：約 [\d.]+〜[\d.]+ 円/.test(h) && h.includes("ドル") && /動画の書き出し（動画にする場合）：約 \d+〜\d+ 分/.test(h));
 }
-check("OEM の説明は「承認したときに書き出し・全社共通の動画」", html({ isOem: true }).includes("全社共通の動画"));
+check("OEM の説明は「各社に提供したときに書き出し・全社共通の動画」", html({ isOem: true }).includes("「各社に提供」したときに書き出し、全社共通の動画"));
 check("会社の管理者の説明は「承認したあとに書き出し」", html({ isOem: false }).includes("承認したあとに書き出します"));
 
 console.log("\n■ 選んだ値と見込み");
