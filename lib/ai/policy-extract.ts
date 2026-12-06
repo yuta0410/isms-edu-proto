@@ -73,7 +73,7 @@ const TRANSCRIBE_PROMPT = `この PDF の本文を、そのままテキストに
 - ページ番号・ヘッダー・フッターの繰り返しは省く
 - 書き起こした本文だけを出力し、前置きや説明は書かない`;
 
-const RULES_SCHEMA = {
+export const RULES_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["is_policy", "title", "rules"],

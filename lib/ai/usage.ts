@@ -143,6 +143,22 @@ export function errorCodeOf(e: unknown, aborted: boolean): string {
   return "network";
 }
 
+/**
+ * API のエラーをログに残す形にする：HTTP の状態・エラーの種類・メッセージ・依頼の ID。
+ * プロンプトや教材の中身は入れない（Anthropic のエラーのメッセージは依頼の形の説明で、中身は含まない。念のため 300 文字まで）
+ */
+export function apiErrorSummary(e: unknown): string {
+  const x = (e ?? {}) as { status?: unknown; error?: unknown; requestID?: unknown; message?: unknown; name?: unknown };
+  const body = (x.error && typeof x.error === "object" ? x.error : {}) as { error?: { type?: unknown; message?: unknown }; type?: unknown; message?: unknown };
+  const inner = body.error && typeof body.error === "object" ? body.error : body;
+  const type = typeof inner.type === "string" ? inner.type : typeof x.name === "string" ? x.name : "unknown";
+  const raw = typeof inner.message === "string" ? inner.message : typeof x.message === "string" ? x.message : "";
+  const message = raw.replace(/\s+/g, " ").slice(0, 300);
+  const status = typeof x.status === "number" ? x.status : "-";
+  const id = typeof x.requestID === "string" ? ` request_id=${x.requestID}` : "";
+  return `status=${status} type=${type}${id} message=${message}`;
+}
+
 /** app.record_ai_call に渡す値（順番どおり。feature と generation_id は呼ぶ側が先頭に付ける） */
 export function recordParams(c: ApiCallRecord) {
   return [

@@ -10,7 +10,7 @@ export const SYSTEM = `${SYSTEM_PROMPT}\n\n${STRUCTURE_RULES}\n\n${SOURCE_RULES}
 
 const fmt = (r: { min: number; max: number }) => (r.min === r.max ? `${r.min}` : `${r.min}〜${r.max}`);
 
-/** 教材の長さ・問題数・対象（<deck_settings>）。数は出力の形（s01〜・q01〜）でも決めている */
+/** 教材の長さ・問題数・対象（<deck_settings>）。数が合わないときは受け取ったあとで合わせる（lib/ai/schema.ts の fitDeckOutput） */
 export function buildSettingsPrompt(o: GenerateOptions, x: { standard?: boolean; companyRule: "required" | "optional" | "none" }): string {
   const total = slideRange(o.length);
   const sections = SECTIONS.map((s) => {
@@ -24,9 +24,9 @@ export function buildSettingsPrompt(o: GenerateOptions, x: { standard?: boolean;
   const a = audienceSpec(o.audience);
   return [
     "<deck_settings>",
-    `教材の長さ：${lengthSpec(o.length).label}。スライドは合計 ${fmt(total)} 枚（s01〜）。各部の枚数：`,
+    `教材の長さ：${lengthSpec(o.length).label}。スライドは合計 ${fmt(total)} 枚（slides）。各部の枚数：`,
     ...sections,
-    `確認テスト：ちょうど ${o.quizCount} 問（q01〜q${String(o.quizCount).padStart(2, "0")}）。予備の問題（spare_quiz）：${SPARE_QUIZ} 問`,
+    `確認テスト：ちょうど ${o.quizCount} 問（quiz）。予備の問題（spare_quiz）：${SPARE_QUIZ} 問`,
     `対象：${a.label}。${a.prompt}`,
     "</deck_settings>",
   ].join("\n");

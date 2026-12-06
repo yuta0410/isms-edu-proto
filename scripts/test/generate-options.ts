@@ -1,6 +1,6 @@
 /**
  * 教材の長さ・問題数・対象の設定の確認（Claude API は呼ばない。模擬の生成だけ）：npm run test:generate-options
- * - 設定が AI への指示（<deck_settings>）と出力の形（s01〜・q01〜）に入る
+ * - 設定が AI への指示（<deck_settings>）と出力の形の説明に入る。出力の形が Claude API の構造化出力の制限に合う（文法が大きすぎない）
  * - 数が合わないときは作り直さずに（呼び出しは1回のまま）、削る・予備の問題で足す・スライドを分けて合わせる
  * - 送られてきた設定の読み取りと、見込み（API の料金・動画の書き出し時間）の計算
  * 画面の表示は scripts/test/generate-settings-ui.ts（react-server の条件なしで動かす）
@@ -45,7 +45,8 @@ const question = (i: number, bad = false) => ({
 });
 const sections = (counts: Partial<Record<Sec, number>>): Sec[] =>
   (["intro", "incident", "risk", "rule", "company_rule", "summary"] as Sec[]).flatMap((k) => Array(counts[k] ?? 0).fill(k));
-const keyed = (prefix: string, items: unknown[]) => Object.fromEntries(items.map((x, i) => [`${prefix}${String(i + 1).padStart(2, "0")}`, x]));
+// AI は配列で返す（構造化出力の形）
+const keyed = (_prefix: string, items: unknown[]) => items;
 const output = (secs: Sec[], quiz: unknown[], spare: unknown[] = [question(91), question(92)]) =>
   JSON.stringify({
     title: "テスト教材",
@@ -91,7 +92,9 @@ function mockClient(texts: string[]) {
 async function main() {
   const { generateDeck } = await import("@/lib/ai/generate");
   const { buildUserPrompt, SYSTEM } = await import("@/lib/ai/prompts");
-  const { deckJsonSchema, fitDeckOutput, normalizeDeckOutput } = await import("@/lib/ai/schema");
+  const { ADDITION_JSON_SCHEMA, DECK_JSON_SCHEMA, deckJsonSchema, fitDeckOutput, normalizeDeckOutput, QUIZ_ITEM_SCHEMA, SLIDE_ITEM_SCHEMA } = await import("@/lib/ai/schema");
+  const { structuredOutputProblems } = await import("@/lib/ai/schema-limits");
+  const { RULES_SCHEMA } = await import("@/lib/ai/policy-extract");
   const G = await import("@/lib/generate-options");
 
   // ============================================================== 1. 設定の読み取り
@@ -107,25 +110,46 @@ async function main() {
   for (const length of ["short", "standard", "long"] as const) {
     for (const quizCount of [5, 8, 10]) {
       const schema = deckJsonSchema({ length, quizCount }) as unknown as {
-        properties: Record<string, { required: string[]; properties: Record<string, unknown> }>;
+        properties: Record<string, { type: string; description: string }>;
       };
       const spec = G.lengthSpec(length).slides;
-      const sl = schema.properties.slides;
-      const qz = schema.properties.quiz;
+      const p = schema.properties;
       const ok =
-        sl.required.length === spec.min && Object.keys(sl.properties).length === spec.max &&
-        qz.required.length === quizCount && Object.keys(qz.properties).length === quizCount &&
-        schema.properties.spare_quiz.required.length === G.SPARE_QUIZ;
-      check(`出力の形：${length}・${quizCount}問 → スライド必須 ${sl.required.length}／最大 ${Object.keys(sl.properties).length}、問題 ${qz.required.length}`, ok);
+        p.slides.type === "array" && p.quiz.type === "array" && p.spare_quiz.type === "array" &&
+        p.slides.description.includes(`${spec.min}〜${spec.max} 枚`) && p.quiz.description.includes(`ちょうど ${quizCount} 問`) &&
+        p.spare_quiz.description.includes(`${G.SPARE_QUIZ} 問`);
+      const problems = structuredOutputProblems(schema);
+      check(`出力の形：${length}・${quizCount}問 → 配列・説明に ${spec.min}〜${spec.max} 枚・${quizCount} 問。構造化出力の制限に合う`, ok && problems.length === 0, problems.join(" / "));
     }
   }
-  const big = JSON.stringify(deckJsonSchema({ length: "long", quizCount: 10 }));
-  check("構造化出力で使えない配列の個数の制約（minItems・maxItems）を使っていない", !/minItems|maxItems/.test(big));
-  const optional = (() => {
-    const s = deckJsonSchema({ length: "long", quizCount: 10 }) as unknown as { properties: Record<string, { required?: string[]; properties?: Record<string, unknown> }> };
-    return Object.values(s.properties).reduce((a, p) => a + (p.properties ? Object.keys(p.properties).length - (p.required?.length ?? 0) : 0), 0);
-  })();
-  check("任意の項目は少ない（長めでも3つ）", optional === 3, `${optional}`);
+
+  console.log("\n■ Claude API の構造化出力の制限（送る前に確かめる）");
+  for (const [name, sch] of Object.entries({ "教材（従来の形）": DECK_JSON_SCHEMA, "自社規定の差し込み": ADDITION_JSON_SCHEMA, "社内規定の読み取り": RULES_SCHEMA })) {
+    const problems = structuredOutputProblems(sch);
+    check(`${name}の形は制限に合う`, problems.length === 0, problems.join(" / "));
+  }
+  // 2026-12-06 に本番で断られた形（スライド・問題を名前つきの必須項目で並べた）を、制限に合わないと判定できる
+  const rejected = {
+    type: "object", additionalProperties: false, required: ["slides", "quiz"],
+    properties: {
+      slides: { type: "object", additionalProperties: false, required: ["s01"], properties: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`s${i + 1}`, SLIDE_ITEM_SCHEMA])) },
+      quiz: { type: "object", additionalProperties: false, required: ["q01"], properties: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`q${i + 1}`, QUIZ_ITEM_SCHEMA])) },
+    },
+  };
+  check("本番で断られた形（compiled grammar is too large）は「大きすぎる」と判定する", structuredOutputProblems(rejected).some((x) => x.includes("文法が大きすぎて")));
+  check("使えない制約（minItems 2・maxItems・maxLength）を見つける",
+    structuredOutputProblems({ type: "array", minItems: 2, maxItems: 5, items: { type: "string", maxLength: 3 } }).length === 3);
+  check("additionalProperties: false のない形を見つける", structuredOutputProblems({ type: "object", properties: {} }).length === 1);
+  {
+    const { apiErrorSummary } = await import("@/lib/ai/usage");
+    const e = Object.assign(new Error("400 {...}"), {
+      status: 400, requestID: "req_test",
+      error: { type: "error", error: { type: "invalid_request_error", message: "The compiled grammar is too large, which would cause performance issues." } },
+    });
+    const line = apiErrorSummary(e);
+    check("断られた理由をログの1行にする（状態・種類・メッセージ・依頼の ID）",
+      line === "status=400 type=invalid_request_error request_id=req_test message=The compiled grammar is too large, which would cause performance issues.", line);
+  }
 
   for (const a of G.AUDIENCE_OPTIONS) {
     const p = buildUserPrompt({ keyword: "パスワード", options: { length: "short", quizCount: 5, audience: a.value } });
@@ -161,7 +185,7 @@ async function main() {
   {
     const secs = sections({ intro: 1, incident: 1, risk: 1, rule: 1, summary: 1 }).filter((x) => x !== "risk");
     const raw = JSON.parse(output(secs, q(5)));
-    raw.slides.s03.narration = SENT.repeat(4); // 一般ルールのスライドのナレーションを長くする
+    raw.slides[2].narration = SENT.repeat(4); // 一般ルールのスライドのナレーションを長くする
     const rr = fitDeckOutput(normalizeDeckOutput(raw), { length: "short", quizCount: 5 });
     const ss = rr.deck.slides as { section: string; title: string; bullets: string[]; narration: string }[];
     check(
@@ -182,13 +206,15 @@ async function main() {
   for (const c of cases) {
     const m = mockClient([output(c.secs, q(c.quizCount))]);
     const out = await generateDeck({ keyword: "パスワード", options: { length: c.length, quizCount: c.quizCount, audience: "new_hire" } }, () => {}, undefined, { client: m.client });
-    const sch = m.sent[0]?.output_config.format.schema as { properties: { quiz: { required: string[] } } };
+    const sch = m.sent[0]?.output_config.format.schema as { properties: { quiz: { description: string } } };
     check(
       `${c.length}・${c.quizCount}問：成功・呼び出し1回・${out.deck?.slides.length}枚・${out.deck?.quiz.length}問`,
       out.status === "succeeded" && m.sent.length === 1 && out.deck?.slides.length === c.secs.length && out.deck?.quiz.length === c.quizCount,
       out.error ?? "",
     );
-    check(`  送った形の問題数 ${sch.properties.quiz.required.length}・指示に新入社員向け`, sch.properties.quiz.required.length === c.quizCount && m.sent[0].messages[0].content.includes("対象：新入社員向け"));
+    check(`  送った形と指示に問題数（ちょうど ${c.quizCount} 問）・指示に新入社員向け`,
+      sch.properties.quiz.description.includes(`ちょうど ${c.quizCount} 問`) && m.sent[0].messages[0].content.includes(`ちょうど ${c.quizCount} 問`) &&
+        m.sent[0].messages[0].content.includes("対象：新入社員向け") && structuredOutputProblems(sch).length === 0);
   }
   {
     // 数が合わない出力（問題 10・スライド 13）→ 作り直さずに合わせる

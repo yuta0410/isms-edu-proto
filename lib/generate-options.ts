@@ -118,7 +118,7 @@ export function parseGenerateOptions(raw: unknown): GenerateOptions | null {
 /**
  * 見込みの元にする数（目安）。
  * - トークン：1枚（タイトル・要点・ナレーション 150〜300 字・出典の項目）約 550、1問（問題・選択肢4つ・解説・選択肢ごとの解説）約 600、
- *   教材の題名などの残り約 600。入力は固定の指示（キャッシュ）約 4,000 ＋ 依頼の文 約 800。考える分の出力として 1 回 約 2,000 を足す
+ *   教材の題名などの残り約 600。入力は固定の指示（キャッシュ）約 4,000 ＋ 依頼の文 約 800。考える分の出力として 1 回 約 3,000 を足す（2026-12-06 の開発環境の実測：標準・8問で出力 15,657・$0.34）
  * - 動画・書き出し：本番の実績（2026-12-06。10枚の教材が 11 分の動画になり、書き出し用のサーバー 8 vCPU で 1,715 秒＝28.6 分）から、
  *   動画は 1枚 約 1 分＋はじめに・まとめで 約 1 分、書き出しは動画1分あたり 約 2.6 分
  */
@@ -126,7 +126,7 @@ export const ESTIMATE_RULE = {
   tokensPerSlide: 550,
   tokensPerQuestion: 600,
   outputBase: 600,
-  thinkingTokens: 2000,
+  thinkingTokens: 3000,
   systemTokens: 4000,
   promptTokens: 800,
   videoMinutesPerSlide: 1.0,

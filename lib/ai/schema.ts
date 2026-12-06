@@ -65,19 +65,15 @@ export const DECK_JSON_SCHEMA = {
 } as const;
 
 /**
- * 長さと問題数を指定した教材の形（構造化出力）。配列の個数の制約（minItems など）は構造化出力で使えないため、
- * スライドは s01・s02 …、問題は q01・q02 … という名前の項目にして、個数を出力の形で決める。
- * - スライド：最小の枚数までは必須、最大の枚数までは任意（例：標準なら s01〜s10 が必須、s11・s12 が任意）
- * - 問題：指定の問題数ちょうど（q01〜qNN がすべて必須）
- * - 予備の問題 spare_quiz：SPARE_QUIZ 問（本編の問題が形式に合わないときに入れ替える。作り直さずに問題数を合わせるため）
+ * 長さと問題数を指定した教材の形（構造化出力）。
+ * 構造化出力の制限：配列の個数の制約（minItems・maxItems）は使えず、項目ごとに形を並べると
+ * 「compiled grammar is too large」で断られる（2026-12-06 本番で 400。s01〜s12・q01〜q08 を名前つきの必須項目にしていた）。
+ * そのため形は配列のまま（スライド・問題・予備の問題の3つ）にし、数は指示（<deck_settings>）と説明で伝え、
+ * 受け取ったあとに fitDeckOutput で合わせる（作り直さない）。
+ * - 予備の問題 spare_quiz：SPARE_QUIZ 問（本編の問題が足りない・形式に合わないときに足す）
  */
-export const pad2 = (n: number) => String(n).padStart(2, "0");
-
 export function deckJsonSchema(o: { length: DeckLength; quizCount: number }) {
   const s = lengthSpec(o.length).slides;
-  const slideKeys = Array.from({ length: s.max }, (_, i) => `s${pad2(i + 1)}`);
-  const quizKeys = Array.from({ length: o.quizCount }, (_, i) => `q${pad2(i + 1)}`);
-  const spareKeys = Array.from({ length: SPARE_QUIZ }, (_, i) => `x${pad2(i + 1)}`);
   return {
     type: "object",
     additionalProperties: false,
@@ -87,31 +83,25 @@ export function deckJsonSchema(o: { length: DeckLength; quizCount: number }) {
       description: DECK_JSON_SCHEMA.properties.description,
       estimated_minutes: DECK_JSON_SCHEMA.properties.estimated_minutes,
       slides: {
-        type: "object",
-        additionalProperties: false,
-        description: `スライド。s01 から順に ${s.min}〜${s.max} 枚（${s.min} 枚目までは必須）。構成の順番どおりに並べる`,
-        required: slideKeys.slice(0, s.min),
-        properties: Object.fromEntries(slideKeys.map((k) => [k, SLIDE_ITEM_SCHEMA])),
+        type: "array",
+        items: SLIDE_ITEM_SCHEMA,
+        description: `スライド ${s.min}〜${s.max} 枚。構成の順番どおりに並べる`,
       },
       quiz: {
-        type: "object",
-        additionalProperties: false,
-        description: `確認テスト。ちょうど ${o.quizCount} 問（q01〜q${pad2(o.quizCount)}）`,
-        required: quizKeys,
-        properties: Object.fromEntries(quizKeys.map((k) => [k, QUIZ_ITEM_SCHEMA])),
+        type: "array",
+        items: QUIZ_ITEM_SCHEMA,
+        description: `確認テスト。ちょうど ${o.quizCount} 問`,
       },
       spare_quiz: {
-        type: "object",
-        additionalProperties: false,
+        type: "array",
+        items: QUIZ_ITEM_SCHEMA,
         description: `予備の問題 ${SPARE_QUIZ} 問。quiz と同じ作り方で、quiz と重複しない問題`,
-        required: spareKeys,
-        properties: Object.fromEntries(spareKeys.map((k) => [k, QUIZ_ITEM_SCHEMA])),
       },
     },
   } as const;
 }
 
-/** 名前つきの項目（s01・q01 …）を番号順の配列にする。配列で来たときはそのまま */
+/** 配列はそのまま。名前つきの項目（s01・q01 …。以前の形）で来たときは番号順の配列にする */
 function itemsOf(v: unknown, prefix: string): unknown[] {
   if (Array.isArray(v)) return v;
   if (!v || typeof v !== "object") return [];

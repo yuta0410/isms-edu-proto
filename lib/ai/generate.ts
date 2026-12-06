@@ -16,7 +16,7 @@ import type { SlideDeck } from "@/lib/types";
 import { aiConfig } from "./config";
 import { buildAdditionPrompt, buildUserPrompt, SYSTEM } from "./prompts";
 import { ADDITION_JSON_SCHEMA, deckJsonSchema, type DeckPolicyRule, fitDeckOutput, normalizeDeckOutput, validateAddition, validateDeck } from "./schema";
-import { type AiHooks, callFromMessage, errorCodeOf, failedCall } from "./usage";
+import { type AiHooks, apiErrorSummary, callFromMessage, errorCodeOf, failedCall } from "./usage";
 
 export type GenerateProgress =
   | { type: "attempt"; attempt: number; maxAttempts: number }
@@ -138,6 +138,8 @@ async function runStructured<T>(
       });
       message = await stream.finalMessage();
     } catch (e) {
+      // 断られた理由（エラーの種類とメッセージ）をログに残す。プロンプトや教材の中身は残さない
+      if (!signal?.aborted) console.warn(`[ai] API エラー（${attempt}回目）：${apiErrorSummary(e)}`);
       report(failedCall({ attempt, requestedModel: cfg.model, errorCode: errorCodeOf(e, Boolean(signal?.aborted)), durationMs: Date.now() - callStartedAt }));
       const reason = signal?.aborted
         ? "生成に時間がかかりすぎたため打ち切りました。もう一度お試しください"

@@ -43,7 +43,7 @@ const check = (label: string, cond: boolean, detail = "") => {
 // ---------------------------------------------------------------- 模擬の生成（Claude API は呼ばない）
 type Sec = "intro" | "incident" | "risk" | "rule" | "summary";
 const SENT = "これはテスト用のナレーションの一文で、受講者に向けて内容をわかりやすく丁寧に話します。";
-const keyed = (p: string, xs: unknown[]) => Object.fromEntries(xs.map((x, i) => [`${p}${String(i + 1).padStart(2, "0")}`, x]));
+const keyed = (_p: string, xs: unknown[]) => xs; // AI は配列で返す
 const q = (i: number) => ({
   category: "phishing", question: `問題${i}：この場面でどうしますか。`, options: ["A", "B", "C", "D"], answer_index: i % 4,
   explanation: "正解の理由です。", option_explanations: ["a", "b", "c", "d"],
