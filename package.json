@@ -37,7 +37,8 @@
     "test:generate-options": "tsx --conditions=react-server scripts/test/generate-options.ts && tsx scripts/test/generate-settings-ui.ts",
     "test:standard-studio": "tsx --conditions=react-server scripts/test/standard-studio.ts",
     "test:tenant-onboarding": "tsx --conditions=react-server scripts/test/tenant-onboarding.ts",
-    "test:course-approval": "tsx --conditions=react-server scripts/test/course-approval.ts"
+    "test:course-approval": "tsx --conditions=react-server scripts/test/course-approval.ts",
+    "test:admin-as-learner": "tsx --conditions=react-server scripts/test/admin-as-learner.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
