@@ -39,6 +39,7 @@ import {
   WeaknessMeters,
   summarizeDeliveries,
 } from "@/components/dashboard/shared";
+import { EmptyState } from "@/components/empty-state";
 
 /**
  * OEM（監査事業者）向け統括ダッシュボード。全テナントの健康状態を俯瞰し、
@@ -118,9 +119,9 @@ ${ws.partner.name}`
             title="契約企業ポートフォリオ"
             description="会社を登録すると、各社の受講状況・弱点分析がここに表示されます。"
           >
-            <p className="border-y py-4 text-sm text-muted-foreground">
+            <EmptyState className="border-y py-4">
               まだ契約企業がありません。会社の登録と管理者の招待は運営が行います（運用マニュアル「モニター企業を開設する」）。
-            </p>
+            </EmptyState>
           </DashboardSection>
         </div>
       </div>

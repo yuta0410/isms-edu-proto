@@ -26,6 +26,7 @@ import { deckSourceList } from "@/lib/sources";
 import { passRateText } from "@/lib/deck-rules";
 import { DEMO_MODE } from "@/lib/demo/mode";
 import type { Course } from "@/lib/types";
+import { Mascot } from "@/components/mascot";
 
 /** 「株式会社」などを除いた短い社名（ロゴの代わりのマーク・印影に使う） */
 function shortName(name: string): string {
@@ -208,7 +209,11 @@ export function CoursePlayer({
 
         {/* slide */}
         <div className="flex flex-1 flex-col rounded-md border border-slate-800 bg-slate-900 p-4 sm:p-8">
-          <h2 className="mb-4 font-heading text-2xl leading-tight font-bold sm:mb-6 sm:text-3xl">{slide.title}</h2>
+          <div className="mb-4 flex items-start gap-3 sm:mb-6">
+            {/* 受講の開始（1枚目） */}
+            {current === 0 && <Mascot pose="motivated" size="sm" onDark className="sm:size-16" />}
+            <h2 className="font-heading text-2xl leading-tight font-bold sm:text-3xl">{slide.title}</h2>
+          </div>
           <SlideBody slide={slide} />
 
           <div className="mt-auto pt-6 sm:pt-8">
@@ -330,7 +335,11 @@ function QuizView({
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
       <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <div className="mb-6 flex items-center gap-2">
-          <ListChecks className="size-5 text-primary-bright" />
+          {submitted ? (
+            <ListChecks className="size-5 text-primary-bright" />
+          ) : (
+            <Mascot pose="quiz-start" size="sm" onDark />
+          )}
           <h1 className="font-heading text-xl font-bold">確認テスト</h1>
           <span className="ml-auto text-xs text-slate-400">{passRateText(passRate)}で合格</span>
         </div>
@@ -379,10 +388,15 @@ function QuizView({
                   })}
                 </div>
                 {submitted && fb && (
-                  <div className="mt-2 flex flex-col gap-1 text-sm text-slate-400">
-                    {fb.chosen_explanation && <p>あなたの回答について：{fb.chosen_explanation}</p>}
-                    {reveal && fb.explanation && <p>解説：{fb.explanation}</p>}
-                    {!reveal && !fb.correct && !fb.chosen_explanation && <p>不正解です。スライドを見直してみましょう。</p>}
+                  <div className="mt-2 flex items-start gap-3 text-sm text-slate-400">
+                    {/* 1問ごとの答え合わせ（○×と同じ意味なので飾り） */}
+                    <Mascot pose={fb.correct ? "correct" : "incorrect"} size="sm" onDark />
+                    <div className="flex flex-col gap-1 pt-1">
+                      {fb.chosen_explanation && <p>あなたの回答について：{fb.chosen_explanation}</p>}
+                      {reveal && fb.explanation && <p>解説：{fb.explanation}</p>}
+                      {!reveal && !fb.correct && !fb.chosen_explanation && <p>不正解です。スライドを見直してみましょう。</p>}
+                      {fb.correct && !fb.chosen_explanation && !(reveal && fb.explanation) && <p>正解です。</p>}
+                    </div>
                   </div>
                 )}
               </div>
@@ -400,7 +414,8 @@ function QuizView({
         )}
 
         {failed && result && (
-          <div className="mt-8 border-y border-destructive/40 py-4 text-center">
+          <div className="mt-8 flex flex-col items-center border-y border-destructive/40 py-4 text-center">
+            <Mascot pose="face-sad" size="md" onDark className="mb-2" />
             <p className="font-medium text-destructive-bright">
               不合格：正答率 {rate}%（合格は{passRateText(result.passRate)}）
             </p>
@@ -410,9 +425,12 @@ function QuizView({
           </div>
         )}
         {passed && result && (
-          <p className="mt-8 border-y border-success/40 py-4 text-center font-medium text-success-bright">
-            合格：正答率 {rate}%（{result.correct}/{result.total}問）
-          </p>
+          <div className="mt-8 flex flex-col items-center border-y border-success/40 py-4 text-center">
+            <Mascot pose="face-joy" size="md" onDark className="mb-2" />
+            <p className="font-medium text-success-bright">
+              合格：正答率 {rate}%（{result.correct}/{result.total}問）
+            </p>
+          </div>
         )}
 
         {/* actions */}

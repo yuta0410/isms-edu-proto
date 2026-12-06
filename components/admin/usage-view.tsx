@@ -14,6 +14,7 @@ import {
 import type { TenantUsageRow, UsageBreakdown, UsageBreakdownRow } from "@/lib/dal/ai-usage";
 import { FEATURE_LABELS, toJpy, type Period } from "@/lib/usage-report";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/empty-state";
 
 /** 選んだ企業の値（運営は "ops"） */
 export const OPS_KEY = "ops";
@@ -180,7 +181,7 @@ export function UsageScreen({
         <section className="mb-8" aria-label="動画の書き出し">
           <h2 className="mb-2 text-sm font-semibold">動画の書き出し</h2>
           {renders.length === 0 ? (
-            <p className="text-sm text-muted-foreground">この期間の書き出しはありません。</p>
+            <EmptyState>この期間の書き出しはありません。</EmptyState>
           ) : (
             <div className="overflow-x-auto rounded-md border bg-card">
               <Table>
@@ -226,7 +227,7 @@ export function UsageScreen({
             {!selectedRow || !breakdown ? (
               <p className="text-sm text-muted-foreground">この企業は見られません。</p>
             ) : breakdown.day.length === 0 ? (
-              <p className="text-sm text-muted-foreground">この期間の使用はありません。</p>
+              <EmptyState>この期間の使用はありません。</EmptyState>
             ) : (
               <div className="grid gap-6 lg:grid-cols-2">
                 <BreakdownTable title="機能別" rows={breakdown.feature} label={(k) => FEATURE_LABELS[k] ?? k} rate={rate} />

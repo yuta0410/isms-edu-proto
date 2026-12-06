@@ -7,6 +7,7 @@ import { listRenderJobsAction, requestRenderAction } from "@/app/admin/courses/a
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { RenderJobRow, RenderStatus } from "@/lib/dal/render-jobs";
+import { Mascot } from "@/components/mascot";
 
 const STATUS: Record<RenderStatus, { label: string; variant: "info" | "warning" | "success" | "destructive" }> = {
   queued: { label: "待ち", variant: "info" },
@@ -108,7 +109,9 @@ export function RenderPanel({
           </Button>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        {/* 動画の書き出し中 */}
+        {state.available && canRequest && active && <Mascot pose="face-thinking" size="sm" />}
         {!state.available
           ? "動画の書き出し用のサーバーが、まだ設定されていません。"
           : !canRequest

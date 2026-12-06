@@ -43,6 +43,7 @@
     "test:admin-as-learner": "tsx --conditions=react-server scripts/test/admin-as-learner.ts",
     "test:member-list": "tsx scripts/test/member-list.ts",
     "test:service-name": "tsx --conditions=react-server scripts/test/service-name.ts",
+    "test:mascot": "tsx scripts/test/mascot.ts",
     "test:manual": "tsx --conditions=react-server scripts/test/manual-access.ts"
   },
   "dependencies": {

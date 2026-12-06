@@ -11,6 +11,7 @@ import type { VideoInfo } from "@/lib/dal/videos";
 // 受講用の再生部品（video/ の部品。Remotion は読み込まない。video/docs/integration-guide.md）
 import { LessonMp4Player, type LessonVideoEvent } from "@/video/src/player/mp4";
 import { VideoSources } from "@/components/video-sources";
+import { Mascot } from "@/components/mascot";
 
 type Ranges = [number, number][];
 
@@ -173,7 +174,11 @@ export function VideoLesson({
           <Link href={homeHref} className="hover:text-slate-200">
             ← 受講する教材の一覧
           </Link>
-          <span className="truncate">{title}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {/* 受講の開始（まだ1秒も見ていないとき） */}
+            {progress.videoRanges.length === 0 && <Mascot pose="motivated" size="sm" onDark />}
+            <span className="truncate">{title}</span>
+          </span>
         </div>
 
         {video.url ? (

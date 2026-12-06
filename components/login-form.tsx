@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ShieldCheck,
   Briefcase,
   Building2,
   ChevronRight,
@@ -27,6 +26,7 @@ import { demoSignIn } from "@/app/demo-login";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { SERVICE_NAME } from "@/lib/brand";
+import { Mascot } from "@/components/mascot";
 
 export interface DemoButton {
   key: string;
@@ -90,9 +90,7 @@ export function LoginForm({
       <div className="flex w-full max-w-md flex-col gap-6">
         {/* Logo + heading */}
         <div className="flex flex-col items-center gap-4 text-center">
-          <span className="flex size-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <ShieldCheck className="size-7" />
-          </span>
+          <Mascot pose="welcome" size="md" priority />
           <div>
             <h1 className="font-heading text-xl font-semibold">
               {SERVICE_NAME} ログイン

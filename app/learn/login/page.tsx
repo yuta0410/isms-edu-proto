@@ -14,6 +14,7 @@ export default async function LearnLoginPage({ searchParams }: { searchParams: P
   return (
     <AuthCard
       title="受講者の方へ"
+      mascot="welcome"
       description="受講は、メールなどで届いた受講リンクから始めます。リンクの期限が切れた・見つからない場合は、メールアドレスを入力すると新しいリンクが届きます。"
     >
       <div className="flex flex-col gap-6">

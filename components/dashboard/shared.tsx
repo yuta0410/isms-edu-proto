@@ -20,6 +20,7 @@ import { QUIZ_CATEGORY_LABEL } from "@/lib/deck-rules";
 import { MIN_ANSWERS, WEAK_RATE } from "@/lib/insight-types";
 import type { DeliverySummary } from "@/lib/dal/enrollments";
 import type { CourseStatus, QuizCategory } from "@/lib/types";
+import { EmptyState } from "@/components/empty-state";
 
 const STATUS_META: Record<
   CourseStatus,
@@ -382,9 +383,9 @@ export function DeliverySummaryTable({
               <TableRow>
                 <TableCell
                   colSpan={5}
-                  className="py-6 text-center text-muted-foreground"
+                  className="py-6 text-muted-foreground"
                 >
-                  配信はまだありません。
+                  <EmptyState className="justify-center">配信はまだありません。</EmptyState>
                 </TableCell>
               </TableRow>
             )}

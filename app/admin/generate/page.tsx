@@ -34,6 +34,7 @@ import { approveVersionAction, getVersionAction, saveDraftAction } from "@/app/a
 import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMITS } from "@/lib/deck-rules";
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
+import { Mascot } from "@/components/mascot";
 
 // Hybrid input: a curated set of common information-security topics + a free-text option.
 // `keyword` is the concise term fed to the generation pipeline.
@@ -618,8 +619,10 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
         <div className="flex h-[60vh] flex-col items-center justify-center gap-6 text-center text-muted-foreground">
           {loading ? (
             <>
-              <Loader2 className="size-12 animate-spin text-primary/60" />
+              {/* AI で教材を作っている間 */}
+              <Mascot pose="face-thinking" size="md" />
               <div className="flex flex-col items-center gap-2" aria-live="polite">
+                <Loader2 className="size-5 animate-spin text-primary/60" />
                 <p className="font-heading text-sm font-medium text-foreground">{progressText(progress)}</p>
                 <p className="text-xs text-muted-foreground">
                   「{resolvedKeyword}」の教材を AI が作成しています。1〜3分ほどかかります。この画面を開いたままお待ちください。

@@ -57,7 +57,8 @@ const PAGES = [
 ];
 
 // Next.js がサーバー側の描画で例外を出したときの画面の印
-const ERROR_MARKS = ['id="__next_error__"', "This page couldn", "Application error", "Internal Server Error"];
+// app/error.tsx（独自のエラー画面）は data-testid="error-page" を出す
+const ERROR_MARKS = ['id="__next_error__"', "This page couldn", "Application error", "Internal Server Error", 'data-testid="error-page"'];
 
 // 本番の画面に出てはいけない、デモの見本の文言（constants/ の見本から作る）
 const DEMO_TEXTS = [
@@ -491,6 +492,24 @@ async function main() {
     const demo = demoTextsIn(html);
     if (demo.length) ng(`${path}（ログイン前）：デモの見本の文言が出ている（${demo.join("、")}）`);
     else ok(`${path}（ログイン前）：デモの文言なし`);
+    // ファビコン（app/favicon.ico・icon1/2.png・apple-icon.png）とキャラクター（welcome）
+    const icons = ["/favicon.ico", "/icon1.png", "/icon2.png", "/apple-icon.png"].filter((h) => html.includes(`href="${h}`));
+    const mascot = /src="[^"]*mascot%2Fwelcome\.png|src="\/mascot\/welcome\.png/.test(html) && html.includes('data-testid="mascot-welcome"');
+    if (icons.length === 4 && mascot) ok(`${path}（ログイン前）：ファビコン4種とキャラクター（welcome）`);
+    else ng(`${path}（ログイン前）：ファビコン ${icons.length}/4・キャラクター ${mascot ? "あり" : "なし"}`);
+  }
+  // 画像そのものも、ログインせずに読める
+  for (const h of ["/favicon.ico", "/icon1.png", "/apple-icon.png", "/mascot/welcome.png"]) {
+    const r = await fetch(`${BASE}${h}`);
+    if (r.status === 200 && /image\//.test(r.headers.get("content-type") ?? "")) ok(`${h}：200（${r.headers.get("content-type")}）`);
+    else ng(`${h}：${r.status}`);
+  }
+  // 存在しないページは 404 で、キャラクター（face-surprised）を出す
+  {
+    const r = await fetch(`${BASE}/no-such-page-for-test`);
+    const html = await r.text();
+    if (r.status === 404 && html.includes('data-testid="mascot-face-surprised"')) ok("存在しないページ：404・キャラクター（face-surprised）");
+    else ng(`存在しないページ：${r.status}・キャラクター ${html.includes("mascot-face-surprised") ? "あり" : "なし"}`);
   }
   const { accounts, learner } = await prepare();
   for (const a of accounts) await check(a);

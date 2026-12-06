@@ -8,6 +8,7 @@ import { requireLearner } from "@/lib/learner/session";
 import { showManualFor } from "@/lib/manual/server";
 
 import { learnerLogoutAction } from "./actions";
+import { Mascot } from "@/components/mascot";
 
 const STATUS: Record<MyEnrollment["status"], { label: string; variant: "muted" | "warning" | "success" }> = {
   not_started: { label: "未受講", variant: "muted" },
@@ -53,11 +54,19 @@ export default async function LearnHomePage() {
 
       <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6 sm:py-10">
         <section className="flex flex-col gap-4">
-          <h2 className="font-heading text-lg font-semibold">受講すべき教材（{todo.length} 件）</h2>
+          <div className="flex items-center gap-3">
+            <Mascot pose="reading" size="sm" />
+            <h2 className="font-heading text-lg font-semibold">受講すべき教材（{todo.length} 件）</h2>
+          </div>
           {todo.length === 0 ? (
-            <p className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-              いま受講すべき教材はありません。新しい教材が配信されると、ここに表示されます。
-            </p>
+            <div className="flex flex-col items-center gap-2 rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+              {/* 配信された教材をすべて修了したとき／まだ何も配信されていないとき */}
+              <Mascot pose={done.length > 0 ? "face-fun" : "face-thinking"} size="md" />
+              <p>
+                {done.length > 0 ? "配信された教材をすべて修了しました。" : ""}
+                いま受講すべき教材はありません。新しい教材が配信されると、ここに表示されます。
+              </p>
+            </div>
           ) : (
             <ul className="divide-y border-y">
               {todo.map((r) => (

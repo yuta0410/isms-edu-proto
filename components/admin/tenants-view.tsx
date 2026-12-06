@@ -39,6 +39,7 @@ import {
 } from "@/constants/accounts";
 import { describePlan, type PlanSummary } from "@/lib/plans";
 import { formatDuration, type VideoWatchTenantRow } from "@/lib/video-watch";
+import { EmptyState } from "@/components/empty-state";
 
 const PLAN_VARIANT: Record<PlanCode, "muted" | "info" | "default"> = {
   light: "muted",
@@ -277,7 +278,7 @@ function VideoWatchByTenant({ rows }: { rows: VideoWatchTenantRow[] }) {
         動画で受講する配信の集計です。受講者一人ひとりの記録は、各社の管理者だけが見られます。平均と再生時間は、視聴した人が5人以上の企業だけ出します。
       </p>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">まだ契約企業がありません。</p>
+        <EmptyState>まだ契約企業がありません。</EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-md border bg-card">
           <Table>

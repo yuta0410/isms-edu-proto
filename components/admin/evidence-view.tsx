@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { CourseApprovalRecord } from "@/lib/dal/courses";
 import type { EvidenceListItem, EvidenceOptions } from "@/lib/dal/evidence";
+import { EmptyState } from "@/components/empty-state";
 
 /** ブラウザで PDF を保存させる */
 function saveBlob(blob: Blob, name: string) {
@@ -168,7 +169,7 @@ export function EvidenceView({
             <span className="font-normal text-muted-foreground">{reports.length} 件</span>
           </div>
           {reports.length === 0 ? (
-            <p className="px-4 py-6 text-sm text-muted-foreground">まだ発行していません。</p>
+            <EmptyState className="px-4 py-6">まだ発行していません。</EmptyState>
           ) : (
             <Table>
               <TableHeader>

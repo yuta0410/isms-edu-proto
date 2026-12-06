@@ -37,6 +37,7 @@ import { getWeakness } from "@/constants/evidence";
 import { tenantName } from "@/constants/tenants";
 import { RECORDING_OPPORTUNITIES } from "@/constants/recording-samples";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/empty-state";
 
 // 操作マニュアル動画の録画用のビルドか（ビルドのときに値が埋め込まれ、本番のビルドでは false の分岐ごと消える）
 const RECORDING = process.env.NEXT_PUBLIC_MANUAL_RECORDING === "1";
@@ -117,9 +118,7 @@ function PipelineView() {
           </div>
         </header>
         <div className="mx-auto max-w-6xl px-6 py-6">
-          <p className="border-y py-4 text-sm text-muted-foreground">
-            まだ提案はありません。
-          </p>
+          <EmptyState className="border-y py-4">まだ提案はありません。</EmptyState>
         </div>
       </div>
     );
