@@ -28,6 +28,9 @@ export interface TenantAccount {
   /** 会社名・業種（DB から読むとき。定数では constants/tenants.ts から引く） */
   name?: string;
   industry?: string | null;
+  /** DB の ID・運営のメモ（DB から読むとき。0020） */
+  db_id?: string;
+  note?: string | null;
 }
 
 export const TENANT_ACCOUNTS: TenantAccount[] = [

@@ -65,7 +65,9 @@ export function LoginForm({
         setError(
           error.status === 429
             ? "試行回数が多すぎます。しばらく待ってからお試しください。"
-            : "メールアドレスまたはパスワードが正しくありません。",
+            : error.status === 403 && error.message === "TENANT_SUSPENDED"
+              ? "ご利用の会社は現在停止中のため、ログインできません。運営事務局にお問い合わせください。"
+              : "メールアドレスまたはパスワードが正しくありません。",
         );
         return;
       }

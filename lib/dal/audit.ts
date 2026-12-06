@@ -3,7 +3,7 @@
  *
  * - 表は追記専用（更新・削除はトリガーと権限で禁止）。RLS により、書けるのは自分の操作を
  *   自分の会社（OEM は自分のパートナー）の分だけ。読めるのは自社の管理者と、OEM の自分の操作
- * - 記録するもの：ログイン、配信・リマインド、教材の承認、証跡の発行・再ダウンロード、
+ * - 記録するもの：ログイン、配信・リマインド、教材の承認、証跡の発行・再ダウンロード、会社の開設・管理者の招待・停止と再開、
  *   社内規定の登録・有効化・取り消し・削除、受講者の CSV 一括登録
  * - metadata には ID・件数・名称だけを入れる。受講者の氏名・メールアドレスなどの個人情報は入れない
  * - 記録に失敗しても操作そのものは止めない（エラーの種類だけをログに出す）。
@@ -32,7 +32,11 @@ export type AuditAction =
   | "policy.activate"
   | "policy.deactivate"
   | "policy.archive"
-  | "members.import";
+  | "members.import"
+  | "tenant.create"
+  | "tenant.invite"
+  | "tenant.suspend"
+  | "tenant.resume";
 
 export interface AuditEntry {
   action: AuditAction;

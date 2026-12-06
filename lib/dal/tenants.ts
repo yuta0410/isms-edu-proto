@@ -25,8 +25,10 @@ export async function listTenantAccounts(ctx: DalContext): Promise<TenantAccount
       audit_on: string | null;
       audit_type: string | null;
       admin_name: string | null;
+      db_id: string;
+      note: string | null;
     }>(sql`
-      select t.slug as tenant_id, t.display_name as name, t.industry, t.plan_code as plan,
+      select t.id as db_id, t.note, t.slug as tenant_id, t.display_name as name, t.industry, t.plan_code as plan,
              t.employee_count, t.status,
              t.contract_started_on::text, t.contract_renewal_on::text,
              t.audit_due_on::text as audit_on, t.audit_type,

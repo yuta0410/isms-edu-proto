@@ -13,7 +13,7 @@ import { WorkspaceProvider } from "@/lib/workspace";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getAdminContext();
   if (!ctx) redirect("/");
-  if (!ctx.session) return <NoAccess email={ctx.user.email} />;
+  if (!ctx.session) return <NoAccess email={ctx.user.email} suspended={ctx.suspended} />;
   return (
     <WorkspaceProvider session={ctx.session}>
       <AdminFrame>{children}</AdminFrame>

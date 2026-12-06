@@ -9,17 +9,20 @@
  * - ログインの回数制限（T23）：同じ接続元から、ログインは1分に5回、再設定メールの依頼は10分に3回まで。
  *   記録はサーバーのメモリ上（本番の Vercel では、同時に動く複数のサーバーの間で共有されない）
  * - ログインに成功したら監査ログ（audit_events）に記録する（lib/dal/audit.ts）
+ * - 停止中の会社の管理者はログインできない（セッションを作る前に断る。0020 の app.login_blocked）
  *
  * 必要な環境変数：BETTER_AUTH_SECRET。URL は lib/app-url.ts（Vercel では環境ごとの URL を自動で使う）
  */
 import "server-only";
 
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 
 import { appBaseUrl, trustedOrigins } from "@/lib/app-url";
 import { recordLogin } from "@/lib/dal/audit";
+import { isLoginBlocked } from "@/lib/dal/tenant-admin";
 import { getAuthDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { sendMail } from "@/lib/email/send";
@@ -61,6 +64,11 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        before: async (session) => {
+          if (await isLoginBlocked(session.userId)) {
+            throw new APIError("FORBIDDEN", { message: "TENANT_SUSPENDED" });
+          }
+        },
         after: async (session) => {
           await recordLogin({ userId: session.userId, ipAddress: session.ipAddress, userAgent: session.userAgent });
         },

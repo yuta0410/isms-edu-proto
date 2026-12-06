@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { withDbContext } from "@/lib/db";
 import { memberships, partners, tenants, type MembershipRole } from "@/lib/db/schema";
+import { isLoginBlocked } from "@/lib/dal/tenant-admin";
 import { pickPrimaryMembership } from "@/lib/membership-priority";
 import type { TenantProfile } from "@/constants/tenants";
 import type { Session } from "@/lib/workspace";
@@ -25,6 +26,8 @@ export interface AdminContext {
   role: MembershipRole | null;
   tenantDbId: string | null;
   partnerDbId: string | null;
+  /** 所属する会社が停止中で使えない（0020） */
+  suspended?: boolean;
 }
 
 /** 1リクエストの中では1回だけ調べる（layout とページの両方から呼ばれるため） */
@@ -66,7 +69,8 @@ export const getAdminContext = cache(async (): Promise<AdminContext | null> => {
     return { user, session: { mode: "oem", tenants: list, partner }, role: m.role, tenantDbId: null, partnerDbId: m.partnerId };
   }
   const t = visible.find((v) => v.dbId === m.tenantId);
-  if (!t) return { user, session: null, role: null, tenantDbId: null, partnerDbId: null };
+  // 停止中の会社は RLS で見えない（0020 の app.active_tenant_id）。案内を分けるために停止中かを確かめる
+  if (!t) return { user, session: null, role: null, tenantDbId: null, partnerDbId: null, suspended: await isLoginBlocked(user.id) };
   return {
     user,
     session: { mode: "tenant", tenantId: t.id, tenants: list, partner },

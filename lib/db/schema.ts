@@ -137,6 +137,8 @@ export const tenants = pgTable("tenants", {
   employeeCount: integer("employee_count"),
   contractStartedOn: date("contract_started_on"),
   contractRenewalOn: date("contract_renewal_on"),
+  /** 運営のメモ（0020） */
+  note: text("note"),
   auditDueOn: date("audit_due_on"),
   auditType: text("audit_type"),
   passRate: smallint("pass_rate").notNull().default(80),

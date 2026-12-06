@@ -53,6 +53,7 @@ async function main() {
     viewerA: "00000000-0000-4000-8000-00000000000c",
     oem: "00000000-0000-4000-8000-00000000000d",
     stranger: "00000000-0000-4000-8000-00000000000e",
+    oemOwner: "00000000-0000-4000-8000-00000000000f",
   };
   for (const [name, id] of Object.entries(users)) {
     await db.query("insert into auth.users (id, name, email) values ($1, $2, $3)", [id, name, `${name}@test.example`]);
@@ -66,6 +67,7 @@ async function main() {
   await mem(users.adminB, "tenant", partner, tenantB, "tenant_admin");
   await mem(users.viewerA, "tenant", partner, tenantA, "tenant_viewer");
   await mem(users.oem, "partner", partner, null, "partner_consultant");
+  await mem(users.oemOwner, "partner", partner, null, "partner_owner");
   // A社の規定を1件だけ OEM に共有する
   await db.query(
     "update policies set shared_with_partner = true where id = (select id from policies where tenant_id = $1 limit 1)",
@@ -494,8 +496,14 @@ async function main() {
   await as({ userId: users.viewerA, partnerId: partner, tenantId: tenantA }, async () => {
     expectEq("閲覧のみの権限で合格基準を変える → 0行", await affected("update tenants set pass_rate = 50 where id = $1", [tenantA]), 0);
   });
+  // 会社の変更（プラン・状態）は運営＝パートナーの管理者だけ（0020）
   await as({ userId: users.oem, partnerId: partner }, async () => {
-    expectEq("OEM はプランを変えられる", await affected("update tenants set plan_code = 'rls-test' where id = $1", [tenantA]), 1);
+    expectEq("パートナーの担当者はプランを変えられない → 0行", await affected("update tenants set plan_code = 'rls-test' where id = $1", [tenantA]), 0);
+    expectEq("パートナーの担当者は会社を作れない → 拒否",
+      await rejects("insert into tenants (partner_id, slug, display_name) values ($1, 'rls-new', 'x')", [partner]), true);
+  });
+  await as({ userId: users.oemOwner, partnerId: partner }, async () => {
+    expectEq("運営（パートナーの管理者）はプランを変えられる", await affected("update tenants set plan_code = 'rls-test' where id = $1", [tenantA]), 1);
   });
 
   // ---------------------------------------------------------------------------

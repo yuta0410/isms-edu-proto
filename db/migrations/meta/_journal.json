@@ -141,6 +141,13 @@
       "when": 1797487200000,
       "tag": "0019_standard_studio",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797573600000,
+      "tag": "0020_tenant_onboarding",
+      "breakpoints": true
     }
   ]
 }

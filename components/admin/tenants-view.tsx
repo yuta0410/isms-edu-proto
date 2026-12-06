@@ -27,6 +27,7 @@ import {
   CardContent,
 } from "@/components/ui/card";
 import { OemOnly } from "@/components/oem-only";
+import { type AdminRowView, NewTenantForm, TenantAdminsCell, TenantStatusButton } from "@/components/admin/tenant-onboarding";
 import {
   PLAN_LABEL,
   parseDate,
@@ -59,23 +60,36 @@ export function TenantsScreen({
   accounts,
   plans = {},
   videoStats,
+  manage,
 }: {
   accounts: TenantAccount[];
   /** 企業（slug）ごとの契約プラン（0015。DB から。変更の画面は料金が決まってから作る） */
   plans?: Record<string, PlanSummary>;
   /** 企業ごとの動画の視聴の集計（0016。受講者個人は出さない）。デモの見本では渡さない */
   videoStats?: VideoWatchTenantRow[];
+  /** 開設・招待・停止（0020）。運営（パートナーの管理者）だけが使える。デモの見本では渡さない */
+  manage?: { canManage: boolean; admins: AdminRowView[]; takenSlugs: string[] };
 }) {
   return (
     <OemOnly>
-      <TenantsView accounts={accounts} plans={plans} />
+      <TenantsView accounts={accounts} plans={plans} manage={manage} />
       {videoStats && <VideoWatchByTenant rows={videoStats} />}
     </OemOnly>
   );
 }
 
-function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Record<string, PlanSummary> }) {
-  const [notice, setNotice] = useState(false);
+function TenantsView({
+  accounts,
+  plans,
+  manage,
+}: {
+  accounts: TenantAccount[];
+  plans: Record<string, PlanSummary>;
+  manage?: { canManage: boolean; admins: AdminRowView[]; takenSlugs: string[] };
+}) {
+  const canManage = manage?.canManage === true;
+  const [opening, setOpening] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const totalEmployees = accounts.reduce(
     (a, t) => a + t.employee_count,
@@ -98,8 +112,14 @@ function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Re
             </p>
           </div>
         </div>
-        {/* 画面からの開設は未実装（運営スクリプトで開設する） */}
-        <Button size="sm" className="gap-2" onClick={() => setNotice(true)}>
+        <Button
+          size="sm"
+          className="gap-2"
+          onClick={() => {
+            if (canManage) setOpening(true);
+            else setNotice("新規テナントの開設と管理者の招待は、運営（パートナーの管理者）だけが行えます。");
+          }}
+        >
           <Plus className="size-3.5" />
           新規テナント開設
         </Button>
@@ -109,21 +129,29 @@ function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Re
         {notice && (
           <div className="mb-6 flex items-center gap-4 rounded-lg border bg-card px-4 py-4 text-sm duration-200 animate-in fade-in">
             <Plus className="size-4 text-primary" />
-            <span className="flex-1">
-              画面からの開設はまだできません。新しい会社の開設と管理者の招待は、運営が
-              <code className="mx-1 text-xs">npm run ops:tenant:create</code>・
-              <code className="mx-1 text-xs">npm run ops:invite</code>
-              で行います。
+            <span role="status" className="flex-1">
+              {notice}
             </span>
             <button
               type="button"
-              onClick={() => setNotice(false)}
+              onClick={() => setNotice(null)}
               className="text-muted-foreground hover:text-foreground"
               aria-label="閉じる"
             >
               <X className="size-4" />
             </button>
           </div>
+        )}
+
+        {opening && canManage && (
+          <NewTenantForm
+            takenSlugs={manage?.takenSlugs ?? []}
+            onClose={() => setOpening(false)}
+            onDone={(m) => {
+              setOpening(false);
+              setNotice(m);
+            }}
+          />
         )}
 
         <StatRow
@@ -154,6 +182,7 @@ function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Re
                   <TableHead>テナント管理者</TableHead>
                   <TableHead>契約更新日</TableHead>
                   <TableHead>ステータス</TableHead>
+                  {canManage && <TableHead>操作</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -191,7 +220,15 @@ function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Re
                         {t.employee_count} 名
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {t.admin_name}
+                        {canManage && t.db_id ? (
+                          <TenantAdminsCell
+                            tenantId={t.db_id}
+                            admins={manage!.admins.filter((a) => a.tenantId === t.db_id)}
+                            onNotice={setNotice}
+                          />
+                        ) : (
+                          t.admin_name
+                        )}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
                         <span className="flex items-center gap-2">
@@ -205,6 +242,18 @@ function TenantsView({ accounts, plans }: { accounts: TenantAccount[]; plans: Re
                           {status.label}
                         </Badge>
                       </TableCell>
+                      {canManage && (
+                        <TableCell>
+                          {t.db_id && (
+                            <TenantStatusButton
+                              tenantId={t.db_id}
+                              name={t.name ?? t.tenant_id}
+                              suspended={t.status === "suspended"}
+                              onNotice={setNotice}
+                            />
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })}
