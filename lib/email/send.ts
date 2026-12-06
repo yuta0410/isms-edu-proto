@@ -18,7 +18,7 @@ export interface MailMessage {
   subject: string;
   text: string;
   html: string;
-  /** 差出人の表示名（標的型メール訓練だけ。「〜（訓練）」。送信元のアドレスは変えない） */
+  /** 差出人の表示名（標的型メール訓練だけ。送信元のアドレスは変えない） */
   fromName?: string;
 }
 

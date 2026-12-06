@@ -159,7 +159,7 @@ export function CampaignEditor({
       </div>
 
       <div className="grid gap-4">
-        <Field label="差出人の表示名" note={`送るときは「${trainingSenderName(v.senderName || "差出人")}」と表示します。送信元のアドレスは no-reply@e-and-n.co.jp です`}>
+        <Field label="差出人の表示名" note={`送るときは「${trainingSenderName(v.senderName || "差出人")}」と表示します（実在の企業名は使えません）。送信元のアドレスは no-reply@e-and-n.co.jp です`}>
           <Input value={v.senderName} maxLength={30} onChange={(e) => set("senderName", e.target.value)} disabled={disabled} placeholder="例：情報システム担当" />
         </Field>
         <Field label="件名">

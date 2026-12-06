@@ -200,11 +200,13 @@ export type MailSender = (msgs: MailMessage[]) => Promise<BatchResult[]>;
 export async function sendCampaign(
   ctx: DalContext,
   id: string,
-  pick: { groupIds: string[]; memberIds: string[] },
+  pick: { groupIds: string[]; memberIds: string[]; noticeConfirmed: boolean },
   send: MailSender = sendMailBatch,
 ): Promise<{ ok: true; sent: number; failed: number; skipped: number } | { ok: false; error: string }> {
   const d = denied(ctx, true);
   if (d) return { ok: false, error: d };
+  // 訓練を実施することがあると社員に事前に周知したことの確認（画面のチェック）がないと送らない
+  if (pick.noticeConfirmed !== true) return { ok: false, error: "送る前に、社員への事前の周知を確かめてチェックしてください" };
   try {
     return await withDbContext(ctx.db, async (tx) => {
       const { rows: camp } = await tx.execute<{ sender_name: string; subject: string; body: string; report_guide: string | null; title: string }>(
@@ -257,7 +259,7 @@ export async function sendCampaign(
         action: "phishing.send",
         targetType: "phishing_campaign",
         targetId: id,
-        metadata: { sent: Number(done[0]?.sent ?? 0), failed: Number(done[0]?.failed ?? 0), skipped },
+        metadata: { sent: Number(done[0]?.sent ?? 0), failed: Number(done[0]?.failed ?? 0), skipped, notice_confirmed: true },
       });
       return { ok: true as const, sent: Number(done[0]?.sent ?? 0), failed: Number(done[0]?.failed ?? 0), skipped };
     });

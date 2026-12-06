@@ -5,7 +5,8 @@
  * - 本文には訓練用リンクの差し込み位置 {{訓練リンク}} を1つだけ入れる
  * - 返信や本文への記入で、パスワード・カード番号・口座番号などを求める文は使えない（だまし取る文面にしない）
  * - 報告の案内（報告用リンク・受付方法）は、送るときに本文の末尾へ必ず付ける（buildTrainingMail）
- * - 差出人の表示名には必ず「（訓練）」を付ける。送信元のアドレスは no-reply@e-and-n.co.jp のまま
+ * - 差出人の表示名は管理者が書いた一般的な呼び方をそのまま使う。送信元のアドレスは no-reply@e-and-n.co.jp のまま
+ * - 送る前に、訓練を実施することがあると社員に周知したかを確かめる（NOTICE_CONFIRM）
  */
 
 export const LINK_PLACEHOLDER = "{{訓練リンク}}";
@@ -126,9 +127,9 @@ export function checkContent(c: ContentInput): string[] {
   return problems;
 }
 
-/** 差出人の表示名（必ず「（訓練）」を付ける） */
+/** 差出人の表示名（管理者が書いた呼び方をそのまま使う。送信元のアドレスは変えない） */
 export function trainingSenderName(senderName: string): string {
-  return `${senderName.trim()}（訓練）`;
+  return senderName.trim();
 }
 
 export interface TrainingMail {
@@ -191,6 +192,9 @@ export const RESPONSE_STEPS = [
 export function rate(n: number, d: number): number | null {
   return d > 0 ? Math.round((n / d) * 1000) / 10 : null;
 }
+
+/** 送信の前に確かめること（チェックしないと送れない。サーバーでも確かめる） */
+export const NOTICE_CONFIRM = "社員に、標的型メール訓練を実施することがある旨を事前に周知しましたか";
 
 /** 管理画面に出す注意書き */
 export const RESULT_NOTICE =

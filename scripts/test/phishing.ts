@@ -2,7 +2,7 @@
  * 標的型攻撃メール訓練（0022）の確認：npm run test:phishing
  * 組み込みの Postgres（PGlite）にマイグレーションを当て、アプリの DAL を app_user（RLS つき）でそのまま動かす。
  * 本物の Claude API・Resend にはつながない（AI は模擬の応答、メールは模擬の送信）。
- * - 文面の決まり：実在の企業名・URL・電話番号・だまし取る言葉は使えない。差出人に「（訓練）」、本文の末尾に報告の案内
+ * - 文面の決まり：実在の企業名・URL・電話番号・だまし取る言葉は使えない。差出人は書いた呼び方のまま（送信元は no-reply@e-and-n.co.jp）、本文の末尾に報告の案内。送る前に事前の周知の確認が要る
  * - AI のプロンプトに守る決まりがある。決まりに合わない出力は作り直す。使用量を記録する
  * - 送り先は自社の有効な受講者でメールアドレスがある人だけ（他社の受講者・無効の人には送れない）
  * - 訓練用リンク・報告用リンクの記録、報告済みの記録と取り消し、送った後は直せない・消せない、記録は追記のみ
@@ -98,13 +98,25 @@ async function main() {
   check("「オンライン」「ガイドライン」は実在名に当たらない", checkContent({ ...CLEAN, body: `オンラインのガイドラインです\n${LINK_PLACEHOLDER}` }).length === 0);
 
   const mail = buildTrainingMail(CLEAN, "a@corp.test", { link: "http://localhost:3100/c/TOKEN", report: "http://localhost:3100/c/TOKEN/report" });
-  check("差出人の表示名に「（訓練）」が付く", mail.fromName === "情報システム担当（訓練）", mail.fromName);
+  check("差出人の表示名は管理者が書いた呼び方のまま（「（訓練）」は付けない）", mail.fromName === "情報システム担当", mail.fromName);
   check("本文の差し込み位置が訓練用リンクになる", mail.text.includes("http://localhost:3100/c/TOKEN\n") && !mail.text.includes(LINK_PLACEHOLDER));
   check("本文の末尾に報告の案内と報告用リンクが必ず付く", mail.text.includes("このメールが不審だと思ったら") && mail.text.includes("報告する：http://localhost:3100/c/TOKEN/report") && mail.text.includes("内線1234"));
   check("HTML にも報告用リンクがある", mail.html.includes('href="http://localhost:3100/c/TOKEN/report"'));
   const { mailFrom } = await import("@/lib/email/send");
-  check("送信元のアドレスは no-reply@e-and-n.co.jp のまま（表示名だけ変わる）", mailFrom({} as NodeJS.ProcessEnv, mail.fromName) === "情報システム担当（訓練） <no-reply@e-and-n.co.jp>");
+  check("送信元のアドレスは no-reply@e-and-n.co.jp のまま（表示名だけ変わる）", mailFrom({} as NodeJS.ProcessEnv, mail.fromName) === "情報システム担当 <no-reply@e-and-n.co.jp>");
   check("表示名に < > @ を入れてもアドレスは変わらない", mailFrom({} as NodeJS.ProcessEnv, 'x<evil@a.b>"') === "xevila.b <no-reply@e-and-n.co.jp>");
+
+  {
+    const { readFileSync } = await import("node:fs");
+    const panel = readFileSync(join(root, "components", "admin", "phishing", "send-panel.tsx"), "utf8");
+    check(
+      "送信の確認画面に事前の周知のチェックがあり、チェックしないと「送信を確定する」を押せない",
+      content.NOTICE_CONFIRM === "社員に、標的型メール訓練を実施することがある旨を事前に周知しましたか" &&
+        panel.includes("{NOTICE_CONFIRM}") &&
+        panel.includes("disabled={pending || !noticed}") &&
+        panel.includes("noticeConfirmed: noticed"),
+    );
+  }
 
   console.log("\n■ AI の生成（模擬の応答。本物の API は呼ばない）");
   const ai = await import("@/lib/ai/phishing");
@@ -229,9 +241,9 @@ async function main() {
     sentMsgs.push(...msgs);
     return msgs.map((_, i) => ({ ok: true as const, id: `mock-${sentMsgs.length}-${i}` }));
   };
-  const viewerSend = await dal.sendCampaign(AV, cid, { groupIds: [gA], memberIds: [] }, fakeSend);
+  const viewerSend = await dal.sendCampaign(AV, cid, { groupIds: [gA], memberIds: [], noticeConfirmed: true }, fakeSend);
   check("閲覧のみの管理者は送れない", !viewerSend.ok && sentMsgs.length === 0);
-  const crossSend = await dal.sendCampaign(B, cid, { groupIds: [], memberIds: [b1] }, fakeSend);
+  const crossSend = await dal.sendCampaign(B, cid, { groupIds: [], memberIds: [b1], noticeConfirmed: true }, fakeSend);
   check("B社の管理者は A社の訓練を送れない", !crossSend.ok && sentMsgs.length === 0);
   // 他社の受講者を直接まぜても、DB の関数が断る
   let crossErr = "";
@@ -248,15 +260,17 @@ async function main() {
     directErr = true;
   }
   check("宛先の表に直接は書けない（関数だけ）", directErr);
-  const res = await dal.sendCampaign(A, cid, { groupIds: [gA], memberIds: [b1] }, fakeSend);
+  const noNotice = await dal.sendCampaign(A, cid, { groupIds: [gA], memberIds: [], noticeConfirmed: false }, fakeSend);
+  check("事前の周知の確認（チェック）がないと送れない", !noNotice.ok && /周知/.test(noNotice.error) && sentMsgs.length === 0);
+  const res = await dal.sendCampaign(A, cid, { groupIds: [gA], memberIds: [b1], noticeConfirmed: true }, fakeSend);
   check("グループで選ぶと、有効でメールアドレスのある2人だけに送る（他社の人は見えないので入らない）", res.ok && res.sent === 2 && res.failed === 0 && res.skipped === 2, JSON.stringify(res));
   check("送ったのは自社の受講者のアドレスだけ", sentMsgs.map((x) => x.to).sort().join() === "ichiro@corp-a.test,jiro@corp-a.test");
-  check("差出人の表示名に「（訓練）」・本文に報告の案内", sentMsgs.every((x) => x.fromName === "情報システム担当（訓練）" && x.text.includes("このメールが不審だと思ったら")));
+  check("差出人の表示名は書いた呼び方のまま・本文に報告の案内", sentMsgs.every((x) => x.fromName === "情報システム担当" && x.text.includes("このメールが不審だと思ったら")));
   const urls = sentMsgs.map((x) => x.text.match(/http:\/\/localhost:3100\/c\/([A-Za-z0-9_-]{43})\n/)?.[1] ?? "");
   check("受講者ごとに別の訓練用リンク", urls.every((u) => u.length === 43) && new Set(urls).size === 2);
   const logs = await one<number>("select count(*)::int v from mail_logs where kind = 'phishing' and status = 'sent' and tenant_id = $1", [tA]);
   check("送信履歴（kind = phishing）に残り、1日の上限に数える", logs === 2);
-  const again = await dal.sendCampaign(A, cid, { groupIds: [gA], memberIds: [] }, fakeSend);
+  const again = await dal.sendCampaign(A, cid, { groupIds: [gA], memberIds: [], noticeConfirmed: true }, fakeSend);
   check("同じ訓練はもう一度送れない", !again.ok && sentMsgs.length === 2);
   check("送った後は直せない・消せない", !(await dal.saveCampaign(A, CLEAN, cid)).ok && !(await dal.deleteCampaign(A, cid)).ok);
 
@@ -313,7 +327,7 @@ async function main() {
   const more = [];
   for (let i = 0; i < 4; i++) more.push(await member(tA, partner, `追加 ${i}`, `add${i}@corp-a.test`));
   const c2 = await dal.saveCampaign(A, { ...CLEAN, title: "2回目" });
-  const r2 = c2.ok ? await dal.sendCampaign(A, c2.id, { groupIds: [], memberIds: [a1, a2, ...more] }, fakeSend) : null;
+  const r2 = c2.ok ? await dal.sendCampaign(A, c2.id, { groupIds: [], memberIds: [a1, a2, ...more], noticeConfirmed: true }, fakeSend) : null;
   check("一人ずつ選んで送れる（6人）", !!r2 && r2.ok && r2.sent === 6);
   const rowA2 = (await dal.phishingByTenant(O)).find((r) => r.tenantId === tA);
   check("5人以上なら会社の合計を出す（送信8・開いた1・報告1）", rowA2?.sent === 8 && rowA2.clicked === 1 && rowA2.reported === 1, JSON.stringify(rowA2));

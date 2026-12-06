@@ -7,7 +7,7 @@ import { Loader2, Send } from "lucide-react";
 import { sendCampaignAction } from "@/app/admin/phishing/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { buildTrainingMail } from "@/lib/phishing/content";
+import { buildTrainingMail, NOTICE_CONFIRM } from "@/lib/phishing/content";
 
 export interface SendMember {
   id: string;
@@ -46,6 +46,7 @@ export function SendPanel({
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [noticed, setNoticed] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -63,7 +64,7 @@ export function SendPanel({
   const send = () =>
     start(async () => {
       setMessage(null);
-      const r = await sendCampaignAction(id, { groupIds, memberIds });
+      const r = await sendCampaignAction(id, { groupIds, memberIds, noticeConfirmed: noticed });
       setConfirming(false);
       if (!r.ok) return setMessage({ kind: "error", text: r.error });
       setMessage({ kind: "info", text: `${r.sent} 人に送りました${r.failed ? `（送れなかった人 ${r.failed} 人）` : ""}${r.skipped ? `。無効・メールアドレスのない ${r.skipped} 人は送っていません` : ""}。` });
@@ -128,11 +129,31 @@ export function SendPanel({
         </p>
       )}
       {confirming ? (
-        <div className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm" data-testid="phishing-confirm">
           <span>{sendable.length} 人に今すぐ訓練メールを送ります。送った後は文面を直せません。</span>
-          <span className="flex gap-2">
-            <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>やめる</Button>
-            <Button onClick={send} disabled={pending} className="gap-1">
+          <label className="flex items-start gap-2 font-medium">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={noticed}
+              onChange={(e) => setNoticed(e.target.checked)}
+              disabled={pending}
+              data-testid="phishing-notice-confirm"
+            />
+            {NOTICE_CONFIRM}
+          </label>
+          <span className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setConfirming(false);
+                setNoticed(false);
+              }}
+              disabled={pending}
+            >
+              やめる
+            </Button>
+            <Button onClick={send} disabled={pending || !noticed} className="gap-1">
               {pending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
               送信を確定する
             </Button>

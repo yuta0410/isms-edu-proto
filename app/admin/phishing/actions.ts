@@ -86,10 +86,10 @@ export async function deleteCampaignAction(id: string): Promise<{ ok: boolean; e
   return r;
 }
 
-export async function sendCampaignAction(id: string, pick: { groupIds: unknown; memberIds: unknown }) {
+export async function sendCampaignAction(id: string, pick: { groupIds: unknown; memberIds: unknown; noticeConfirmed: unknown }) {
   const ctx = await requireDalContext();
   if (!UUID.test(id)) return { ok: false as const, error: "訓練が見つかりません" };
-  const r = await sendCampaign(ctx, id, { groupIds: ids(pick.groupIds), memberIds: ids(pick.memberIds) });
+  const r = await sendCampaign(ctx, id, { groupIds: ids(pick.groupIds), memberIds: ids(pick.memberIds), noticeConfirmed: pick.noticeConfirmed === true });
   refresh(id);
   return r;
 }
