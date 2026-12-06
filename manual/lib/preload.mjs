@@ -4,10 +4,12 @@
 // 2. 外のサービスの模擬（http://127.0.0.1:MANUAL_MOCK_PORT。本物の Claude API・R2・動画の書き出しにはつながない）
 //    - /v1/messages：Claude API（保存しておいた生成結果を、短い時間で少しずつ返す）
 //    - /r2/<bucket>/<key>：R2（置いたファイルはメモリに。動画は手元の見本の MP4 を返す。途中から読む指定に応える）
-//    - /render/render：動画の書き出し（受け付け → 数秒後に見本の MP4 を置いて、署名つきで完了を知らせる）
+//    - /render/render：動画の書き出し（受け付け → 数秒後に、教材名を出した数秒の見本の MP4 を手元の ffmpeg で作って置き、
+//      署名つきで完了を知らせる。作れないときは研修動画の見本を置く）
 // メール（Resend）はアプリの録画用の取り込み（MANUAL_MAIL_LOG）で、送らずにファイルへ
 import { createHash, createHmac } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import path from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
@@ -239,20 +241,56 @@ function r2(req, res, raw, key) {
   res.writeHead(200, { 'content-type': o.type, 'content-length': n, 'accept-ranges': 'bytes', ...metaH })
   return req.method === 'HEAD' ? res.end() : res.end(o.body)
 }
+// 書き出しの見本：教材名と「録画用の見本」を出した数秒の MP4（研修動画の見本は最初の画面が白く、別の教材名のため）。
+// 1920×1080・H.264・無音の AAC。文字は textfile で渡す（教材名の記号をエスケープしない）。作業ファイルは .work/run に置いてすぐ消す
+const CLIP_SECONDS = 8
+const RUN_DIR = 'manual/.work/run'
+function sampleClip(job) {
+  mkdirSync(RUN_DIR, { recursive: true })
+  const id = String(job.jobId ?? Date.now()).replace(/[^\w-]/g, '')
+  const title = path.posix.join(RUN_DIR, `clip-${id}-title.txt`)
+  const sub = path.posix.join(RUN_DIR, `clip-${id}-sub.txt`)
+  const out = path.posix.join(RUN_DIR, `clip-${id}.mp4`)
+  writeFileSync(title, String(job.lesson?.title ?? '教材').slice(0, 30))
+  writeFileSync(sub, '録画用の見本の動画です（書き出した動画は、ここで再生できます）')
+  const font = 'assets/fonts/BIZUDGothic-Bold.ttf'
+  const vf = [
+    `drawtext=fontfile=${font}:textfile=${title}:expansion=none:fontcolor=white:fontsize=84:x=(w-text_w)/2:y=(h-text_h)/2-60`,
+    `drawtext=fontfile=${font}:textfile=${sub}:expansion=none:fontcolor=0xF4A04A:fontsize=40:x=(w-text_w)/2:y=(h/2)+70`,
+    `drawbox=x=0:y=ih-12:w=iw*t/${CLIP_SECONDS}:h=12:color=0xF4A04A:t=fill`,
+  ].join(',')
+  const args = ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=0x1E3A5F:s=1920x1080:r=30:d=${CLIP_SECONDS}`,
+    '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', String(CLIP_SECONDS), '-vf', vf,
+    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-threads', '2', '-c:a', 'aac', '-b:a', '64k',
+    '-movflags', '+faststart', out]
+  return new Promise((resolve, reject) =>
+    execFile('ffmpeg', args, { windowsHide: true }, (err, _o, stderr) => {
+      try {
+        if (err) return reject(new Error(String(stderr || err.message).slice(0, 200)))
+        resolve(readFileSync(out))
+      } finally {
+        for (const f of [title, sub, out]) rmSync(f, { force: true })
+      }
+    }),
+  )
+}
 async function render(req, res, raw) {
   if (req.headers.authorization !== `Bearer ${env.RENDER_WORKER_SECRET}`) return res.writeHead(401).end()
   const job = JSON.parse(raw)
   res.writeHead(202).end()
   console.log(`[manual] 模擬の書き出し：受け付け（${job.lesson?.title ?? ''}）`)
   // 書き出し中 → 完了（見本の MP4 を置いて、署名つきで知らせる）
+  const clip = sampleClip(job).catch((e) => (console.log(`[manual] 見本の動画を作れなかったため研修動画の見本を使う（${e.message}）`), null))
   setTimeout(async () => {
-    const body = readFileSync(SAMPLE_MP4)
+    const made = await clip
+    const body = made ?? readFileSync(SAMPLE_MP4)
+    const total = made ? CLIP_SECONDS : SAMPLE_CHAPTERS.total_seconds
     store.set(job.output.key, { body, type: 'video/mp4', meta: { sha256: createHash('sha256').update(body).digest('hex') } })
     const chapters = (job.lesson?.chapters ?? []).map((c, i, a) => {
-      const len = SAMPLE_CHAPTERS.total_seconds / a.length
+      const len = total / a.length
       return { index: c.index, title: c.title, start: Math.round(i * len * 1000) / 1000, end: Math.round((i + 1) * len * 1000) / 1000 }
     })
-    const payload = JSON.stringify({ jobId: job.jobId, status: 'succeeded', durationSec: SAMPLE_CHAPTERS.total_seconds, sizeBytes: body.length, renderSeconds: 342, chapters, error: null })
+    const payload = JSON.stringify({ jobId: job.jobId, status: 'succeeded', durationSec: total, sizeBytes: body.length, renderSeconds: 342, chapters, error: null })
     const sig = createHmac('sha256', env.RENDER_CALLBACK_SECRET).update(payload).digest('hex')
     const r = await fetch(job.callbackUrl, { method: 'POST', headers: { 'content-type': 'application/json', 'x-render-signature': `sha256=${sig}` }, body: payload }).catch((e) => ({ status: String(e) }))
     console.log(`[manual] 模擬の書き出し：完了を知らせた（${r.status}）`)

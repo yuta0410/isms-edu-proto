@@ -55,12 +55,21 @@ steps:
   - press: Escape
   - wait: 1
   - section: 受講者の無効化
-    narration: 退職などで受講しなくなった人は、無効にするを押し、確認でOKを押します。無効にした受講者は、配信の対象から外れます。受講の記録は残ります。
+    narration: 退職などで受講しなくなった人は、無効にするを押し、確認でOKを押します。画面の上に、無効にしたことが表示され、その人の行は同じ場所のまま、ステータスが無効になります。無効にした受講者は、配信の対象から外れます。受講の記録は残ります。元に戻すときは、有効に戻すを押します。
     scroll_to: "tr:has-text('加藤 恵')"
   - click: "tr:has-text('加藤 恵') >> button:has-text('無効にする')"
     confirm: ok
-    caption: "「無効にする」→ OK。配信の対象から外れます（受講記録は残ります）"
+    caption: "「無効にする」→ OK を押します"
+  - wait: 2.5
+  - hover: "[data-testid=member-notice]"
+    caption: "「加藤 恵さんを無効にしました」と表示されます"
+  - wait: 3.5
+  - hover: "tr:has-text('加藤 恵') >> text=無効"
+    caption: "行はその場に残り、ステータスが「無効」になります（受講記録は残ります）"
   - wait: 4
+  - hover: "tr:has-text('加藤 恵') >> button:has-text('有効に戻す')"
+    caption: "元に戻すときは「有効に戻す」を押します"
+  - wait: 3
   - section: 管理者も受講者に
     narration: ISMSでは、管理者も教育の対象です。管理者自身も、同じメールアドレスで受講者として登録してください。受講者として受講しても、管理画面のログインや権限には影響しません。
     scroll_to: "button:has-text('社員を追加')"

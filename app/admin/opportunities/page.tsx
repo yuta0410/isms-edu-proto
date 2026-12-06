@@ -35,7 +35,11 @@ import {
 } from "@/constants/accounts";
 import { getWeakness } from "@/constants/evidence";
 import { tenantName } from "@/constants/tenants";
+import { RECORDING_OPPORTUNITIES } from "@/constants/recording-samples";
 import { cn } from "@/lib/utils";
+
+// 操作マニュアル動画の録画用のビルドか（ビルドのときに値が埋め込まれ、本番のビルドでは false の分岐ごと消える）
+const RECORDING = process.env.NEXT_PUBLIC_MANUAL_RECORDING === "1";
 
 const STAGE_STYLE: Record<OpportunityStage, { dot: string; column: string }> = {
   not_proposed: { dot: "bg-muted-foreground/50", column: "bg-muted/40" },
@@ -59,8 +63,11 @@ export default function OpportunitiesPage() {
 
 function PipelineView() {
   // デモ用データ（D2）：段階の移動は画面の中だけで、保存しない。
-  // 提案の表は DB にまだないため、デモ環境（NEXT_PUBLIC_DEMO_MODE）以外では0件として扱う
-  const [items, setItems] = useState<Opportunity[]>(DEMO_MODE ? OPPORTUNITIES : []);
+  // 提案の表は DB にまだないため、デモ環境（NEXT_PUBLIC_DEMO_MODE）以外では0件として扱う。
+  // 操作マニュアル動画の録画用のビルド（NEXT_PUBLIC_MANUAL_RECORDING=1）だけ、サンプルの会社の見本を出す
+  const [items, setItems] = useState<Opportunity[]>(
+    DEMO_MODE ? OPPORTUNITIES : RECORDING ? RECORDING_OPPORTUNITIES : [],
+  );
   const [emailFor, setEmailFor] = useState<Opportunity | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -92,10 +99,11 @@ function PipelineView() {
       .reduce((a, o) => a + o.amount_yen, 0);
   const openAmount = total("not_proposed") + total("proposing");
   const emailText = emailFor
-    ? getWeakness(emailFor.tenant_id).upsell.email
+    ? (emailFor.email ?? getWeakness(emailFor.tenant_id).upsell.email)
     : "";
+  const nameOf = (o: Opportunity) => o.tenant_name ?? tenantName(o.tenant_id);
 
-  if (!DEMO_MODE) {
+  if (!DEMO_MODE && !RECORDING) {
     return (
       <div className="min-h-screen">
         <header className="flex h-16 items-center gap-4 border-b bg-card px-6">
@@ -133,7 +141,9 @@ function PipelineView() {
 
       <div className="mx-auto max-w-6xl px-6 py-6">
         <DemoDataNote>
-          提案・金額・企業は見本で、実際の契約企業の弱点分析とはつながっていません。段階の移動は保存されず、再読み込みで元に戻ります。
+          {RECORDING
+            ? "操作説明用の見本の提案です。提案がまだないときは「まだ提案はありません。」と表示されます。段階の移動は保存されず、再読み込みで元に戻ります。"
+            : "提案・金額・企業は見本で、実際の契約企業の弱点分析とはつながっていません。段階の移動は保存されず、再読み込みで元に戻ります。"}
         </DemoDataNote>
         <StatRow
           items={[
@@ -178,7 +188,7 @@ function PipelineView() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-medium text-muted-foreground">
-                        {tenantName(o.tenant_id)}
+                        {nameOf(o)}
                       </p>
                       {o.source === "weakness" ? (
                         <Badge variant="destructive">
@@ -274,7 +284,7 @@ function PipelineView() {
             </DialogTitle>
             <DialogDescription>
               {emailFor &&
-                `${tenantName(emailFor.tenant_id)}｜${emailFor.title}`}
+                `${nameOf(emailFor)}｜${emailFor.title}`}
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-4 text-sm leading-relaxed whitespace-pre-wrap">

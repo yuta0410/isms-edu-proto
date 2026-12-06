@@ -21,6 +21,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // 操作マニュアル動画の録画用のビルドの印（manual/lib/server.mjs だけが 1 にしてビルドする）。
+  // 未設定のままだと Next.js は値を埋め込まず、サーバー側で実行時の環境変数を読むため、
+  // 本番で後から設定されても録画用の分岐（メールの取り込み・見本の提案）が動かないよう、必ずビルド時の値で固定する
+  env: {
+    NEXT_PUBLIC_MANUAL_RECORDING: process.env.NEXT_PUBLIC_MANUAL_RECORDING === "1" ? "1" : "0",
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

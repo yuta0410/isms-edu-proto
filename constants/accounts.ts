@@ -97,6 +97,10 @@ export interface Opportunity {
   stage: OpportunityStage;
   created_on: string;
   next_action: string;
+  /** 会社名（DB の会社のとき。ないときは constants/tenants の見本の名前） */
+  tenant_name?: string;
+  /** 提案メールの文面（ないときは弱点分析の見本のテンプレート） */
+  email?: string;
 }
 
 export const OPPORTUNITIES: Opportunity[] = [

@@ -29,9 +29,16 @@ node run.mjs clean          # サンプルデータ・パスワードのファ�
 - 外のサービスの模擬（127.0.0.1:3211、`lib/preload.mjs`）
   - Claude API：決まった応答（教材・規定のルール・文字起こし）を数秒かけて返す
   - Resend：送らずに章ごとのファイルに残す（録画用のビルドだけで動く取り込み。`lib/email/send.ts`）
-  - 動画の書き出し（Cloud Run）：待ち → 書き出し中 → 完了。見本の MP4（`video/out/password-mfa--d.mp4`）を模擬の R2 に置く
+  - 動画の書き出し（Cloud Run）：待ち → 書き出し中 → 完了。教材名を出した8秒の見本の MP4 を ffmpeg で作り（`assets/fonts/BIZUDGothic-Bold.ttf`）、模擬の R2 に置く。サンプルデータの動画は研修動画の見本（`video/out/password-mfa--d.mp4`）
   - R2：手元のメモリ上に保存・配信
 - .env* の項目はすべて空で上書きし、鍵は録画のたびに乱数で作る。パスワード・受講リンクもサンプルデータを作るたびに乱数（`.work/run/secrets.json`、全章の後で消す）。画面には伏せ字だけが映る
+
+## 録画用のビルドが本番のビルドに混ざらないことの確認
+
+- 録画用の分岐（メールの取り込み・見本の提案）は `NEXT_PUBLIC_MANUAL_RECORDING === "1"` のときだけ動く。この値は `next.config.ts` の `env` でビルドのときに必ず "1" か "0" に固定する（未設定のままだと Next.js が埋め込まず、サーバー側で実行時の環境変数を読んでしまうため）
+- 本体で `npm run build` をしたあと、`.next` に録画用の文言が無いことを確かめる：
+  `grep -rl --include=*.js -e NEXT_PUBLIC_MANUAL_RECORDING -e rec-opp-1 -e MANUAL_MAIL_LOG .next/static .next/server`（何も出なければよい）
+- 模擬（`lib/preload.mjs`）は `next start` に `node --import` で読み込むときだけ動く。本番の起動では読み込まれない
 
 ## 安全の仕組み
 

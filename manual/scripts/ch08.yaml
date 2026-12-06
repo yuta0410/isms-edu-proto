@@ -73,6 +73,9 @@ steps:
   - wait: 4
   - click: "tr:has-text('パスワード管理と多要素認証') >> button:has-text('動画')"
     caption: "「動画」で、教材の動画を確かめられます"
+  - wait: 2
+  - click: "video"
+    caption: "その場で再生して、中身を確かめられます"
   - wait: 4
   - press: Escape
   - wait: 1
