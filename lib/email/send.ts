@@ -6,7 +6,12 @@
  * - MAIL_FROM_NAME    … 送信元の表示名（既定：ISMS教育ツール）
  *
  * サーバー側（認証・招待・リマインド・スクリプト）からだけ呼ぶ。
+ * - 操作マニュアル動画の録画（manual/）のときだけ：送らずに、送るはずの中身を MANUAL_MAIL_LOG のファイルに残す。
+ *   録画用のビルド（NEXT_PUBLIC_MANUAL_RECORDING=1。ビルドのときに値が埋め込まれる）だけで動き、本番のビルドでは消える
  */
+import { appendFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+
 export interface MailMessage {
   to: string;
   subject: string;
@@ -42,7 +47,21 @@ export function isReservedAddress(address: string): boolean {
 }
 export const RESERVED_ADDRESS_ERROR = "架空のアドレス用のドメインのため送信しません";
 
+/** 録画用：送らずにファイルへ（架空のアドレスも送ったことにする）。録画用のビルドでなければ null */
+function captureForManual(msgs: MailMessage[]): string[] | null {
+  if (process.env.NEXT_PUBLIC_MANUAL_RECORDING !== "1") return null;
+  const file = process.env.MANUAL_MAIL_LOG;
+  if (!file) return null;
+  return msgs.map((m) => {
+    const id = `manual-${randomUUID()}`;
+    appendFileSync(file, JSON.stringify({ id, at: new Date().toISOString(), to: m.to, subject: m.subject, text: m.text }) + "\n");
+    return id;
+  });
+}
+
 export async function sendMail(msg: MailMessage, env: NodeJS.ProcessEnv = process.env): Promise<MailResult> {
+  const captured = captureForManual([msg]);
+  if (captured) return { id: captured[0] };
   if (isReservedAddress(msg.to)) {
     console.info(`[mail] ${RESERVED_ADDRESS_ERROR}：to=${maskAddress(msg.to)} subject=${msg.subject}`);
     return { id: null };
@@ -77,6 +96,8 @@ export type BatchResult = { ok: true; id: string | null } | { ok: false; error: 
  * 結果は msgs と同じ順番で返す。一括送信は1通でも不正があると、その回の全体が失敗する。
  */
 export async function sendMailBatch(msgs: MailMessage[], env: NodeJS.ProcessEnv = process.env): Promise<BatchResult[]> {
+  const captured = captureForManual(msgs);
+  if (captured) return captured.map((id) => ({ ok: true as const, id }));
   // 架空のアドレス用のドメインは送らず「失敗」として返す（送信履歴に理由が残る）。残りだけを送り、元の順番に戻す
   const sendable = msgs.flatMap((m, i) => (isReservedAddress(m.to) ? [] : [i]));
   if (sendable.length < msgs.length) {

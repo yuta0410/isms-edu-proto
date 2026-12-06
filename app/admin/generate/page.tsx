@@ -497,6 +497,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
               <Input
                 value={customKeyword}
                 onChange={(e) => setCustomKeyword(e.target.value)}
+                data-testid="theme-keyword"
                 placeholder="例：クリアデスク・クリアスクリーン、情報資産の分類 など"
                 onKeyDown={(e) => e.key === "Enter" && handleGenerate()}
                 className="mt-2"
@@ -779,6 +780,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
                   <Input
                     value={slide.title}
                     onChange={(e) => updateSlide("title", e.target.value)}
+                    data-testid="edit-slide-title"
                   />
                 </div>
 

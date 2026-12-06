@@ -117,6 +117,7 @@ function AdminShell({
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
+                data-testid={`nav-${item.href.split("/").pop()}`}
                 className={cn(
                   "flex items-center gap-4 rounded-lg px-2 py-2 text-sm transition-colors md:px-4",
                   "justify-center md:justify-start",
@@ -168,6 +169,7 @@ function AdminShell({
           <button
             type="button"
             onClick={onLogout}
+            data-testid="logout"
             className="flex items-center justify-center gap-4 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive md:justify-start md:px-4"
             title="ログアウト"
           >

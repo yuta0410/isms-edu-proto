@@ -34,7 +34,7 @@ export default async function LearnHomePage() {
           </div>
         </div>
         <form action={learnerLogoutAction}>
-          <Button type="submit" variant="ghost" size="sm">
+          <Button type="submit" variant="ghost" size="sm" data-testid="learner-logout">
             ログアウト
           </Button>
         </form>
