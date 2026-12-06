@@ -1,0 +1,75 @@
+# 第7章 受講者管理（第2部 会社の管理者。目安 3 分）
+# 社員を追加・CSV で一括登録・グループ・無効化・管理者自身も受講者として登録する。人名・アドレスはすべて架空（@example.test）。
+chapter: "07"
+part: 第2部 会社の管理者
+title: 受講者管理
+summary: 研修を受ける社員を登録し、グループに分ける。管理者自身も受講者として登録する
+intro_narration: 第7章では、受講者管理の画面で、社員を一人ずつ追加する方法、CSVで一括登録する方法、グループの管理、受講者の無効化、そして管理者自身を受講者として登録する方法を説明します。
+points:
+  - 「社員を追加」か「CSVで一括登録」で受講者を登録する
+  - 所属グループは、配信のときの対象グループと連動する
+  - 管理者も教育の対象。自分も受講者として登録する
+points_narration: この章のポイントです。受講者は、社員を追加か、CSVで一括登録で登録します。所属グループは、配信のときの対象グループと連動します。ISMSでは管理者も教育の対象です。管理者自身も、同じメールアドレスで受講者として登録してください。
+login: admin
+scale: 1.5
+steps:
+  - goto: /admin/members
+  - section: 社員を追加
+    narration: 社員を追加を押し、氏名、メールアドレス、所属部署を入力して、所属グループを選びます。追加するを押すと、一覧に加わります。追加した受講者は、招待中になります。
+    click: "button:has-text('社員を追加')"
+    caption: "「社員を追加」を押します"
+  - wait: 1.5
+  - type: { selector: "#m-name", text: 青木 学, delay: 80 }
+    caption: "氏名・メールアドレス・所属部署を入力します（画面はダミー）"
+  - type: { selector: "#m-email", text: aoki@example.test, delay: 50 }
+  - type: { selector: "#m-dept", text: 営業部, delay: 80 }
+  - click: "[role=dialog] >> label:has-text('営業部')"
+    caption: "所属グループを選びます（全社員には自動で入ります）"
+  - wait: 1.5
+  - click: "[role=dialog] >> button:has-text('追加する')"
+    caption: "「追加する」を押すと、一覧に「招待中」で加わります"
+  - wait: 3.5
+  - section: CSV で一括登録
+    narration: 大勢を登録するときは、CSVで一括登録を押し、氏名、メールアドレス、所属部署、所属グループの順に並んだCSVファイルを選びます。確認結果を見てから、登録するを押します。
+    click: "button:has-text('CSVで一括登録')"
+    caption: "「CSVで一括登録」を押します"
+  - wait: 2
+  - upload: { selector: "[aria-label='CSVファイルを選ぶ']", file: sample-members.csv }
+    caption: "列は「氏名, メールアドレス, 所属部署, 所属グループ」の順です"
+  - wait_for: "text=確認結果"
+  - wait: 3.5
+  - click: "[role=dialog] >> button:has-text('登録する')"
+    caption: "確認結果を見て「登録する」を押します"
+  - wait: 3
+  - click: "[role=dialog] >> button:has-text('閉じる')"
+  - wait: 1
+  - section: グループの管理
+    narration: グループの管理では、グループを作ったり、名前を変えたりできます。所属グループは、配信のときの対象グループと連動します。
+    click: "button:has-text('グループの管理')"
+    caption: "「グループの管理」で、グループを作れます"
+  - wait: 1.5
+  - type: { selector: "[aria-label='新しいグループ名']", text: 夜勤, delay: 90 }
+  - click: "[role=dialog] >> button:has-text('追加')"
+    caption: "グループは、配信のときの対象グループと連動します"
+  - wait: 3
+  - press: Escape
+  - wait: 1
+  - section: 受講者の無効化
+    narration: 退職などで受講しなくなった人は、無効にするを押し、確認でOKを押します。無効にした受講者は、配信の対象から外れます。受講の記録は残ります。
+    scroll_to: "tr:has-text('加藤 恵')"
+  - click: "tr:has-text('加藤 恵') >> button:has-text('無効にする')"
+    confirm: ok
+    caption: "「無効にする」→ OK。配信の対象から外れます（受講記録は残ります）"
+  - wait: 4
+  - section: 管理者も受講者に
+    narration: ISMSでは、管理者も教育の対象です。管理者自身も、同じメールアドレスで受講者として登録してください。受講者として受講しても、管理画面のログインや権限には影響しません。
+    scroll_to: "button:has-text('社員を追加')"
+  - click: "button:has-text('社員を追加')"
+    caption: "管理者も教育の対象です。自分も受講者として登録します"
+  - wait: 1
+  - type: { selector: "#m-name", text: 管理 花子, delay: 80 }
+  - type: { selector: "#m-email", text: kanri@example.test, delay: 50 }
+  - type: { selector: "#m-dept", text: 管理部, delay: 80 }
+  - click: "[role=dialog] >> button:has-text('追加する')"
+    caption: "管理画面と同じメールアドレスで登録できます"
+  - wait: 4

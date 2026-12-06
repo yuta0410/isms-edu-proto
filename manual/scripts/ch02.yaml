@@ -1,0 +1,79 @@
+# 第2章 顧客・アカウント管理（第1部 運営。目安 2〜3 分）
+# 契約企業一覧（プランの表示）・新規テナント開設（招待メール。録画用の取り込みに残るだけで送らない）・招待の送り直し・停止と再開・動画の視聴の集計。
+# 会社名・人名・アドレスはすべて架空（@example.test）。確認のダイアログは台本の confirm: ok の手順だけ OK を押す。
+chapter: "02"
+part: 第1部 運営（OEM）
+title: 顧客・アカウント管理
+summary: 契約企業を開設し、管理者を招待する。停止・再開とプランの確認もここで行う
+intro_narration: 第2章では、顧客・アカウント管理の画面で、新しい契約企業を開設して管理者を招待する方法と、招待の送り直し、利用の停止と再開、プランと動画の視聴の確かめ方を説明します。
+points:
+  - 「新規テナント開設」で会社を作り、管理者に招待メールを送る
+  - 招待中の管理者には「招待を送り直す」で送り直せる
+  - 「停止する」で利用を止め、「再開する」で元に戻せる
+points_narration: この章のポイントです。新規テナント開設で会社を作ると、管理者に招待メールが届きます。招待中の管理者には、招待を送り直せます。停止するを押すと、その会社の利用が止まり、再開するで元に戻せます。
+login: oem
+scale: 1.5
+steps:
+  - goto: /admin/tenants
+  - section: 契約企業一覧とプラン
+    narration: 顧客・アカウント管理には、システムを利用中の契約企業が並びます。利用プランの欄で、使える機能と月の上限を確かめられます。プランの変更は運営が行います。
+    hover: "text=契約企業一覧"
+    caption: "システムを利用中の契約企業（テナント）の一覧です"
+  - wait: 3
+  - hover: "tr:has-text('サンプル株式会社'):has-text('製造業') >> text=モニター"
+    caption: "利用プラン（使える機能と月の上限）を確認できます"
+  - wait: 4
+  - section: 新規テナント開設
+    narration: 新規テナント開設を押し、会社名、識別名、プラン、管理者の氏名とメールアドレスを入力します。開設して招待メールを送るを押すと、確認が出るので、OKを押します。管理者には、パスワード設定のリンクが届きます。
+    click: "button:has-text('新規テナント開設')"
+    caption: "「新規テナント開設」を押します"
+  - wait: 1.5
+  - type: { selector: "input[placeholder='株式会社〇〇']", text: 例示ソフト株式会社, delay: 80 }
+    caption: "会社名と識別名（英小文字・数字・ハイフン）を入力します"
+  - type: { selector: "input[placeholder='acme']", text: reiji-soft, delay: 60 }
+  - type: { selector: "[aria-label='管理者1の氏名']", text: 開設 太郎, delay: 80 }
+    caption: "管理者の氏名とメールアドレスを入力します（画面はダミー）"
+  - type: { selector: "[aria-label='管理者1のメールアドレス']", text: kaisetsu@example.test, delay: 50 }
+  - wait: 1
+  - click: "button:has-text('開設して招待メールを送る')"
+    confirm: ok
+    caption: "「開設して招待メールを送る」→ 確認の画面で OK を押します"
+  - wait_for: "tr:has-text('例示ソフト株式会社')"
+  - scroll_to: "tr:has-text('例示ソフト株式会社')"
+  - hover: "tr:has-text('例示ソフト株式会社') >> text=招待中"
+    caption: "会社が一覧に加わり、管理者は「招待中」になります"
+  - wait: 4
+  - section: 招待の送り直し
+    narration: 招待メールの期限は七十二時間です。期限が切れたときや届かないときは、招待中の管理者の、招待を送り直すを押します。前に送ったリンクは使えなくなります。管理者を招待で、管理者を追加することもできます。
+    scroll_to: "tr:has-text('新任 次郎')"
+  - click: "tr:has-text('新任 次郎') >> button:has-text('招待を送り直す')"
+    confirm: ok
+    caption: "招待中の管理者は「招待を送り直す」で送り直せます"
+  - wait: 3.5
+  - hover: "tr:has-text('新任 次郎') >> text=＋ 管理者を招待"
+    caption: "「＋ 管理者を招待」で、管理者を追加できます"
+  - wait: 3.5
+  - section: 停止と再開
+    narration: 利用を止めるときは、停止するを押し、確認でOKを押します。停止中の会社は、管理者も受講者もログインできなくなります。再開するを押すと、元どおり使えるようになります。
+    scroll_to: "tr:has-text('見本工業株式会社')"
+  - click: "tr:has-text('見本工業株式会社') >> button:has-text('停止する')"
+    confirm: ok
+    caption: "「停止する」→ 確認の画面で OK を押します"
+  - wait: 3.5
+  - hover: "tr:has-text('見本工業株式会社') >> button:has-text('再開する')"
+    caption: "停止中の会社は「再開する」で元に戻せます"
+  - wait: 2
+  - click: "tr:has-text('見本工業株式会社') >> button:has-text('再開する')"
+    confirm: ok
+  - wait: 3
+  - section: 動画の視聴の集計
+    narration: 下の、動画の視聴、企業ごとの集計では、動画で受講する配信の対象者と、視聴した人の数を企業ごとに確かめられます。受講者一人ひとりの記録は、各社の管理者だけが見られます。
+    scroll_to: "text=動画の視聴（企業ごとの集計）"
+  - hover: "text=動画の視聴（企業ごとの集計）"
+    caption: "動画の視聴（企業ごとの集計）です"
+    caption_pos: top
+  - wait: 3.5
+  - hover: "text=受講者一人ひとりの記録は、各社の管理者だけが見られます"
+    caption: "受講者一人ひとりの記録は、各社の管理者だけが見られます"
+    caption_pos: top
+  - wait: 4

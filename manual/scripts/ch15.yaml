@@ -1,0 +1,55 @@
+# 第15章 動画で受講する（第3部 受講者。目安 2 分）
+# 山田 太郎さんの「パスワード管理と多要素認証」（動画で受講する配信）。動画は手元の見本の MP4（模擬の R2 から再生）。
+# 早送りできないこと（まだ見ていない部分には進めない）と、チャプター。動画の再生には H.264 が要るので Chrome で録画する。
+chapter: "15"
+part: 第3部 受講者
+title: 動画で受講する
+summary: ナレーション付きの動画で学ぶ。まだ見ていない部分には進めない
+intro_narration: 第15章では、動画で受講する配信の画面と、チャプターの使い方、そして、まだ見ていない部分には早送りで進めないことを説明します。
+points:
+  - 動画で受講する配信は、ナレーション付きの動画で学ぶ
+  - まだ見ていない部分には進めない（早送りはできない）
+  - すべてのチャプターを見終えると、確認テストに進める
+points_narration: この章のポイントです。動画で受講する配信では、ナレーション付きの動画で学びます。まだ見ていない部分には、早送りで進めません。すべてのチャプターを見終えると、確認テストに進めます。
+login: none
+browser: chrome
+scale: 1.5
+steps:
+  - goto: "{link:yamadaVideo}"
+    setup: true
+  - click: "button:has-text('受講を始める')"
+    cut: video
+    setup: true
+  - section: 動画の画面
+    narration: 動画で受講する配信では、スライドの代わりに、ナレーション付きの動画が出ます。再生のボタンを押して見始めます。動画の下には、チャプターと出典、ナレーションのクレジットが出ます。
+    hover: "video"
+    caption: "動画で受講する配信では、ナレーション付きの動画が出ます"
+  - wait: 3
+  - click: "video"
+    caption: "再生すると、動画が始まります"
+  - wait: 6
+  - section: 早送りはできない
+    narration: まだ見ていない部分には、早送りで進めません。先に進もうとしても、見たところまで戻ります。すべてのチャプターを見終えると、確認テストに進めます。
+    hover: { selector: "video", offset: [250, 180] }
+    caption: "まだ見ていない部分に進もうとすると……"
+    caption_pos: top
+  - wait: 2.8
+  - click: { selector: "video", offset: [250, 180] }
+  - wait: 3.5
+    caption: "見たところまで戻ります（まだ見ていない部分には進めません）"
+    caption_pos: top
+  - hover: "text=すべてのチャプターを見終えると、確認テストに進めます"
+    caption: "すべてのチャプターを見終えると、確認テストに進めます"
+    caption_pos: top
+  - wait: 4.5
+  - section: チャプターと出典
+    narration: 動画の下には、チャプターの一覧が出ます。見終えたチャプターから、好きな場面に戻れます。出典とナレーションのクレジットも、ここに表示されます。
+    hover: "text=はじめに"
+    caption: "動画の下に、チャプターの一覧が出ます"
+    caption_pos: top
+  - wait: 4
+  - scroll_to: "text=ナレーション　VOICEVOX"
+  - hover: "text=ナレーション　VOICEVOX"
+    caption: "出典とナレーションのクレジットも出ます"
+    caption_pos: top
+  - wait: 4

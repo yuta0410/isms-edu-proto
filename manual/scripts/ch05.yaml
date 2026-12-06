@@ -1,0 +1,58 @@
+# 第5章 API 使用量（第1部 運営。目安 2 分）
+# 期間の切り替え（今月・先月・任意の期間）・企業ごとの内訳・動画の書き出し・CSV。
+# 数字はサンプルの記録（実際の Claude API・Google Cloud は使っていない）。
+chapter: "05"
+part: 第1部 運営（OEM）
+title: API 使用量
+summary: 企業ごとの Claude API の使用量と料金の見込み、動画の書き出しを確かめる
+intro_narration: 第5章では、API使用量の画面で、企業ごとのClaude APIの使用量と料金の見込み、動画の書き出しの記録を、期間を切り替えて確かめる方法と、CSVでの書き出しを説明します。
+points:
+  - 「今月」「先月」「任意の期間」で期間を切り替える
+  - 企業名を選ぶと、機能別・モデル別・日別の内訳が出る
+  - 料金はすべて見込み。実際の請求額は各社の管理画面で確かめる
+points_narration: この章のポイントです。期間は、今月、先月、任意の期間で切り替えます。企業名を選ぶと、機能別、モデル別、日別の内訳が出ます。料金はすべて見込みです。実際の請求額は、AnthropicとGoogle Cloudの管理画面で確かめてください。
+login: oem
+scale: 1.5
+steps:
+  - goto: /admin/usage
+  - section: 期間の切り替え
+    narration: API使用量の画面には、選んだ期間の、API呼び出しの回数、トークン数、料金の見込みが出ます。今月、先月、任意の期間を押して、期間を切り替えます。
+    hover: "text=料金の見込み"
+    caption: "API 呼び出し・トークン数（合計）・料金の見込みが出ます"
+  - wait: 3.5
+  - click: "nav[aria-label=期間] >> text=先月"
+    caption: "「今月」「先月」「任意の期間」で期間を切り替えます"
+    cut: true
+  - wait: 3
+  - click: "nav[aria-label=期間] >> text=今月"
+    cut: true
+  - wait: 2
+  - section: 企業ごとの内訳
+    narration: 企業ごとの使用量には、企業ごとの教材の生成の回数、API呼び出し、トークン数、料金の見込みが並びます。企業名を選ぶと、機能別、モデル別、日別の内訳が出ます。運営は、標準教材の作成など、運営の操作の分です。
+    hover: "text=企業ごとの使用量"
+    caption: "企業ごとの使用量です。「運営」は運営の操作の分です"
+  - wait: 3.5
+  - click: "td a:has-text('サンプル株式会社')"
+    cut: true
+    caption: "企業名を選ぶと、機能別・モデル別・日別の内訳が出ます"
+  - wait: 4.5
+  - section: 動画の書き出し
+    narration: 動画の書き出しの表には、企業ごとの書き出しの回数と書き出し時間、Google Cloudの料金の見込みが出ます。完了または失敗した日で数えます。
+    scroll_to: "[aria-label='動画の書き出し']"
+  - hover: "[aria-label='動画の書き出し']"
+    caption: "動画の書き出しの回数・書き出し時間・料金の見込みです"
+    caption_pos: top
+  - wait: 4.5
+  - section: CSV で書き出す
+    narration: CSVで書き出すを押すと、表示している期間の使用量をCSVファイルで保存できます。料金はすべて見込みです。実際の請求額は、それぞれの管理画面で確かめてください。
+    scroll_to: "text=CSV で書き出す"
+  - hover: "text=CSV で書き出す"
+    caption: "「CSV で書き出す」で、使用量を CSV で保存できます"
+  - wait: 3
+  - click: "text=CSV で書き出す"
+  - wait: 2
+  - scroll_to: "text=料金はすべて見込みです"
+  - hover: "text=料金はすべて見込みです"
+    caption: "料金はすべて見込みです。実際の請求額は管理画面で確かめます"
+    caption_pos: top
+  - wait: 4

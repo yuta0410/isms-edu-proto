@@ -1,0 +1,70 @@
+# 第16章 確認テストと修了（第3部 受講者。目安 3 分）
+# 鈴木 花子さん（スライドは見終えて、確認テストがまだ）が、確認テストで不合格 → 受け直し（問題と選択肢の順番が変わる）→ 合格 → 修了。
+# 答えは録画の仕組みが選ぶ（サンプルの教材の正解を使い、1回目は2問だけ別の選択肢にする）。
+chapter: "16"
+part: 第3部 受講者
+title: 確認テストと修了
+summary: 確認テストに答えて合格すると修了。不合格のときは解説を読んで受け直す
+intro_narration: 第16章では、確認テストの答え方と、合格と不合格のときの表示、受け直すと問題と選択肢の順番が変わること、そして合格して修了するまでを説明します。
+points:
+  - 正答率が会社の合格基準以上なら合格で、受講修了になる
+  - 不合格のときは正解を表示しない。解説を読んで受け直す
+  - 受け直すたびに、問題と選択肢の順番が変わる
+points_narration: この章のポイントです。確認テストは、正答率が会社の合格基準以上なら合格で、受講修了になります。不合格のときは正解を表示しません。解説を読んでから受け直します。受け直すたびに、問題と選択肢の順番が変わります。
+login: none
+scale: 1.5
+steps:
+  - goto: "{link:suzuki}"
+    setup: true
+  - click: "button:has-text('受講を始める')"
+    cut: true
+    setup: true
+  - goto: /learn
+    setup: true
+  - click: "text=続きから受講する"
+    cut: true
+    setup: true
+  - section: 確認テストに答える
+    narration: スライドを見終えたら、確認テストに進むを押します。それぞれの問題で、正しいと思う選択肢を押し、すべて答えたら、回答を送信を押します。合格の基準は、会社ごとに決まっています。
+    click: "button:has-text('確認テストに進む')"
+    caption: "「確認テストに進む」を押します"
+  - wait: 3
+  - hover: "text=で合格"
+    caption: "会社の合格基準が出ます。正しいと思う選択肢を押します"
+  - wait: 3
+  - answer_quiz: { course: phishing, wrong: 2, seconds: 1 }
+  - click: "button:has-text('回答を送信')"
+    caption: "すべて答えたら「回答を送信」を押します"
+  - wait: 2.5
+  - section: 不合格と受け直し
+    narration: 正答率が合格基準に届かないときは、不合格になります。不合格のときは正解は表示されず、選んだ選択肢の解説が出ます。解説を読んでから、もう一度挑戦するを押します。受けるたびに、問題と選択肢の順番が変わります。
+    scroll_to: "text=不合格"
+  - hover: "text=不合格"
+    caption: "合格基準に届かないと不合格です（正解は表示しません）"
+    caption_pos: top
+  - wait: 4
+  - hover: "text=問題と選択肢の順番は受けるたびに変わります"
+    caption: "解説を読んでから、もう一度挑戦します（順番は受けるたびに変わります）"
+    caption_pos: top
+  - wait: 4
+  - click: "button:has-text('もう一度挑戦する')"
+    caption: "「もう一度挑戦する」を押します"
+  - wait: 2.5
+  - section: 合格と修了
+    narration: もう一度答えて、合格基準以上の正答率なら合格です。合格すると、正解と全体の解説が表示され、受講完了になります。受講修了証も表示できます。
+    answer_quiz: { course: phishing, wrong: 0, seconds: 1 }
+    caption: "問題と選択肢の順番が変わっています。もう一度答えます"
+  - click: "button:has-text('回答を送信')"
+    caption: "合格基準以上なら合格です"
+  - wait: 2.5
+  - scroll_to: "text=合格："
+  - hover: "text=合格："
+    caption: "合格すると、正解と解説が出て、受講完了になります"
+    caption_pos: top
+  - wait: 4
+  - click: "button:has-text('受講完了へ')"
+    caption: "「受講完了へ」を押すと、受講完了の画面が出ます"
+  - wait: 3.5
+  - click: "button:has-text('受講修了証を表示')"
+    caption: "「受講修了証を表示」で、修了証を表示できます"
+  - wait: 4.5

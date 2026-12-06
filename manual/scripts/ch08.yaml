@@ -1,0 +1,78 @@
+# 第8章 教材ライブラリ（第2部 会社の管理者。目安 3 分）
+# 中身を見る（スライド・確認テスト・出典）・標準教材の承認・自社規定を差し込む（AI は模擬）・PPTX・PDF・動画。
+chapter: "08"
+part: 第2部 会社の管理者
+title: 教材ライブラリ
+summary: 運営が提供した標準教材の中身を確かめて承認し、自社のルールを差し込む
+intro_narration: 第8章では、教材ライブラリで、運営が提供した標準教材の中身を確かめて承認する方法と、自社の社内規定を差し込んだ自社版を作る方法、PPTXやPDF、動画で教材を使う方法を説明します。
+points:
+  - 標準教材は「中身を見る」で確かめてから「承認」すると配信できる
+  - 承認した人と日時は記録に残り、証跡にも載る
+  - 「自社規定を差し込む」で、自社のルールを入れた自社版を作れる
+points_narration: この章のポイントです。運営が提供した標準教材は、中身を見るで確かめてから承認すると、自社で配信できます。承認した人と日時は記録に残り、証跡にも載ります。自社規定を差し込むで、自社のルールを入れた自社版を作れます。
+login: admin
+browser: chrome
+scale: 1.5
+steps:
+  - goto: /admin/courses
+  - section: 教材ライブラリ
+    narration: 教材ライブラリには、自社で利用できる教材が並びます。運営が提供した標準教材は、承認するまで、未承認、運営提供と表示され、配信できません。
+    hover: "tr:has-text('個人情報の適切な取り扱い') >> text=未承認（運営提供）"
+    caption: "運営が提供した標準教材は、まず「未承認（運営提供）」で並びます"
+  - wait: 4
+  - hover: "tr:has-text('標的型メール攻撃への対策') >> text=承認済み"
+    caption: "承認すると「承認済み」になり、承認した日時と人が出ます"
+  - wait: 4
+  - section: 中身を見る
+    narration: 中身を見るを押すと、スライド、ナレーション、確認テスト、出典をまとめて確かめられます。承認する前に、自社の社員に配信してよい内容か確かめます。
+    click: "tr:has-text('個人情報の適切な取り扱い') >> text=中身を見る"
+    cut: true
+    caption: "「中身を見る」で、スライド・確認テスト・出典を確かめます"
+  - wait: 3.5
+  - scroll: { selector: "html", by: 1400, seconds: 3 }
+  - wait: 1.5
+  - scroll_to: "text=確認テスト >> nth=-1"
+  - wait: 2
+  - hover: "text=確認テスト >> nth=-1"
+    caption: "確認テストの問題・正解・解説も、ここで確かめられます"
+  - wait: 3.5
+  - section: 標準教材の承認
+    narration: 教材ライブラリに戻り、承認を押します。確認でOKを押すと、自社で配信できるようになります。承認した人と日時は記録に残り、証跡にも載ります。取り消しはできません。
+    goto: /admin/courses
+  - click: "tr:has-text('個人情報の適切な取り扱い') >> button:has-text('承認')"
+    confirm: ok
+    caption: "「承認」→ 確認の画面で OK を押します"
+  - wait: 3
+  - hover: "tr:has-text('個人情報の適切な取り扱い') >> text=承認済み"
+    caption: "「承認済み」になり、自社で配信できます（承認の記録は証跡に載ります）"
+  - wait: 4
+  - section: 自社規定を差し込む
+    narration: 自社規定を差し込むを押すと、標準教材の中身はそのままに、有効にした社内規定のルールを、自社のルールのスライドと確認の問題として差し込んだ自社版を作れます。下書きとして保存し、承認すると配信できます。
+    click: "tr:has-text('標的型メール攻撃への対策') >> text=自社規定を差し込む"
+    cut: true
+    caption: "「自社規定を差し込む」で、自社のルールを入れた自社版を作ります"
+  - wait: 3
+  - click: "button:has-text('自社のルールを差し込む')"
+    caption: "AI が自社のルールのスライドと問題を作ります（録画では模擬の結果）"
+  - wait: 2.5
+  - wait_for: "[data-testid=edit-slide-title]"
+    cut: true
+  - click: "button:has-text('下書きとして保存')"
+    caption: "内容を確かめて「下書きとして保存」を押します"
+  - wait_for: "button:has-text('保存済み')"
+  - wait: 1.5
+  - click: "button:has-text('承認して配信できるようにする')"
+    confirm: ok
+    caption: "「承認して配信できるようにする」→ OK で、自社版を配信できます"
+  - wait: 4
+  - section: PPTX・PDF・動画
+    narration: 教材は、PPTXやPDFでも書き出せます。集合研修の資料や、印刷して配るときに使えます。動画を押すと、教材の動画を確かめられます。全社共通の動画がある教材は、動画ありと表示されます。
+    goto: /admin/courses
+  - hover: "tr:has-text('パスワード管理と多要素認証') >> text=PPTX"
+    caption: "「PPTX」「PDF」で、教材を書き出せます（集合研修・印刷に）"
+  - wait: 4
+  - click: "tr:has-text('パスワード管理と多要素認証') >> button:has-text('動画')"
+    caption: "「動画」で、教材の動画を確かめられます"
+  - wait: 4
+  - press: Escape
+  - wait: 1

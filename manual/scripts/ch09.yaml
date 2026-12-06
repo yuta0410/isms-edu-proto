@@ -1,0 +1,70 @@
+# 第9章 教材をつくる（第2部 会社の管理者。目安 3 分）
+# 長さ・問題数・対象・スライド／動画を選んで生成（AI は模擬）→ 編集 → 下書きとして保存 → 承認（動画の書き出しも模擬）→ 改訂。
+# 社内規定（サンプル）が有効なので、自社のルールのスライドが入る。
+chapter: "09"
+part: 第2部 会社の管理者
+title: 教材をつくる
+summary: 自社の社内規定を反映した教材を AI で作り、直して承認する。改訂もここで行う
+intro_narration: 第9章では、教材をつくるの画面で、教材の長さ、問題数、対象、スライドか動画かを選んで、自社の社内規定を反映した教材を生成し、編集して承認するまでと、承認した教材の改訂を説明します。
+points:
+  - 長さ・問題数・対象・作るものを選び「スライド生成」を押す
+  - 有効な社内規定のルールが、一般論より優先して反映される
+  - 承認すると配信できる。直すときは「改訂」で新しい版を作る
+points_narration: この章のポイントです。教材の長さ、問題数、対象、作るものを選んで、スライド生成を押します。有効にした社内規定のルールは、一般論より優先して教材に反映されます。承認すると配信できます。承認した教材を直すときは、改訂で新しい版を作ります。
+login: admin
+browser: chrome
+scale: 1.5
+steps:
+  - goto: /admin/generate
+  - section: テーマと設定を選ぶ
+    narration: 教育テーマを選び、教材の長さ、確認テストの問題数、対象、作るものを選びます。有効な社内規定があると、そのルールが一般論より優先して反映されます。生成の前に、料金と書き出し時間の見込みが出ます。
+    click: "button:has-text('その他（自由入力）')"
+    caption: "教育テーマを選びます（ここでは自由入力）"
+  - type: { selector: "[data-testid=theme-keyword]", text: テレワークと情報の持ち出し, delay: 80 }
+  - click: "[data-testid=setting-length] >> text=標準（10〜12枚）"
+    caption: "教材の長さ・確認テストの問題数・対象・作るものを選びます"
+  - click: "[data-testid=setting-quiz-count] >> text=8問"
+  - click: "[data-testid=setting-audience] >> text=全社員向け"
+  - click: "[data-testid=setting-output] >> text=スライドと動画"
+  - wait: 1.5
+  - hover: "text=自社の社内規定のルール（4件）を反映します"
+    caption: "有効な社内規定のルールを、一般論より優先して反映します"
+  - wait: 3.5
+  - section: 生成と編集
+    narration: スライド生成を押すと、AIが教材を作ります。できたスライドは、その場で直せます。自社のルールのスライドには、社内規定の名前と条番号が出典として付きます。
+    click: "button:has-text('スライド生成')"
+    caption: "「スライド生成」を押すと、AI が作ります（録画では模擬の結果）"
+  - wait: 3
+  - wait_for: "[data-testid=edit-slide-title]"
+    cut: true
+  - hover: "[data-testid=edit-slide-title]"
+    caption: "タイトル・箇条書き・ナレーション・確認テストを直せます"
+  - wait: 3
+  - type: { selector: "[data-testid=edit-slide-title]", text: 社外で働くときの情報の守り方, delay: 80 }
+    caption: "ここではタイトルを書き換えます"
+  - wait: 2
+  - section: 下書きの保存と承認
+    narration: 下書きとして保存を押してから、承認して動画を書き出すを押し、確認でOKを押します。承認すると配信できるようになり、この版の内容は変えられなくなります。動画の書き出しには、数分から十数分かかります。
+    click: "button:has-text('下書きとして保存')"
+    caption: "「下書きとして保存」を押します"
+  - wait_for: "button:has-text('保存済み')"
+  - wait: 1.5
+  - click: "button:has-text('承認して動画を書き出す')"
+    confirm: ok
+    caption: "「承認して動画を書き出す」→ OK。承認すると配信できます"
+  - wait: 4
+  - press: Escape
+  - wait: 1
+  - section: 改訂
+    narration: 承認した教材を直すときは、教材ライブラリの改訂を押します。新しい版の下書きができ、承認すると切り替わります。前の版の受講記録は、そのまま残ります。
+    goto: /admin/courses
+  - hover: "tr:has-text('テレワークと情報の持ち出し') >> text=承認済み"
+    caption: "作った教材は、教材ライブラリに「承認済み」で並びます"
+  - wait: 3.5
+  - click: "tr:has-text('テレワークと情報の持ち出し') >> text=改訂"
+    cut: "[data-testid=edit-slide-title]"
+    caption: "「改訂」で新しい版の下書きを作ります（前の版の受講記録は残ります）"
+  - wait: 3
+  - hover: "text=改訂しています"
+    caption: "保存すると新しい版の下書きになり、承認すると切り替わります"
+  - wait: 4

@@ -1,0 +1,92 @@
+# 第3章 監修教材ライブラリと教材スタジオ（第1部 運営。目安 3 分）
+# 教材スタジオで生成（長さ・問題数・対象・スライド／動画）→ 下書きの保存と直感編集 → 各社に提供 → 提供の取り消し → 動画にする。
+# AI（Claude API）は使わない：録画用の模擬が、保存しておいた生成結果（テレワークの教材の見本）を少しずつ返す。動画の書き出しも模擬（待ち→書き出し中→完了）。
+chapter: "03"
+part: 第1部 運営（OEM）
+title: 監修教材ライブラリと教材スタジオ
+summary: 全社共通の標準教材を作り、各社に提供する。提供の取り消しと動画づくりもここで行う
+intro_narration: 第3章では、教材スタジオで全社共通の標準教材を生成し、下書きを編集して各社に提供するまでの流れと、提供の取り消し、動画にする方法を説明します。
+points:
+  - 教材スタジオの教材は「下書き（未提供）」で、各社からは見えない
+  - 「各社に提供」すると、各社の教材ライブラリに「未承認」で並ぶ
+  - 「提供を取り消す」と、まだ承認していない会社の一覧から下がる
+points_narration: この章のポイントです。教材スタジオで生成した教材は、下書きとして保存され、各社からは見えません。各社に提供すると、各社の教材ライブラリに未承認として並び、各社の管理者が承認すると配信できます。提供を取り消すと、まだ承認していない会社の一覧から下がります。
+login: oem
+browser: chrome
+scale: 1.5
+steps:
+  - goto: /admin/courses
+  - section: 監修教材ライブラリ
+    narration: 監修教材ライブラリには、全契約企業向けの標準教材が並びます。状態の欄で、提供中かどうか、監修済みかどうか、承認した会社の数を確かめられます。
+    hover: "tr:has-text('標的型メール攻撃への対策') >> text=提供中"
+    caption: "全契約企業向けの教材です。状態の欄に「提供中」と版が出ます"
+  - wait: 3.5
+  - hover: "tr:has-text('標的型メール攻撃への対策') >> text=承認した会社"
+    caption: "「監修済み」「監修前」と、承認した会社の数も出ます"
+  - wait: 4
+  - section: 教材スタジオで生成
+    narration: 教材スタジオでは、教育テーマを選び、教材の長さ、確認テストの問題数、対象、作るものを選んで、スライド生成を押します。生成の前に、料金と書き出し時間の見込みが表示されます。
+    click: "text=新しい教材を生成"
+    cut: "[data-testid=setting-length]"
+    caption: "「新しい教材を生成」で、教材スタジオを開きます"
+  - wait: 1.5
+  - click: "button:has-text('その他（自由入力）')"
+    caption: "教育テーマを選びます（ここでは自由入力）"
+  - type: { selector: "[data-testid=theme-keyword]", text: テレワークと情報の持ち出し, delay: 80 }
+  - click: "[data-testid=setting-length] >> text=標準（10〜12枚）"
+    caption: "教材の長さ・確認テストの問題数・対象・作るものを選びます"
+  - click: "[data-testid=setting-quiz-count] >> text=8問"
+  - click: "[data-testid=setting-audience] >> text=全社員向け"
+  - click: "[data-testid=setting-output] >> text=スライド"
+  - hover: "[data-testid=generate-estimate]"
+    caption: "生成の前に、料金と書き出し時間の見込みが出ます"
+  - wait: 3
+  - click: "button:has-text('スライド生成')"
+    caption: "「スライド生成」を押すと、AI が作り始めます（録画では模擬の結果）"
+  - wait: 3
+  - wait_for: "[data-testid=edit-slide-title]"
+    cut: true
+  - section: 下書きの保存と直感編集
+    narration: 生成したスライドは、その場で直せます。タイトルや箇条書きを書き換え、下書きとして保存を押します。保存した下書きは、監修教材ライブラリに入りますが、各社からは見えません。
+    hover: "[data-testid=edit-slide-title]"
+    caption: "生成したスライドは、タイトル・箇条書き・ナレーションを直せます"
+  - wait: 3
+  - type: { selector: "[data-testid=edit-slide-title]", text: テレワークで守ること, delay: 90 }
+    caption: "ここではタイトルを書き換えます"
+  - wait: 1.5
+  - click: "button:has-text('下書きとして保存')"
+    caption: "「下書きとして保存」を押します（各社からは見えません）"
+  - wait_for: "button:has-text('保存済み')"
+  - wait: 2
+  - section: 各社に提供
+    narration: 内容を確認したら、各社に提供を押し、確認でOKを押します。すべての契約企業の教材ライブラリに、未承認として並び、各社の管理者が承認すると、その会社で配信できるようになります。
+    click: "button:has-text('各社に提供')"
+    confirm: ok
+    caption: "「各社に提供」→ 確認の画面で OK を押します"
+  - wait: 3
+  - click: "[data-testid=nav-courses]"
+    cut: "text=ストック教材"
+  - hover: "tr:has-text('テレワークと情報の持ち出し') >> text=提供中"
+    caption: "提供した教材は「提供中」になります"
+  - wait: 3.5
+  - section: 提供の取り消しと動画
+    narration: 提供を取り消すを押すと、まだ承認していない会社の一覧から下がります。承認した会社には残ります。動画を押すと、承認済みの版から動画を書き出せます。書き出しは、待ち、書き出し中、完了の順に進みます。
+    scroll_to: "tr:has-text('SNSを安全に使うために')"
+  - click: "tr:has-text('SNSを安全に使うために') >> button:has-text('提供を取り消す')"
+    confirm: ok
+    caption: "「提供を取り消す」→ OK。承認した会社には残ります"
+  - wait: 3.5
+  - click: "tr:has-text('個人情報の適切な取り扱い') >> button:has-text('動画')"
+    caption: "「動画」から、動画にできます"
+  - wait: 2
+  - click: "text=書き出した動画（0）"
+    caption: "「書き出した動画」を開きます。今はまだありません"
+  - wait: 2.5
+  - click: "button:has-text('動画にする')"
+    caption: "「動画にする」を押すと、書き出しが始まります（録画では模擬）"
+  - wait: 4
+  - wait_for: "text=完了"
+    cut: true
+  - hover: "text=完了"
+    caption: "書き出しが終わると「完了」になります"
+  - wait: 3.5

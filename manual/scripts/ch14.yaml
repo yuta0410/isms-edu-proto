@@ -1,0 +1,60 @@
+# 第14章 スライドで受講する（第3部 受講者。目安 2 分）
+# 山田 太郎さん（標的型メール攻撃への対策を途中まで受講）が、スライドを最後まで見て確認テストに進むところまで。
+chapter: "14"
+part: 第3部 受講者
+title: スライドで受講する
+summary: スライドとナレーションの文章で学び、最後まで見たら確認テストに進む
+intro_narration: 第14章では、スライドで受講する画面の見方と、次へ、前へでの進め方、そして、すべてのスライドを見てから確認テストに進むまでを説明します。
+points:
+  - 「次へ」「前へ」でスライドを進める
+  - スライドの下に講師ナレーションと出典が出る
+  - すべてのスライドを見ると「確認テストに進む」が押せる
+points_narration: この章のポイントです。スライドは、次へと前へで進めます。スライドの下には、講師ナレーションの文章と出典が出ます。すべてのスライドを見終えると、確認テストに進むが押せるようになります。
+login: none
+scale: 1.5
+steps:
+  - goto: "{link:yamada}"
+    setup: true
+  - click: "button:has-text('受講を始める')"
+    cut: true
+    setup: true
+  - goto: /learn
+    setup: true
+  - click: "text=続きから受講する"
+    cut: true
+    setup: true
+  - section: スライドの画面
+    narration: 受講画面には、スライドと、講師ナレーションの文章が出ます。一般のルールのスライドには、根拠にした公開資料が、出典として表示されます。
+    hover: "text=講師ナレーション"
+    caption: "スライドの下に「講師ナレーション」の文章が出ます"
+  - wait: 4
+  - scroll: { selector: "html", by: 500, seconds: 2 }
+  - wait: 2.5
+  - scroll: { selector: "html", by: -500, seconds: 1.5 }
+  - section: 次へ・前へ
+    narration: 次へを押すと、次のスライドに進みます。前へで戻ることもできます。この画面を開いてからの学習時間も表示されます。
+    click: "button:has-text('次へ')"
+    caption: "「次へ」で次のスライドに進みます"
+  - wait: 3
+  - click: "button:has-text('前へ')"
+    caption: "「前へ」で戻れます"
+  - wait: 2.5
+  - click: "button:has-text('次へ')"
+    caption: "「次へ」で、最後のスライドまで進みます"
+  - wait: 2
+  - click: "button:has-text('次へ')"
+  - wait: 2
+  - click: "button:has-text('次へ')"
+  - wait: 2
+  - click: "button:has-text('次へ')"
+  - wait: 2
+  - click: "button:has-text('次へ')"
+  - wait: 2
+  - section: 確認テストに進む
+    narration: すべてのスライドを見終えると、確認テストに進むが押せるようになります。まだ見ていないスライドがあるときは、テストには進めません。
+    hover: "button:has-text('確認テストに進む')"
+    caption: "最後のスライドまで見ると「確認テストに進む」が押せます"
+  - wait: 4
+  - click: "button:has-text('確認テストに進む')"
+    caption: "確認テストは、次の章で説明します"
+  - wait: 4

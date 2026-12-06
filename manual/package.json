@@ -1,0 +1,14 @@
+{
+  "name": "isms-edu-manual",
+  "private": true,
+  "type": "module",
+  "description": "ISMS教育ツールの操作マニュアル動画（台本 → 録画 → テロップ・ナレーション・章カード → 書き出し → 結合）。アプリの node_modules（PGlite・drizzle）は親のフォルダから読む",
+  "scripts": {
+    "check": "node run.mjs check all",
+    "join": "node run.mjs join"
+  },
+  "dependencies": {
+    "playwright": "1.65.0",
+    "yaml": "2.8.1"
+  }
+}
