@@ -26,6 +26,7 @@ import {
 import { demoSignIn } from "@/app/demo-login";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import { SERVICE_NAME } from "@/lib/brand";
 
 export interface DemoButton {
   key: string;
@@ -94,7 +95,7 @@ export function LoginForm({
           </span>
           <div>
             <h1 className="font-heading text-xl font-semibold">
-              ISMS教育資料管理ツール ログイン
+              {SERVICE_NAME} ログイン
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
               {brand ? `${brand} 管理コンソール` : "管理コンソール"}

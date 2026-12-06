@@ -1,4 +1,4 @@
-// ISMS教育ツールの操作マニュアル動画の作成。使い方（manual/ で）:
+// 情報セキュリティ教育ツールの操作マニュアル動画の作成。使い方（manual/ で）:
 //   node run.mjs build            録画用のビルド（NEXT_PUBLIC_DEMO_MODE=false・録画用のメールの取り込みあり）を .next に作る
 //   node run.mjs check [chNN]     台本の検査だけ（録画しない）
 //   node run.mjs try chNN         台本の操作を早回しで通す（選択子の確認。動画は作らない）

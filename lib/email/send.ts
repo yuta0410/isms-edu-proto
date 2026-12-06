@@ -3,7 +3,7 @@
  *
  * - RESEND_API_KEY … 送信専用キー（送信元のドメインに限定したもの）。未設定ならログに出すだけ（開発用）
  * - MAIL_FROM_ADDRESS … 送信元アドレス（既定：no-reply@e-and-n.co.jp。運営者 株式会社イーアンドエヌ のドメイン）
- * - MAIL_FROM_NAME    … 送信元の表示名（既定：ISMS教育ツール）
+ * - MAIL_FROM_NAME    … 送信元の表示名（既定：サービス名 lib/brand.json）
  *
  * サーバー側（認証・招待・リマインド・スクリプト）からだけ呼ぶ。
  * - 操作マニュアル動画の録画（manual/）のときだけ：送らずに、送るはずの中身を MANUAL_MAIL_LOG のファイルに残す。
@@ -11,6 +11,7 @@
  */
 import { appendFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { SERVICE_NAME } from "@/lib/brand";
 
 export interface MailMessage {
   to: string;
@@ -26,7 +27,7 @@ export interface MailResult {
 
 export function mailFrom(env: NodeJS.ProcessEnv = process.env): string {
   const address = env.MAIL_FROM_ADDRESS || "no-reply@e-and-n.co.jp";
-  const name = env.MAIL_FROM_NAME || "ISMS教育ツール";
+  const name = env.MAIL_FROM_NAME || SERVICE_NAME;
   return `${name} <${address}>`;
 }
 

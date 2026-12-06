@@ -23,6 +23,7 @@ import {
   tenantBySlug,
   upsertMembership,
 } from "./_ops";
+import { OPERATOR_LABEL } from "@/lib/brand";
 
 const EXPIRES_HOURS = 72;
 const TENANT_ROLES = ["tenant_owner", "tenant_admin", "tenant_viewer"];
@@ -69,7 +70,7 @@ async function main() {
     if (base.startsWith("http://localhost")) console.log("注意：リンク先が localhost です（Preview・本番の利用者には APP_BASE_URL を指定）");
     const url = `${base}/reset-password?token=${token}`;
     const { id } = await sendMail(
-      invitationMail(email, { tenantName: orgName, inviterLabel: "ISMS教育ツール 運営事務局", url, expiresHours: EXPIRES_HOURS }),
+      invitationMail(email, { tenantName: orgName, inviterLabel: OPERATOR_LABEL, url, expiresHours: EXPIRES_HOURS }),
     );
     console.log(id ? `招待メールを送りました（Resend のID：${id}）` : "RESEND_API_KEY がないため送信していません");
   } catch (e) {

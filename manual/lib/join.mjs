@@ -1,7 +1,8 @@
 // 章の動画を 1 本につなぐ（ffmpeg の concat。同じ形式なので再エンコードしない）。
 // 小見出し単位の章情報（MP4 のメタデータ。タイトルは「5-3 根拠の図面を見る」）・目次（chapters.md）・
 // 章を選んで見る再生ページ（index.html。外部への通信なし・1 ファイル）と、配信用のフォルダ（dist/）を出す
-// ISMS教育ツール用：目次と再生ページの章の一覧を、部（第1部 運営・第2部 会社の管理者・第3部 受講者）ごとに分ける
+// 情報セキュリティ教育ツール用：目次と再生ページの章の一覧を、部（第1部 運営・第2部 会社の管理者・第3部 受講者）ごとに分ける
+import brand from '../../lib/brand.json' with { type: 'json' } // サービス名（アプリと同じ1か所）
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -10,7 +11,7 @@ import { probeDuration } from './render.mjs'
 import { chapterLabel } from './overlay.mjs'
 import { voiceCredit } from './narration.mjs'
 
-const TITLE = 'ISMS教育ツール 操作マニュアル'
+const TITLE = `${brand.service_name} 操作マニュアル`
 /** 配信用のフォルダ（章の動画と再生ページだけ。全編は入れない） */
 export const DIST = path.join(OUT, 'dist')
 export const hms = (t) => {
@@ -181,7 +182,7 @@ li.part{list-style:none;margin:14px 0 4px;font-weight:700;color:#9a3412;font-siz
 <div class="secs"><h2 id="sh">小見出し</h2><ol id="sl"></ol></div>
 </section>
 </main>
-<footer>ISMS教育ツールの操作説明です。画面のデータはすべてサンプル（架空の会社・人・メールアドレス）です。${htmlEsc(voiceCredit() ?? '')}</footer>
+<footer>${htmlEsc(brand.service_name)}の操作説明です。画面のデータはすべてサンプル（架空の会社・人・メールアドレス）です。${htmlEsc(voiceCredit() ?? '')}</footer>
 <script>
 const TOC = ${JSON.stringify(data)};
 const v = document.getElementById('v');

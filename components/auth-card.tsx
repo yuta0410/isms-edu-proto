@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SERVICE_NAME } from "@/lib/brand";
 
 /** ログイン前の画面（パスワード再設定など）の共通の枠 */
 export function AuthCard({
@@ -18,6 +19,9 @@ export function AuthCard({
         <span className="mx-auto flex size-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <ShieldCheck className="size-7" />
         </span>
+        <p className="-mt-2 text-center text-sm font-medium text-muted-foreground" data-testid="service-name">
+          {SERVICE_NAME}
+        </p>
         <Card>
           <CardHeader>
             <CardTitle>{title}</CardTitle>

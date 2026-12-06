@@ -6,7 +6,7 @@ import type {
 } from "@/lib/types";
 
 /**
- * Tenant catalog + distribution seed data for the ISMS education tool.
+ * Tenant catalog + distribution seed data for the information security education tool.
  *
  * In production these are Supabase rows authored from the admin distribution
  * flow. Here they are static so the learner portal, the distribution modal and

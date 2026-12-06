@@ -76,7 +76,7 @@ async function main() {
   const { createPolicy, saveExtraction, getPolicyReview, saveReview } = await import("@/lib/dal/policies");
 
   // ---------------------------------------------------------------- 会社・アカウント
-  const partner = await one("insert into partners (slug, display_name, brand_name, is_demo) values ('sample-oem', 'サンプル運営', 'ISMS教育ツール', false) returning id v");
+  const partner = await one("insert into partners (slug, display_name, brand_name, is_demo) values ('sample-oem', 'サンプル運営', '情報セキュリティ教育ツール', false) returning id v");
   const tenant = (slug: string, name: string, industry: string, employees: number, auditIn: number, auditType: string) =>
     one(
       `insert into tenants (partner_id, slug, display_name, industry, plan_code, status, employee_count, contract_started_on, contract_renewal_on, audit_due_on, audit_type)

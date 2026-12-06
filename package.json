@@ -32,6 +32,7 @@
     "ops:remind": "tsx scripts/ops/run-reminders.ts",
     "ops:standard": "tsx --conditions=react-server scripts/ops/standard-courses.ts",
     "video:upload": "tsx --conditions=react-server scripts/ops/upload-video.ts",
+    "ops:rename-service": "tsx --conditions=react-server scripts/ops/rename-service.ts",
     "manual:upload": "tsx --conditions=react-server scripts/ops/upload-manual.ts",
     "check:app-url": "tsx scripts/check-app-url.ts",
     "check:members-csv": "tsx scripts/check-members-csv.ts",
@@ -41,6 +42,7 @@
     "test:course-approval": "tsx --conditions=react-server scripts/test/course-approval.ts",
     "test:admin-as-learner": "tsx --conditions=react-server scripts/test/admin-as-learner.ts",
     "test:member-list": "tsx scripts/test/member-list.ts",
+    "test:service-name": "tsx --conditions=react-server scripts/test/service-name.ts",
     "test:manual": "tsx --conditions=react-server scripts/test/manual-access.ts"
   },
   "dependencies": {

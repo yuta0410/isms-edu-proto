@@ -3,6 +3,7 @@
  * HTML は装飾を最小限にし、どのメールソフトでも読めるようにする。
  */
 import type { MailMessage } from "./send";
+import { MAIL_SUBJECT_PREFIX, SERVICE_NAME } from "@/lib/brand";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -29,7 +30,7 @@ export function passwordResetMail(to: string, url: string, expiresMinutes = 60):
   ];
   return {
     to,
-    subject: "【ISMS教育ツール】パスワード再設定のご案内",
+    subject: `${MAIL_SUBJECT_PREFIX}パスワード再設定のご案内`,
     text: `${lines.join("\n")}\n\n${url}${footer}`,
     html: layout(lines, { label: "パスワードを再設定する", url }),
   };
@@ -43,7 +44,7 @@ export function invitationMail(to: string, opts: { tenantName: string; inviterLa
   ];
   return {
     to,
-    subject: `【ISMS教育ツール】${opts.tenantName} の管理者アカウントのご案内`,
+    subject: `${MAIL_SUBJECT_PREFIX}${opts.tenantName} の管理者アカウントのご案内`,
     text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
     html: layout(lines, { label: "パスワードを設定する", url: opts.url }),
   };
@@ -51,13 +52,13 @@ export function invitationMail(to: string, opts: { tenantName: string; inviterLa
 
 export function testMail(to: string, sentAt: string): MailMessage {
   const lines = [
-    "ISMS教育ツールからのテストメールです。",
+    `${SERVICE_NAME}からのテストメールです。`,
     `送信日時：${sentAt}`,
     "このメールが届いていれば、送信元アドレス・表示名・送信の設定は正しく動いています。",
   ];
   return {
     to,
-    subject: "【ISMS教育ツール】送信テスト",
+    subject: `${MAIL_SUBJECT_PREFIX}送信テスト`,
     text: `${lines.join("\n")}${footer}`,
     html: layout(lines),
   };
@@ -76,7 +77,7 @@ export function learnerLinkMail(
   ];
   return {
     to,
-    subject: `【ISMS教育ツール】${opts.tenantName} 受講リンクのご案内`,
+    subject: `${MAIL_SUBJECT_PREFIX}${opts.tenantName} 受講リンクのご案内`,
     text: `${lines.join("\n")}\n\n${opts.url}${footer}`,
     html: layout(lines, { label: "受講画面を開く", url: opts.url }),
   };

@@ -106,7 +106,7 @@ export function EvidenceView({
       <header className="flex h-16 items-center justify-between gap-4 border-b bg-card px-6">
         <div>
           <h1 className="font-heading text-base font-semibold">証跡・記録</h1>
-          <p className="text-xs text-muted-foreground">ISMS・Pマークの審査に出す、教育の実施記録と受講完了の証明（PDF）</p>
+          <p className="text-xs text-muted-foreground">ISMS・Pマーク・SCS などの監査・審査に出す、教育の実施記録と受講完了の証明（PDF）</p>
         </div>
       </header>
 

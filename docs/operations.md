@@ -94,7 +94,7 @@
 4. 本番 DB には `npm run db:seed`・`ops:demo-accounts` を実行しない（デモ用のデータを入れない）
 5. 作業が終わったら `.env.production.local` の接続文字列（`DATABASE_URL`・`DATABASE_URL_UNPOOLED`）を消す（所有者ロールの接続文字列を手元に残さない）。バックアップの復元のときに、もう一度貼る
 
-実施の記録：2026-12-05 に適用済み（接続先 `ep-wispy-frost-bix0i4eo`、マイグレーション13件、確認はすべて問題なし、データ0件）。適用の後、接続文字列はファイルから消した。同じ日に本番のパートナー `en`（株式会社イーアンドエヌ・表示名「ISMS教育ツール」）と運営ユーザー（partner_owner）を作り、標準教材8本を運営ユーザーで取り込み・承認した。運営用スクリプト（`ops:*`）を本番 DB に向けるときは、`DATABASE_URL_UNPOOLED` に本番の直接接続、`APP_BASE_URL=https://isms-academy.vercel.app` を指定して実行する（指定しないと `.env.development.local` の開発用 DB に向く）。Neon の所有者ロールは `app_user` の SUPERUSER・BYPASSRLS の属性を変えられないため、スクリプトはログインとパスワードだけを設定し、属性が付いていないことを確認で確かめる
+実施の記録：2026-12-05 に適用済み（接続先 `ep-wispy-frost-bix0i4eo`、マイグレーション13件、確認はすべて問題なし、データ0件）。適用の後、接続文字列はファイルから消した。同じ日に本番のパートナー `en`（株式会社イーアンドエヌ。表示名は作成時は旧サービス名で、サービス名の変更のときに `npm run ops:rename-service` で直す。12章）と運営ユーザー（partner_owner）を作り、標準教材8本を運営ユーザーで取り込み・承認した。運営用スクリプト（`ops:*`）を本番 DB に向けるときは、`DATABASE_URL_UNPOOLED` に本番の直接接続、`APP_BASE_URL=https://isms-academy.vercel.app` を指定して実行する（指定しないと `.env.development.local` の開発用 DB に向く）。Neon の所有者ロールは `app_user` の SUPERUSER・BYPASSRLS の属性を変えられないため、スクリプトはログインとパスワードだけを設定し、属性が付いていないことを確認で確かめる
 
 ## 8. 定期の確認と費用（T24。2026-12-05 決定）
 
@@ -147,3 +147,11 @@ Vercel の Preview には保護（Vercel のログインが必要）がかかっ
 - 置く・差し替える：本番の R2 の鍵（R2_BUCKET・R2_ENDPOINT・R2_ACCESS_KEY_ID・R2_SECRET_ACCESS_KEY）を環境変数に入れて
   `npm run manual:upload -- --bucket isms-edu-prod [--only chNN] --execute`。`--execute` なしは確認だけ。バケット名が違うと止まる。
   中身が同じ章は省く。章の長さ・小見出しが変わると `lib/manual/chapters.json` が変わるので、コミットしてデプロイする
+
+## 12. サービス名を変えるとき（2026-12-06：「情報セキュリティ教育ツール」に変更）
+
+- 名前は `lib/brand.json` の1か所（画面・`<title>`・メールの差出人の表示名と件名・証跡 PDF・操作マニュアル動画の道具が読む）。変えたら `npm run test:service-name`
+- メールの差出人の表示名は、環境変数 `MAIL_FROM_NAME` があるとそちらが優先される。名前を1か所にするため、Vercel の `MAIL_FROM_NAME` は消して既定（サービス名）を使う
+- DB に保存したパートナーの表示名（`partners.brand_name`）は `npm run ops:rename-service`（確認だけが既定。`--execute` で直す。旧名と完全に一致する行だけ）。本番に使うときは、7章と同じく本番の接続文字列を環境変数で渡す
+- 操作マニュアル動画は撮り直して `node run.mjs join` → `npm run manual:upload -- --bucket isms-edu-prod --execute`（`docs/manual_tasks.md`）
+- 変えないもの：URL（isms-academy.vercel.app）・リポジトリ名・DB や環境変数・バケットの名前・送信元アドレス、規格の説明としての ISMS・ISO/IEC 27001、各社の記録として保存した教材・証跡の中身（発行済みの証跡 PDF は発行時の名前のまま）

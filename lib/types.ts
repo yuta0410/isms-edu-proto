@@ -1,4 +1,4 @@
-// Shared data structures for the ISMS education materials tool.
+// Shared data structures for the information security education tool.
 // Keys are snake_case to stay n8n / Structured-Output friendly.
 
 /** スライドの見せ方。bullets＝箇条書き / flow＝手順の流れ / compare＝「ラベル：内容」の対比 */

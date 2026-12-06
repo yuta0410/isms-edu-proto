@@ -23,6 +23,7 @@ import {
 } from "@/lib/tenant-onboarding";
 
 import type { DalContext } from "./context";
+import { OPERATOR_LABEL } from "@/lib/brand";
 
 export type Mailer = (msg: MailMessage) => Promise<MailResult>;
 
@@ -96,7 +97,7 @@ async function sendInvite(send: Mailer, email: string, tenantName: string, token
   const to = maskAddress(email.trim().toLowerCase());
   try {
     const url = `${appBaseUrl()}/reset-password?token=${token}`;
-    const r = await send(invitationMail(email.trim().toLowerCase(), { tenantName, inviterLabel: "ISMS教育ツール 運営事務局", url, expiresHours: INVITE_EXPIRES_HOURS }));
+    const r = await send(invitationMail(email.trim().toLowerCase(), { tenantName, inviterLabel: OPERATOR_LABEL, url, expiresHours: INVITE_EXPIRES_HOURS }));
     return { to, sent: r.id !== null };
   } catch (e) {
     console.error(`[tenant] 招待メールの送信に失敗 to=${to}`, e instanceof Error ? e.message : e);

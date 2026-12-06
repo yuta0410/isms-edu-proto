@@ -35,7 +35,7 @@ import { charCount, QUIZ_CATEGORIES, SECTION_LABEL, slideTextProblems, TEXT_LIMI
 import type { SlideDeck } from "@/lib/types";
 import { useWorkspace } from "@/lib/workspace";
 
-// Hybrid input: a curated set of common ISMS topics + a free-text option.
+// Hybrid input: a curated set of common information-security topics + a free-text option.
 // `keyword` is the concise term fed to the generation pipeline.
 const TOPIC_OPTIONS = [
   {
@@ -411,7 +411,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
             <p className="text-xs text-muted-foreground">
               {isOem
                 ? "監修教材の生成・直感編集（全契約企業向け）"
-                : "自社規定を反映したISMS教育コンテンツ作成"}
+                : "自社規定を反映した情報セキュリティ教育コンテンツ作成"}
             </p>
           </div>
         </div>
@@ -669,7 +669,7 @@ export default function GeneratePage({ searchParams }: { searchParams: Promise<{
             <div className="min-h-[22rem] w-full rounded-md bg-slate-900 p-6 text-slate-100 shadow-lg ring-1 ring-black/20">
               <div className="flex h-full flex-col">
                 <div className="mb-1 text-xs font-medium tracking-wider text-primary-bright/80 uppercase">
-                  {deck.keyword} · ISMS 教育
+                  {deck.keyword} · 情報セキュリティ教育
                 </div>
                 <h2 className="mb-4 font-heading text-2xl font-bold leading-tight">
                   {slide.title || "（タイトル未入力）"}

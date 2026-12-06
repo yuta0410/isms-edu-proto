@@ -11,7 +11,7 @@
 export const PARTNER = {
   id: "en-consulting",
   name: "E&Nコンサルティング株式会社",
-  brand_name: "E&N ISMSアカデミー",
+  brand_name: "E&N 情報セキュリティアカデミー",
 } as const;
 
 export interface TenantProfile {

@@ -1,7 +1,7 @@
 // 録画のコマ・テロップ・章カードを、章の動画（1920×1080・29.97fps・H.264・無音の音声・faststart）にする。
 // 元: Instagram自動投稿エージェント engine/src/video/encode-frames.ts（pickFrames: 29.97fps の各コマに表示中のコマを選んで
 //     ffmpeg へ渡す）と render.ts（ffmpeg の呼び出し）。AI の編集指示は使わず、録画の記録（ステップの時刻・切る区間）から決める
-// ISMS教育ツール用に変えたところ：無音の代わりにナレーション（小見出しごと・最初とポイントのカード）を置き、研修動画と同じ
+// 情報セキュリティ教育ツール用に変えたところ：無音の代わりにナレーション（小見出しごと・最初とポイントのカード）を置き、研修動画と同じ
 // 音量（-15 LUFS）に合わせる。カードの長さはナレーションに合わせて伸ばす
 import { spawn, execFileSync } from 'node:child_process'
 import { readFileSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'

@@ -15,6 +15,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 
 import type { EvidenceSnapshot } from "@/lib/evidence-types";
+import { SERVICE_NAME } from "@/lib/brand";
 
 const W = 595.28;
 const H = 841.89;
@@ -210,7 +211,7 @@ export async function renderEvidencePdf(s: EvidenceSnapshot): Promise<Uint8Array
     bufferPages: true,
     compress: true,
     // 作成日時を発行日時に固定する（同じスナップショットから同じ PDF を作るため）
-    info: { Title: `${s.title}（${s.report_no}）`, Author: s.company, Creator: "ISMS 教育資料管理ツール", Producer: "ISMS 教育資料管理ツール", CreationDate: issued, ModDate: issued },
+    info: { Title: `${s.title}（${s.report_no}）`, Author: s.company, Creator: SERVICE_NAME, Producer: SERVICE_NAME, CreationDate: issued, ModDate: issued },
   });
   const chunks: Buffer[] = [];
   doc.on("data", (c: Buffer) => chunks.push(c));
@@ -225,7 +226,7 @@ export async function renderEvidencePdf(s: EvidenceSnapshot): Promise<Uint8Array
   const issuedLabel = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "long", timeStyle: "short" }).format(issued);
 
   // 表紙の見出し
-  w.text("ISMS 教育資料管理ツール", M, w.y, 9, { color: MUTED });
+  w.text(SERVICE_NAME, M, w.y, 9, { color: MUTED });
   w.text(`文書番号：${s.report_no}`, W - M - 100 - w.width(`文書番号：${s.report_no}`, 9), w.y, 9, { color: MUTED });
   w.y += 26;
   w.text(s.title, M, w.y, 18, { bold: true });

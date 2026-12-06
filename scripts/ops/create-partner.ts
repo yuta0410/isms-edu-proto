@@ -1,7 +1,7 @@
 /**
  * パートナー（OEM 事業者）を登録する。モニター企業は、デモ用パートナー demo ではなく、ここで作る本番のパートナーに入れる。
  *
- *   npm run ops:partner:create -- --slug en --name "E&Nコンサルティング株式会社" --brand "E&N ISMSアカデミー"
+ *   npm run ops:partner:create -- --slug en --name "E&Nコンサルティング株式会社" --brand "情報セキュリティ教育ツール"
  *
  * 本番のパートナーは is_demo = false で作る（デモ用のパートナーは db/seed.sql だけが作る）。
  * パートナーの担当者は npm run ops:invite -- --partner <slug> --role partner_owner で招待する。

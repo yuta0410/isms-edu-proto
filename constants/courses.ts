@@ -1,7 +1,7 @@
 import type { Course } from "@/lib/types";
 
 /**
- * Centralized course catalog for the ISMS education tool.
+ * Centralized course catalog for the information security education tool.
  *
  * In production these would be rows in a Supabase `courses` table, authored via
  * the admin generate screen. Here they are static seed data so every screen

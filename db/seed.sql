@@ -6,7 +6,7 @@
 -- =============================================================================
 
 insert into public.partners (id, slug, display_name, brand_name, is_demo, status) values
-  ('73c5d236-8324-5160-9f84-55579ad972d3', 'demo', 'E&Nコンサルティング株式会社', 'E&N ISMSアカデミー', true, 'active');
+  ('73c5d236-8324-5160-9f84-55579ad972d3', 'demo', 'E&Nコンサルティング株式会社', 'E&N 情報セキュリティアカデミー', true, 'active');
 
 insert into public.tenants (id, partner_id, slug, display_name, industry, plan_code, status, employee_count, contract_started_on, contract_renewal_on, audit_due_on, audit_type, pass_rate) values
   ('23d4671b-5638-53c7-8a2e-2f5596554e8b', '73c5d236-8324-5160-9f84-55579ad972d3', 'smart-flow', '株式会社スマートフロー', 'IT・ソフトウェア', 'monitor', 'active', 48, '2026-04-01', '2027-03-31', '2026-11-15', 'ISMS 定期審査', 80),

@@ -27,11 +27,12 @@ import { getAuthDb } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { sendMail } from "@/lib/email/send";
 import { passwordResetMail } from "@/lib/email/templates";
+import { SERVICE_NAME } from "@/lib/brand";
 
 const RESET_TOKEN_SECONDS = 60 * 60;
 
 export const auth = betterAuth({
-  appName: "ISMS教育ツール",
+  appName: SERVICE_NAME,
   baseURL: appBaseUrl(),
   trustedOrigins: trustedOrigins(),
   secret: process.env.BETTER_AUTH_SECRET,

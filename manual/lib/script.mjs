@@ -1,7 +1,7 @@
 // 台本（scripts/chNN.yaml）の読み込みと検査。
 // 元: Instagram自動投稿エージェント engine/src/video/recorder.ts の RecordingScriptSchema・recordingScriptIssues
 // （TypeBox の型の代わりに、ここで使う項目だけを手で確かめる）
-// ISMS教育ツール用に足したもの：narration（小見出しごとのナレーション）・intro_narration・points_narration・login（録画の前に
+// 情報セキュリティ教育ツール用に足したもの：narration（小見出しごとのナレーション）・intro_narration・points_narration・login（録画の前に
 // ログインしておく人）・confirm: ok（その手順で出る確認のダイアログだけ OK を押す）・wait_for（表示を待つ）・type の secret（パスワード）
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

@@ -1,6 +1,7 @@
 // テロップ（画面の下の半透明の帯＋白い文字）と章カードの画像を作る（HTML をブラウザで描いて PNG にする）。
 // 元: Instagram自動投稿エージェント engine/src/video/render.ts の字幕・カードの考え方（ffmpeg の drawtext ではなく画像で重ねる）
-// ISMS教育ツール用：上の帯に「サンプルデータ」の表示（いつも出す）、カードの下に動画の名前、ポイントのカードにナレーションのクレジット
+// 情報セキュリティ教育ツール用：上の帯に「サンプルデータ」の表示（いつも出す）、カードの下に動画の名前、ポイントのカードにナレーションのクレジット
+import brand from '../../lib/brand.json' with { type: 'json' } // サービス名（アプリと同じ1か所）
 import { chromium } from 'playwright'
 import { writeFileSync } from 'node:fs'
 
@@ -19,7 +20,7 @@ export const BAND_H = 56
 export const SCREEN = { x: 50, y: BAND_H, w: 1820, h: 1024 }
 export const SCREEN_SCALE = SCREEN.w / 1920
 const NAVY = '#0f2a44'
-export const MANUAL_TITLE = 'ISMS教育ツール 操作マニュアル'
+export const MANUAL_TITLE = `${brand.service_name} 操作マニュアル`
 /** 画面のデータが架空であることの表示（帯の右・カードの下に、いつも出す） */
 export const SAMPLE_NOTICE = '画面はサンプルデータです'
 

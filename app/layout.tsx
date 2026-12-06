@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { SERVICE_DESCRIPTION, SERVICE_NAME } from "@/lib/brand";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,9 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ISMS 教育資料管理ツール",
-  description:
-    "ISO/IEC 27001 対応の教育コンテンツを生成・配信・進捗管理するツール",
+  title: SERVICE_NAME,
+  description: SERVICE_DESCRIPTION,
 };
 
 export default function RootLayout({
