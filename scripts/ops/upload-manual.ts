@@ -1,5 +1,5 @@
 /**
- * 操作マニュアル動画（manual/out/dist の ch01〜ch16.mp4）を Cloudflare R2 の manual/ に置く（運営の手順）。
+ * 操作マニュアル動画（manual/out/dist の ch01〜ch17.mp4）を Cloudflare R2 の manual/ に置く（運営の手順）。
  * 章を撮り直したら、manual/ で `node run.mjs join` をしてから、同じコマンドで差し替える。
  *
  *   npm run manual:upload -- --bucket <バケット名> [--only ch08,ch09] [--execute]

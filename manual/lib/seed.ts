@@ -298,6 +298,46 @@ async function main() {
   const invitePath = /https?:\/\/[^\s]+/.exec(invited[0]?.text ?? "")?.[0];
   if (!invitePath) throw new Error("招待のリンクがありません");
 
+  // ---------------------------------------------------------------- 標的型メール訓練（第17章）：送信済みの訓練を1件（架空の文面。メールは送らない）
+  {
+    const { saveCampaign, sendCampaign, openTraining, setReported, getCampaign } = await import("@/lib/dal/phishing");
+    const saved = must("訓練", await saveCampaign(S, {
+      title: "11月 全社訓練（サンプル）",
+      theme: "配送の不在通知",
+      difficulty: "normal",
+      senderKind: "public",
+      senderName: "配送サービス お客様窓口",
+      subject: "お荷物のお届けについて（ご不在のため持ち帰りました）",
+      body: [
+        "サンプル株式会社 ご担当者様",
+        "",
+        "お荷物をお届けにうかがいましたが、ご不在のため持ち帰りました。",
+        "再配達のご希望は、下記からお手続きください。",
+        "",
+        "{{訓練リンク}}",
+        "",
+        "保管期限を過ぎたお荷物は、差出人へ返送します。",
+        "",
+        "配送サービス お客様窓口",
+      ].join("\n"),
+      hints: ["心当たりのない荷物の連絡", "保管期限で急がせている", "会社のアドレスに個人向けの配送の連絡が来ている"],
+      reportGuide: "不審なメールは、総務部 情報システム担当（内線1234）へ",
+      source: "manual",
+    }));
+    if (!("id" in saved)) throw new Error("訓練の id がありません");
+    const sentText: Record<string, string> = {};
+    must("訓練の送信", await sendCampaign(S, saved.id, { groupIds: [await allGroup(tS)], memberIds: [], noticeConfirmed: true }, async (msgs) => {
+      for (const m of msgs) sentText[m.to] = m.text;
+      return msgs.map((_, i) => ({ ok: true as const, id: `manual-phish-${i}` }));
+    }));
+    const tokenOf = (local: string) => /\/c\/([A-Za-z0-9_-]{43})\s/.exec(sentText[`${local}@example.test`] ?? "")?.[1] ?? "";
+    for (const local of ["sato", "tanaka", "kobayashi"]) await openTraining(tokenOf(local), "click");
+    for (const local of ["suzuki", "nakamura", "yoshida"]) await openTraining(tokenOf(local), "report_link");
+    const detail = await getCampaign(S, saved.id);
+    const ito = detail?.targets.find((t) => t.name === "伊藤 さくら");
+    if (ito) must("報告済み", await setReported(S, ito.id, true));
+  }
+
   const courses = await listCourses(S);
   console.log(`サンプルデータ：会社 3・標準教材 ${STANDARD.length}（サンプル株式会社の一覧 ${courses.length} 本）・受講者 ${people.length}・配信 ${[d1, d2].length}`);
   writeFileSync(

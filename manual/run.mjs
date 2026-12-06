@@ -88,7 +88,12 @@ else if (cmd === 'seed') makeSeed()
 else if (cmd === 'clean') cleanupRun(), console.log('.work/run を消しました')
 else if (cmd === 'check') for (const id of rest.length ? rest : allIds()) loadScript(id), console.log(`OK ${id}`)
 else if (cmd === 'join') {
-  const res = joinAll(allIds().map((id) => ({ id, ...loadScript(id) })))
+  // 部の順（第1部・第2部・第3部）に並べ、部の中は章の番号順（第17章は第2部の最後＝第12章の後ろ、第3部の前）
+  const partNo = (c) => Number(/^第(\d+)部/.exec(c.part)?.[1] ?? 99)
+  const chapters = allIds()
+    .map((id) => ({ id, ...loadScript(id) }))
+    .sort((a, b) => partNo(a) - partNo(b) || a.id.localeCompare(b.id))
+  const res = joinAll(chapters)
   console.log(`結合: ${res.full}（${res.total.toFixed(1)}秒・${res.toc.length} 章・小見出し ${res.sections} 個）・chapters.md・index.html・dist/`)
 } else if (cmd === 'try') {
   for (const id of rest) await chapter(id, { fast: true })

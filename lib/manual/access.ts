@@ -3,8 +3,8 @@
  * DB・React に依存しない（画面・テストの両方から使う）。判定はサーバー側で行う（app/admin/manual・app/learn/manual）。
  *
  * 立場ごとに見せる章：
- *   - 運営（OEM）       … 全16章
- *   - 会社の管理者      … 第2部・第3部（第6〜16章）
+ *   - 運営（OEM）       … 全17章
+ *   - 会社の管理者      … 第2部・第3部（第6〜17章。第17章 標的型メール訓練は第2部の最後）
  *   - 受講者            … 第3部（第13〜16章）
  *
  * 公開範囲の切り替え（環境変数 MANUAL_VISIBLE_ROLES）：
@@ -32,8 +32,8 @@ export function chapterNo(id: string): number | null {
 
 /** 立場ごとに見せる章の範囲（番号） */
 const RANGE: Record<ManualRole, [number, number]> = {
-  oem: [1, 16],
-  tenant_admin: [6, 16],
+  oem: [1, 17],
+  tenant_admin: [6, 17],
   learner: [13, 16],
 };
 

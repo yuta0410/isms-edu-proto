@@ -117,10 +117,10 @@ export function CampaignEditor({
     <section className="flex flex-col gap-5 rounded-md border bg-card p-4 sm:p-6" aria-label="訓練メールの内容">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="訓練の名前（管理用。受講者には見えません）">
-          <Input value={v.title} maxLength={80} onChange={(e) => set("title", e.target.value)} disabled={disabled} placeholder="例：2026年12月 全社訓練" />
+          <Input data-testid="phishing-title" value={v.title} maxLength={80} onChange={(e) => set("title", e.target.value)} disabled={disabled} placeholder="例：2026年12月 全社訓練" />
         </Field>
         <Field label="訓練のテーマ" note={`例：${THEME_EXAMPLES.join("・")}`}>
-          <Input value={v.theme} maxLength={80} list="phishing-themes" onChange={(e) => set("theme", e.target.value)} disabled={disabled} />
+          <Input data-testid="phishing-theme" value={v.theme} maxLength={80} list="phishing-themes" onChange={(e) => set("theme", e.target.value)} disabled={disabled} />
           <datalist id="phishing-themes">
             {THEME_EXAMPLES.map((t) => (
               <option key={t} value={t} />
@@ -128,14 +128,14 @@ export function CampaignEditor({
           </datalist>
         </Field>
         <Field label="難易度">
-          <select className={selectClass} value={v.difficulty} onChange={(e) => set("difficulty", e.target.value)} disabled={disabled}>
+          <select data-testid="phishing-difficulty" className={selectClass} value={v.difficulty} onChange={(e) => set("difficulty", e.target.value)} disabled={disabled}>
             {DIFFICULTIES.map((d) => (
               <option key={d.value} value={d.value}>{d.label}</option>
             ))}
           </select>
         </Field>
         <Field label="装う差出人の種類" note="実在の企業・サービス・機関の名前は使えません">
-          <select className={selectClass} value={v.senderKind} onChange={(e) => set("senderKind", e.target.value)} disabled={disabled}>
+          <select data-testid="phishing-sender-kind" className={selectClass} value={v.senderKind} onChange={(e) => set("senderKind", e.target.value)} disabled={disabled}>
             {SENDER_KINDS.map((d) => (
               <option key={d.value} value={d.value}>{d.label}</option>
             ))}
@@ -145,7 +145,7 @@ export function CampaignEditor({
 
       <div className="flex flex-col gap-2 rounded-md border border-dashed p-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="outline" className="gap-1" onClick={generate} disabled={disabled || !v.theme.trim()}>
+          <Button type="button" variant="outline" className="gap-1" onClick={generate} data-testid="phishing-ai" disabled={disabled || !v.theme.trim()}>
             {generating ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
             {generating ? "作成中..." : "AI で件名と本文を作る"}
           </Button>
@@ -160,13 +160,13 @@ export function CampaignEditor({
 
       <div className="grid gap-4">
         <Field label="差出人の表示名" note={`送るときは「${trainingSenderName(v.senderName || "差出人")}」と表示します（実在の企業名は使えません）。送信元のアドレスは no-reply@e-and-n.co.jp です`}>
-          <Input value={v.senderName} maxLength={30} onChange={(e) => set("senderName", e.target.value)} disabled={disabled} placeholder="例：情報システム担当" />
+          <Input data-testid="phishing-sender-name" value={v.senderName} maxLength={30} onChange={(e) => set("senderName", e.target.value)} disabled={disabled} placeholder="例：情報システム担当" />
         </Field>
         <Field label="件名">
           <Input value={v.subject} maxLength={120} onChange={(e) => set("subject", e.target.value)} disabled={disabled} />
         </Field>
         <Field label="本文" note={`訓練用リンクを入れる位置に「${LINK_PLACEHOLDER}」を1つだけ書いてください。本文の最後には、報告用リンクと下の受付方法の案内を自動で付けます`}>
-          <Textarea value={v.body} rows={12} maxLength={4000} onChange={(e) => set("body", e.target.value)} disabled={disabled} />
+          <Textarea data-testid="phishing-body" value={v.body} rows={12} maxLength={4000} onChange={(e) => set("body", e.target.value)} disabled={disabled} />
         </Field>
         <Field label="見分けるポイント（1行に1つ・6個まで）" note="リンクを開いた人に、学習ページで見せます。空のときは、差出人の種類に合わせた一般的なポイントを使います">
           <Textarea value={hintsText} rows={4} onChange={(e) => setHintsText(e.target.value)} disabled={disabled} />
@@ -197,7 +197,7 @@ export function CampaignEditor({
         ) : (
           <span />
         )}
-        <Button type="button" onClick={save} disabled={disabled || problems.length > 0}>
+        <Button type="button" onClick={save} disabled={disabled || problems.length > 0} data-testid="phishing-save">
           {saving ? <Loader2 className="size-4 animate-spin" /> : null}
           下書きを保存
         </Button>

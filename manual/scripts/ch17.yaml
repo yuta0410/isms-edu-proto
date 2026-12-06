@@ -1,0 +1,105 @@
+# 第17章 標的型メール訓練（第2部 会社の管理者の最後。目安 2 分）
+# 訓練の一覧と注意書き・作成（AI は模擬の応答）・送る相手・送信（事前の周知のチェック）・学習ページ・結果。
+# メールは送らない（録画用の取り込みに残るだけ）。宛先・文面はすべて架空（@example.test・架空の差出人）。
+chapter: "17"
+part: 第2部 会社の管理者
+title: 標的型メール訓練
+summary: 自社の受講者に訓練メールを送り、開いた人・報告した人を記録して、次の学びにつなげる
+intro_narration: 第17章では、標的型メール訓練の画面で、訓練メールを作って自社の受講者に送る方法と、リンクを開いた人に出る学習ページ、結果の見方を説明します。
+points:
+  - 訓練メールは、自社に登録した受講者にだけ送れる
+  - リンクを開いた人には、何も入力させず、すぐに学習ページを出す
+  - 社内の窓口への報告は、管理者が「報告済みにする」で記録できる
+points_narration: この章のポイントです。訓練メールは、自社に登録した受講者にだけ送れます。リンクを開いた人には、何も入力させず、すぐに、これは訓練メールでした、という学習ページを出します。社内の窓口に報告してきた人は、管理者が、報告済みにする、で記録できます。
+login: admin
+scale: 1.5
+steps:
+  - goto: /admin/phishing
+  - section: 訓練の一覧と注意書き
+    narration: メニューの、標的型メール訓練を開くと、これまでの訓練の一覧が出ます。訓練の結果は、受講者一人ひとりの評価や処分の材料にしないでください。目的は、だますことではなく、不審なメールに気づいて報告する力を育てることです。
+    hover: "[data-testid=phishing-notice]"
+    caption: "結果は、受講者一人ひとりの評価や処分の材料にしないでください"
+  - wait: 4
+  - hover: "a:has-text('11月 全社訓練（サンプル）')"
+    caption: "これまでの訓練と、送信数・開いた率・報告率が並びます"
+  - wait: 3
+  - section: 訓練を作る
+    narration: 新しい訓練を作る、を押して、訓練の名前、テーマ、難易度、装う差出人の種類を選びます。AIで件名と本文を作る、を押すと、件名と本文の案ができます。録画では模擬の結果です。手で書いて作ることもできます。内容を確かめてから、下書きを保存します。
+    click: "a:has-text('新しい訓練を作る')"
+    cut: "[data-testid=phishing-title]"
+    caption: "「新しい訓練を作る」を押します"
+  - wait: 2
+  - type: { selector: "[data-testid=phishing-title]", text: 12月 全社訓練, delay: 80 }
+    caption: "訓練の名前・テーマ・難易度・装う差出人の種類を選びます"
+  - type: { selector: "[data-testid=phishing-theme]", text: 経費精算の締め切り, delay: 80 }
+  - select: { selector: "[data-testid=phishing-sender-kind]", value: internal }
+  - wait: 1
+  - click: "[data-testid=phishing-ai]"
+    caption: "「AI で件名と本文を作る」（録画では模擬の結果です）"
+  - wait_for: "text=AI が文面を作りました"
+  - hover: "[data-testid=phishing-body]"
+    caption: "件名・本文の案ができます。手で書いて作ることもできます"
+  - wait: 3
+  - type: { selector: "label:has-text('報告の受付方法の案内') textarea", text: 不審なメールは、総務部 情報システム担当（内線1234）へ, delay: 50 }
+    caption: "内容を確かめてから、報告の受付方法の案内を書いて保存します"
+  - click: "[data-testid=phishing-save]"
+    cut: "section[aria-label='送信']"
+  - section: 送る相手を選ぶ
+    narration: 保存すると、下書きの画面になります。送る相手は、グループか、一人ずつ選びます。選べるのは、自社に登録した受講者だけです。右側に、送る文面の見本が出ます。本文の最後には、報告用のリンクと、受付方法の案内が自動で付きます。
+    scroll_to: "section[aria-label='送信']"
+  - click: "section[aria-label='送信'] >> label:has-text('営業部')"
+    caption: "送る相手を、グループか一人ずつ選びます（自社の受講者だけ）"
+  - wait: 2.5
+  - hover: "section[aria-label='送信'] >> text=送る文面の見本"
+    caption: "送る文面の見本です。最後に報告用リンクと案内が付きます"
+  - wait: 3.5
+  - section: 送信する
+    narration: 今すぐ送るを押すと、確認が出ます。社員に、標的型メール訓練を実施することがある旨を、事前に周知したかのチェックを入れないと、送信を確定する、は押せません。録画では、メールは実際には送っていません。
+    click: "button:has-text('今すぐ送る')"
+    caption: "「今すぐ送る」を押すと、確認が出ます"
+    caption_pos: top
+  - scroll_to: "[data-testid=phishing-confirm]"
+  - wait: 1
+  - hover: "button:has-text('送信を確定する')"
+    caption: "事前の周知のチェックを入れないと、送信を確定できません"
+    caption_pos: top
+  - wait: 3
+  - click: "[data-testid=phishing-notice-confirm]"
+    caption: "社員に事前に周知したことを確かめて、チェックを入れます"
+    caption_pos: top
+  - wait: 3
+  - click: "button:has-text('送信を確定する')"
+    caption: "「送信を確定する」で送ります（録画では実際には送りません）"
+  - wait_for: "section[aria-label='結果']"
+    cut: true
+  - section: リンクを開いた人の画面
+    narration: 受講者がメールのリンクを開くと、何も入力させずに、すぐに学習ページが出ます。これは訓練メールでした、という種明かしと、このメールの見分けるポイント、本物の不審なメールが届いたときの対処法、報告の窓口が出ます。
+    goto: "{mail:経費精算の差し戻し}"
+    cut: "[data-testid=training-reveal]"
+    caption: "リンクを開くと、入力欄はなく、すぐに種明かしが出ます"
+  - wait: 3.5
+  - scroll_to: "text=このメールの見分けるポイント"
+    caption: "このメールの見分けるポイントが出ます"
+  - wait: 3
+  - scroll_to: "text=報告の窓口"
+    caption: "本物の不審なメールが届いたときの対処法と、報告の窓口です"
+  - wait: 3.5
+  - section: 結果の見方
+    narration: 結果の画面では、送信数、クリック率、報告率と、受講者ごとの一覧が見られます。社内の窓口に報告してきた人は、報告済みにする、で記録でき、取り消すこともできます。リンクを開いた人には、関連する教材を、配信と進捗から配信できます。
+    goto: /admin/phishing
+  - click: "a:has-text('11月 全社訓練（サンプル）')"
+    cut: "section[aria-label='結果']"
+    caption: "訓練を開くと、結果が出ます"
+  - wait: 2
+  - hover: "section[aria-label='結果'] >> text=報告率"
+    caption: "送信数・クリック率・報告率が出ます"
+  - wait: 3
+  - click: "tr:has-text('佐藤 一郎') >> button:has-text('報告済みにする')"
+    caption: "窓口に報告してきた人は「報告済みにする」で記録します"
+  - wait: 2.5
+  - click: "tr:has-text('佐藤 一郎') >> button:has-text('報告済みを取り消す')"
+    caption: "間違えたときは「報告済みを取り消す」で戻せます"
+  - wait: 2
+  - hover: "a:has-text('配信と進捗へ')"
+    caption: "リンクを開いた人には、関連する教材を配信できます"
+  - wait: 3.5

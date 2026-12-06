@@ -133,9 +133,10 @@ async function checkManual(cookie: string, role: ManualRole, base: string) {
   const allowed: string[] = [];
   const denied: string[] = [];
   const wrong: string[] = [];
-  for (let n = 1; n <= 16; n++) {
+  // 第17章（標的型メール訓練）まで。ch18 は無い章として 404 になる
+  for (let n = 1; n <= 18; n++) {
     const id = `ch${String(n).padStart(2, "0")}`;
-    const expect = canViewChapter(role, id, visible) ? 200 : 404;
+    const expect = n <= 17 && canViewChapter(role, id, visible) ? 200 : 404;
     const r = await open(`${base}?ch=${id}`);
     if (r.status !== expect) wrong.push(`${id}=${r.status}（期待 ${expect}）`);
     else (expect === 200 ? allowed : denied).push(id);

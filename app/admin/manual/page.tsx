@@ -5,7 +5,7 @@ import { requireDalContext } from "@/lib/dal/context";
 import { manualView } from "@/lib/manual/server";
 
 /**
- * 操作マニュアル（管理画面）。運営は全16章、会社の管理者は第2部・第3部（第6〜16章）。
+ * 操作マニュアル（管理画面）。運営は全17章、会社の管理者は第2部・第3部（第6〜17章）。
  * 公開範囲は環境変数 MANUAL_VISIBLE_ROLES（既定は運営だけ）。見せない章・立場は 404（?ch= を書き換えても見られない）
  */
 export default async function AdminManualPage({ searchParams }: { searchParams: Promise<{ ch?: string | string[] }> }) {
